@@ -228,13 +228,51 @@ def next_mechanics(D, year, keep=30):
         top, topp = np.argsort(-sc)[:100], np.argsort(-pop)[:100]
         tests[str(split)] = {"candidates": len(cand), "appeared": int(y.sum()), "top100": int(y[top].sum()),
                              "random100": round(float(100 * y.mean()), 1), "common100": int(y[topp].sum())}
+    # A new ability for a pair: merge the most typical ability carrying each feature (atom vectors summed). Tested the
+    # same way: for every pair first combined after the cut, merge two earlier abilities and compare with the real later
+    # abilities that combine it; baseline = the better of the two donors alone (picked knowing the answer).
+    Wm = D["W"]
+    idx_r = {(r["champion"], r["key"]): i for i, r in enumerate(rows)}
+
+    def donors(abil_ix, a, b):
+        da = [i for i in abil_ix if a in ab[i][2]]
+        db = [i for i in abil_ix if b in ab[i][2]]
+        if not da or not db:
+            return None
+        ia = da[int(np.argmax(Wm[da] @ Wm[da].mean(0)))]
+        ib = db[int(np.argmax(Wm[db] @ Wm[db].mean(0)))]
+        return (ia, ib) if ia != ib else None
+    merge_tests = {}
+    for split in (2016, 2019):
+        old = [i for i, x in enumerate(ab) if year[x[0]] < split]
+        seen = {p for i in old for p in itertools.combinations(sorted(ab[i][2]), 2)}
+        tgt = collections.defaultdict(list)
+        for i, x in enumerate(ab):
+            if year[x[0]] >= split:
+                for p in itertools.combinations(sorted(x[2]), 2):
+                    if p not in seen:
+                        tgt[p].append(i)
+        m_, o_ = [], []
+        for (a, b), reals in tgt.items():
+            d = donors(old, a, b)
+            if d:
+                v = Wm[d[0]] + Wm[d[1]]
+                v = v / np.linalg.norm(v)
+                R = Wm[reals]
+                m_.append(float((R @ v).max()))
+                o_.append(float(max((R @ Wm[d[0]]).max(), (R @ Wm[d[1]]).max())))
+        m_, o_ = np.array(m_), np.array(o_)
+        merge_tests[str(split)] = {"pairs": len(m_), "merged": round(float(m_.mean()), 3), "one_donor": round(float(o_.mean()), 3),
+                                   "merged_wins": round(float((m_ > o_).mean()), 3)}
     V, cand, sc, pop, who = rank(ab)
     out = []
     for i in np.argsort(-sc)[:keep]:
         a, b = cand[i]
         ex = sorted(who.get((a, b), []), key=lambda w: -year[w[0]])[:3]
-        out.append({"a": V[a], "b": V[b], "a_zh": zh_atom(V[a]), "b_zh": zh_atom(V[b]), "split_on": ex})
-    return {"tests": tests, "list": out}
+        d = donors(range(len(ab)), V[a], V[b])
+        mix = [[ab[i][0], ab[i][1]] for i in d] if d else []
+        out.append({"a": V[a], "b": V[b], "a_zh": zh_atom(V[a]), "b_zh": zh_atom(V[b]), "split_on": ex, "merge": mix})
+    return {"tests": tests, "merge_tests": merge_tests, "list": out}
 
 
 def brief_vector(c, DD, PINFO, classes):
@@ -423,7 +461,7 @@ if __name__ == "__main__":
     for k_, t_ in role["tests"].items():
         print("从技能组预测", k_, t_)
     nm = next_mechanics(D, year)
-    print("新机制组合回测", nm["tests"])
+    print("新机制组合回测", nm["tests"], "合成技能回测", nm["merge_tests"])
     res = {"next": nm, "role": role, "design": des, "zh": zh, "year": year, "complexity": cx, "novelty": nov, "trend": trend, "completion": comp, "gaps": gaps(D, year),
            "reworks": len(REWORK_YEAR)}
     json.dump(res, open(OUT / "newchamp.json", "w", encoding="utf-8"), ensure_ascii=False)
