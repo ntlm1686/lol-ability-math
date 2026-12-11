@@ -29,13 +29,14 @@ sys.path.insert(0, str(Path(__file__).parent))
 import model_lib as ml
 import model_similarity as ms
 import newchamp as nc
+import combo
 
 MODELS, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 STATS = dict(AD=200, bAD=120, AP=100, HP=2500, bHP=800, level=13, armor=80, MR=50, AS=1.0, MS=345, mana=1000,
              max_mana=1000, cur_hp=2500, missing_hp=0, hp_pct=1)
 CAPS = nc.CAPS
 SLOTS = "PQWER"
-W_UNWANTED, W_CLASS, W_REACH, W_COUPLED = 1.5, 0.4, 0.4, 0.7
+W_UNWANTED, W_CLASS, W_REACH, W_COUPLED, W_BALANCE = 1.5, 0.4, 0.4, 0.7, 2.0
 
 
 def build_pool(D, year):
@@ -58,8 +59,10 @@ def build_pool(D, year):
     return pool
 
 
-def assemble(pool, want, cls, melee, ban=()):
+def assemble(pool, want, cls, melee, ban=(), band=None, plain=0.0):
     """want: list of 0/1 per capability. -> five pool entries (P Q W E R), from five different champions.
+    band: (low, high) of estimated rotation damage usual for the class; a complete kit outside it is marked down
+    by how far outside it is, in band widths.
     Deterministic: fill R, Q, W, E, P in that order with the best addition, then keep replacing single abilities
     while that improves the score. Ties go to the earlier pool entry."""
     n = len(want)
@@ -77,6 +80,9 @@ def assemble(pool, want, cls, melee, ban=()):
                 v += 1.0 if got[j] else 0.0
             else:
                 v -= W_UNWANTED * got[j]
+        if band and len(pick) == 5:
+            d = plain + sum(pool[i]["dmg"] for i in pick)
+            v -= W_BALANCE * max(0.0, band[0] - d, d - band[1]) / max(1.0, band[1] - band[0])
         return v
 
     pick = {}
@@ -135,6 +141,39 @@ def check(model):
         return errors, f"{type(x).__name__}: {x}"
 
 
+FULL = ["Q", "A", "W", "E", "R", "A"]
+
+
+def outcome(model, order=FULL):
+    """what a full rotation does against the reference dummy -> (damage in 6 s, seconds of hard crowd control)"""
+    v = combo.profile(model, None, order)["v"]
+    return v["dmg6"], v["hard_cc"]
+
+
+def solo_numbers(pool):
+    """per ability, what it adds on its own in its donor's kit: (damage, hard CC seconds) of [ability, attack, attack]
+    minus two plain attacks. A passive's share is whatever the donor's two attacks do beyond the usual.
+    Lets the page estimate a draft's output without a simulator; main() measures how far off that is."""
+    base = {}
+    for a in pool:
+        if a["c"] not in base:
+            m = json.load(open(MODELS / f"{a['c']}.json", encoding="utf-8"))
+            base[a["c"]] = (m, outcome(m, ["A", "A"]))
+    plain = float(np.median([b[1][0] for b in base.values()]))
+    for a in pool:
+        m, (d0, c0) = base[a["c"]]
+        if a["s"] == "P":
+            a["dmg"], a["cc"] = round(d0 - plain, 1), round(c0, 2)
+        else:
+            d, c = outcome(m, [a["s"], "A", "A"])
+            a["dmg"], a["cc"] = round(d - d0, 1), round(max(0.0, c - c0), 2)
+    return plain
+
+
+def estimate(kit, plain):
+    return plain + sum(kit[s]["dmg"] for s in SLOTS), sum(kit[s]["cc"] for s in SLOTS)
+
+
 def kit_atoms(model):
     """player-visible features of a whole kit, recomputed for the keys the abilities now sit on"""
     out = set()
@@ -161,17 +200,40 @@ def main():
         num = sum(idf(a) ** 2 for a in A & B)
         return float(num / (np.sqrt(sum(idf(a) ** 2 for a in A)) * np.sqrt(sum(idf(a) ** 2 for a in B)) + 1e-9))
 
+    plain = solo_numbers(pool)
+    by_c = {c: {a["s"]: a for a in pool if a["c"] == c} for c in D["champs"]}
+    # the same estimate on real kits gives the norm per class that a draft is held against
+    est_real = {c: estimate(k, plain) for c, k in by_c.items() if set(k) == set(SLOTS)}
+
+    def norms_of(cs):
+        out_ = {}
+        for t_ in sorted({DD[c]["tags"][0] for c in est_real}):
+            dm = [est_real[c][0] for c in cs if c in est_real and DD[c]["tags"][0] == t_]
+            cc = [est_real[c][1] for c in cs if c in est_real and DD[c]["tags"][0] == t_]
+            out_[t_] = {"dmg": [round(float(np.quantile(dm, q))) for q in (0.1, 0.5, 0.9)], "cc": [round(float(np.quantile(cc, q)), 2) for q in (0.1, 0.5, 0.9)], "n": len(dm)}
+        return out_
+    norms = norms_of(D["champs"])
+    from sklearn.linear_model import LogisticRegression
+    classes = sorted({t_ for c in D["champs"] for t_ in DD[c]["tags"]})
+    BX = {c: nc.brief_vector(c, DD, D["play"][1], classes) for c in D["champs"]}
     rng = np.random.default_rng(0)
     res, rows = {}, []
     for split in (2016, 2019, 2022):
         old = [a for a in pool if a["year"] < split]
         oldc = sorted({a["c"] for a in old})
-        t = {"n": 0, "valid": 0, "runs": 0, "caps": [], "caps_nearest": [], "draft": [], "nearest": [], "random": [], "oracle": []}
+        t = {"n": 0, "valid": 0, "runs": 0, "caps": [], "caps_nearest": [], "draft": [], "nearest": [], "random": [], "oracle": [],
+             "brief_only": [], "brief_nearest": [], "in_band": [], "est": [], "act": []}
+        trc = [c for c in D["champs"] if year[c] < split]
+        nold = norms_of(trc)  # the band a draft is steered into comes from earlier kits only
+        Xtr, Ytr = np.array([BX[c] for c in trc]), np.array([Y[c] for c in trc])
+        clf = [LogisticRegression(C=0.5, max_iter=500).fit(Xtr, Ytr[:, j]) if 3 < Ytr[:, j].sum() < len(trc) - 3 else None for j in range(len(names))]
+        guess = lambda c: [int(m.predict_proba([BX[c]])[0, 1] > 0.5) if m else int(Ytr[:, j].mean() > 0.5) for j, m in enumerate(clf)]
         for c in D["champs"]:
             if year[c] < split:
                 continue
             cls, melee = DD[c]["tags"][0], int(DD[c]["stats"]["attackrange"] < 300)
-            kit = assemble(old, Y[c], cls, melee)
+            band = (nold[cls]["dmg"][0], nold[cls]["dmg"][2])
+            kit = assemble(old, Y[c], cls, melee, band=band, plain=plain)
             model = to_model(kit)
             errors, crash = check(model)
             got = [int(any(j in kit[s]["caps"] for s in SLOTS)) for j in range(len(names))]
@@ -188,17 +250,37 @@ def main():
             t["nearest"].append(sim(real[near], real[c]))
             t["random"].append(float(np.mean([sim(real[d], real[c]) for d in rng.choice(same, min(10, len(same)), replace=False)])))
             t["oracle"].append(max(sim(real[d], real[c]) for d in oldc))
+            # end to end: nothing but the brief. The capability list is guessed, the kit assembled from the guess.
+            g = guess(c)
+            kit2 = assemble(old, g, cls, melee, band=band, plain=plain)
+            t["brief_only"].append(sim(kit_atoms(to_model(kit2)), real[c]))
+            near2 = max(oldc, key=lambda d: -float(np.abs(np.array(BX[d]) - np.array(BX[c])).sum()))
+            t["brief_nearest"].append(sim(real[near2], real[c]))
+            # balance: is the estimate close to what the simulator says, and does the draft land in its class's usual range
+            if crash is None:
+                e_d, e_c = estimate(kit, plain)
+                a_d, a_c = outcome(model)
+                t["est"].append(e_d); t["act"].append(a_d)
+                t["in_band"].append(band[0] <= a_d <= band[1])  # judged on the simulator's figure, not the estimate
             if split == 2019:
                 rows.append({"champion": c, "year": year[c], "kit": {s: [kit[s]["c"], kit[s]["s"]] for s in SLOTS}, "caps": round(float(t["caps"][-1]), 2),
                              "draft": round(t["draft"][-1], 2), "nearest": [near, round(t["nearest"][-1], 2)], "errors": errors[:2], "crash": crash})
+        est, act = np.array(t.pop("est")), np.array(t.pop("act"))
         res[str(split)] = {k: (round(float(np.mean(v)), 3) if isinstance(v, list) else v) for k, v in t.items()}
+        res[str(split)]["est_corr"] = round(float(np.corrcoef(est, act)[0, 1]), 2)
+        res[str(split)]["est_err"] = round(float(np.median(np.abs(est / np.maximum(act, 1) - 1))), 3)
         res[str(split)]["beats_nearest"] = round(float(np.mean(np.array(t["draft"]) > np.array(t["nearest"]))), 3)
         print(split, res[str(split)])
     for r in rows[:8]:
         print(" ", zh[r["champion"]], r["year"], {s: zh[k[0]] + k[1] for s, k in r["kit"].items()}, "能力一致", r["caps"], "像本尊", r["draft"], "最近先例", zh[r["nearest"][0]], r["nearest"][1], r["errors"], r["crash"])
     AB = {(r["champion"], r["slot"]): r for r in D["AB"]}
-    out = {"caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED}, "tests": res, "examples": rows,
-           "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"],
+    # the estimate against the simulator on the real kits themselves
+    ra = {c: outcome(json.load(open(MODELS / f"{c}.json", encoding="utf-8"))) for c in est_real}
+    e_, a_ = np.array([est_real[c][0] for c in est_real]), np.array([ra[c][0] for c in est_real])
+    res["estimate_real"] = {"corr": round(float(np.corrcoef(e_, a_)[0, 1]), 2), "err": round(float(np.median(np.abs(e_ / np.maximum(a_, 1) - 1))), 3)}
+    print("估算对模拟（真实技能组）", res["estimate_real"], "各定位常见范围", norms)
+    out = {"plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE}, "tests": res, "examples": rows,
+           "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"], "dmg": a["dmg"], "cc": a["cc"],
                      "name": (AB.get((a["c"], a["s"])) or {}).get("name_zh") or a["s"]} for a in pool]}
     json.dump(out, open(OUT / "designkit.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 

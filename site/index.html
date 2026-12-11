@@ -238,6 +238,7 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <p class="sub">按上面的定位和“要 / 不要”，从现有技能里挑五个（每个键一个，来自五个不同的英雄），让它们合起来正好具备你要的能力、不带你不要的，并尽量选同定位、同为近战或远程、不依赖原英雄其他技能的。这是一份由先例拼成的初稿，不是发明：每个形状和数值都是已经上线过的。<span id="dsKitTest"></span></p>
     <div class="controls"><button type="button" id="dsAgain">换一套</button><span class="sub" id="dsKitNote"></span></div>
     <div class="scroll"><table id="dsKit"></table></div>
+    <p class="note" id="dsBal"></p>
     <div class="grid2">
       <div><h3>各键位的数值区间</h3><p class="sub">中间是中位数，括号里是十分之一到十分之九的范围。伤害是满级技能打在固定面板上的参考值。<span id="dsNumNote"></span></p><div class="scroll"><table id="dsNums"></table></div></div>
       <div><h3>最接近的现有英雄</h3><p class="sub">按定位和所选能力找。<span id="dsPreNote"></span></p><div id="dsPre"></div></div>
@@ -752,8 +753,9 @@ async function main(){
       if(DK){
         const pool=DK.pool, Wt=DK.weights, n=DS.caps.length, w=want.map(Number), ban=new Set([...ds.ban, ...(ds.from?[ds.from]:[])]);
         const fits={}; for(const sl of "PQWER") fits[sl]=pool.map((a,i)=>i).filter(i=>!ban.has(pool[i].c)&&(sl==="P"||sl==="R"?pool[i].s===sl:"QWE".includes(pool[i].s)));
+        const NM=DK.norms[ds.p], band=[NM.dmg[0],NM.dmg[2]];
         const own=pool.map(a=>Wt.cls*(a.cls===ds.p)+Wt.reach*(a.melee===+ds.melee)-Wt.coupled*a.coupled);
-        const score=pk=>{const got=new Array(n).fill(0); let v=0; for(const i of pk){v+=own[i]; for(const j of pool[i].caps) got[j]++;} for(let j=0;j<n;j++) v+=w[j]?(got[j]?1:0):-Wt.unwanted*got[j]; return v;};
+        const score=pk=>{const got=new Array(n).fill(0); let v=0; for(const i of pk){v+=own[i]; for(const j of pool[i].caps) got[j]++;} for(let j=0;j<n;j++) v+=w[j]?(got[j]?1:0):-Wt.unwanted*got[j]; if(pk.length===5){const dd=DK.plain+pk.reduce((a,i)=>a+pool[i].dmg,0); v-=Wt.balance*Math.max(0,band[0]-dd,dd-band[1])/Math.max(1,band[1]-band[0]);} return v;};
         const pick={};
         for(const sl of "RQWEP"){let best=null,bv=-1e9; const cur=Object.values(pick); for(const i of fits[sl]){if(cur.some(k=>pool[k].c===pool[i].c))continue; const v=score([...cur,i]); if(v>bv+1e-9){best=i;bv=v;}} pick[sl]=best;}
         for(let pass=0;pass<6;pass++){let ch=false; for(const sl of "RQWEP"){const others=Object.entries(pick).filter(e=>e[0]!==sl).map(e=>e[1]); let best=pick[sl],bv=score(Object.values(pick)); for(const i of fits[sl]){if(i===pick[sl]||others.some(k=>pool[k].c===pool[i].c))continue; const v=score([...others,i]); if(v>bv+1e-9){best=i;bv=v;}} if(best!==pick[sl]){pick[sl]=best;ch=true;}} if(!ch)break;}
@@ -762,8 +764,10 @@ async function main(){
         $("dsKit").innerHTML=`<tr><th>键</th><th>像谁的哪个技能</th><th>它带来的能力</th><th>形状</th></tr>`+[..."PQWER"].map(sl=>{const a=pool[pick[sl]]; if(!a) return ""; const ab=MODELS[a.c]&&MODELS[a.c].abilities[a.s];
           return `<tr><td><span class="slot">${sl==="P"?"被动":sl}</span></td><td><b>${esc(zhn(a.c))}</b> 的 ${a.s==="P"?"被动":a.s}「${esc(a.name)}」<div class="sub">${CLZ[a.cls]} · ${a.melee?"近战":"远程"}${a.coupled?` · 和原英雄的其他技能有 ${a.coupled} 处联动，单拿出来要改`:""}</div></td><td>${a.caps.map(j=>`<span class="tag" style="${w[j]?"":"opacity:.5;text-decoration:line-through"}">${cz(DS.caps[j])}</span>`).join("")||"<span class='sub'>—</span>"}</td><td>${ab?shape(a.c,a.s,ab,"var(--accent)"):""}</td></tr>`;}).join("");
         $("dsKitNote").textContent=(miss.length?`没能凑齐：${miss.map(cz).join("、")}。`:"你要的能力都凑齐了。")+(extra.length?`多带了你没要的：${extra.map(cz).join("、")}（表里划掉的）。`:"")+(ds.ban.size?` 已排除 ${ds.ban.size} 个用过的英雄。`:"");
+        const ed=Math.round(DK.plain+ds.kit.reduce((a,x)=>a+x.dmg,0)), ec=ds.kit.reduce((a,x)=>a+x.cc,0), okd=ed>=band[0]&&ed<=band[1], okc=ec>=NM.cc[0]&&ec<=NM.cc[2];
+        $("dsBal").innerHTML=`<b>平衡性粗查</b>：一套技能加两次普攻，估算打出 <b>${ed}</b> 伤害，${CLZ[ds.p]}常见范围是 ${band[0]}–${band[1]}（中位 ${NM.dmg[1]}）${okd?"，在范围内":`，<span class="sideB">${ed<band[0]?"偏低":"偏高"}</span>`}；硬控合计 <b>${ec.toFixed(1)}</b> 秒，常见范围 ${NM.cc[0]}–${NM.cc[2]} 秒${okc?"":`，<span class="sideB">${ec<NM.cc[0]?"偏少":"偏多"}</span>`}。<span class="sub">估算是把各技能单独打出的伤害相加；回测中它和模拟器实跑结果相差中位 ${Math.round(DK.tests["2019"].est_err*100)}%。</span>`;
         const tk=DK.tests["2019"];
-        $("dsKitTest").textContent=` 回测：给 2019 年以后的 ${tk.n} 个英雄各自的定位和真实能力清单，只用更早的技能来拼。${tk.valid} 套全部通过校验，${tk.runs} 套能在模拟器里跑完连招；在搜索没用到的细节特征上，草稿和本尊的相似度平均 ${tk.draft.toFixed(2)}，最接近的老英雄是 ${tk.nearest.toFixed(2)}，随机一个同定位老英雄是 ${tk.random.toFixed(2)}，事后才知道的最佳老英雄是 ${tk.oracle.toFixed(2)}。前提是能力清单给对了。`;
+        $("dsKitTest").textContent=` 回测：给 2019 年以后的 ${tk.n} 个英雄各自的定位和真实能力清单，只用更早的技能来拼。${tk.valid} 套全部通过校验，${tk.runs} 套能在模拟器里跑完连招；在搜索没用到的细节特征上，草稿和本尊的相似度平均 ${tk.draft.toFixed(2)}，最接近的老英雄是 ${tk.nearest.toFixed(2)}，随机一个同定位老英雄是 ${tk.random.toFixed(2)}，事后才知道的最佳老英雄是 ${tk.oracle.toFixed(2)}。${Math.round(tk.in_band*100)}% 的草稿在模拟器里打出的伤害落在同定位的常见范围内。如果只给定位、能力清单也让工具自己猜，相似度降到 ${tk.brief_only.toFixed(2)}，只比“定位最接近的老英雄”（${tk.brief_nearest.toFixed(2)}）好一点：能力清单还是得由设计者来定。`;
       }
       // rare and common pairs among what was chosen
       const have=new Set(DS.caps.filter((k,j)=>want[j])); have.add(ds.melee?"melee":"ranged");
