@@ -433,7 +433,8 @@ async function main(){
   const AA=Object.fromEntries(A.map(a=>[a.champion,a.attack_range]));
   function geom(ch,key,ab){
     const c=ab.cast||{}, row=A.find(a=>a.champion===ch&&a.slot===key)||{};
-    let range=/global/i.test(String(c.range))?Infinity:numOf(c.range);
+    const full=String(c.range==null?"":c.range).replace(/min\([^()]*,\s*([\d.]+)\)/g,"$1"), sum=/^[\d.\s+*]+$/.test(full)&&/[+*]/.test(full)?full.split("+").reduce((t,x)=>t+x.split("*").reduce((m,y)=>m*parseFloat(y),1),0):null;
+    let range=/global/i.test(String(c.range))?Infinity:(sum!=null&&isFinite(sum)?sum:numOf(c.range));
     if(range==null&&["direction","location","unit","vector"].includes(c.targeting)&&row.range) range=row.range>=20000?Infinity:row.range;
     return {t:c.targeting||"none",range,width:numOf(c.width),radius:numOf(c.radius),angle:numOf(c.angle),aa:AA[ch]||0};
   }
