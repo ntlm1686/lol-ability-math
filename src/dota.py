@@ -63,6 +63,14 @@ CROSS_FRESH3 = [("legion_commander", "Darius"), ("viper", "Cassiopeia"), ("death
                 ("weaver", "Ekko"), ("chaos_knight", "Shaco"), ("dazzle", "Soraka"), ("sven", "Garen"), ("night_stalker", "Nocturne"),
                 ("lich", "Lissandra"), ("bristleback", "Rammus"), ("luna", "Diana"), ("treant", "Ivern"), ("bounty_hunter", "Evelynn"),
                 ("invoker", "Ryze")]
+# Pairs taken from published comparisons (2026-12-11), not from our own judgement: cyberpowerpc.com "Dota 2 and League
+# of Legends characters with resemblance", sportskeeda (Corki -> Gyrocopter), the dotafire thread "Comparing Dota 2 heroes
+# to LoL champions" and its replies (ultimates called copies of each other), the "Dota 2 but League Heroes" mod.
+# Only gameplay comparisons, and only pairs that are in none of the sets above. Written before the summon-damage change
+# and before any score for them was seen; scored once, together with the fourth set.
+CROSS_CONSENSUS = [("gyrocopter", "Corki"), ("naga_siren", "Nami"), ("medusa", "Cassiopeia"), ("monkey_king", "MonkeyKing"),
+                   ("dragon_knight", "Shyvana"), ("tidehunter", "Amumu"), ("treant", "Amumu"), ("riki", "Shaco"),
+                   ("alchemist", "Singed"), ("ursa", "Warwick"), ("grimstroke", "Hwei")]
 CROSS_FRESH2 = [("bane", "Malzahar"), ("faceless_void", "Bard"), ("centaur", "Hecarim"), ("marci", "LeeSin"), ("pangolier", "Rammus"),
                 ("zuus", "Xerath"), ("lina", "Annie"), ("winter_wyvern", "Anivia"), ("tinker", "Heimerdinger"), ("mars", "Pantheon"),
                 ("doom_bringer", "Malzahar"), ("templar_assassin", "Akali"), ("huskar", "DrMundo"), ("windrunner", "Ashe"), ("sniper", "Jhin")]
