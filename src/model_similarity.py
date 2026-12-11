@@ -113,9 +113,12 @@ def range_bucket(cast):
     return "melee" if n < 350 else "short" if n < 750 else "mid" if n < 1300 else "long" if n < 3000 else "global"
 
 
-def atoms_and_numbers(key, ab, states, families=True, forms=0):
+def atoms_and_numbers(key, ab, states, families=True, forms=0, patch_range=None):
     A = Atoms()
-    c = ab.get("cast", {})
+    c = dict(ab.get("cast", {}))
+    # 147 aimed abilities have no range in the model (the wiki leaves it out for most skillshots): use the game data's
+    if c.get("range") is None and patch_range and c.get("targeting") in ("direction", "location", "unit", "vector"):
+        c["range"] = "global" if patch_range >= 20000 else patch_range
     slot = key[0]
     if slot == "R":
         A.add("slot:ultimate", 1.5)
@@ -183,7 +186,7 @@ def atoms_and_numbers(key, ab, states, families=True, forms=0):
                     A.add("displace@enemy", 1.5)
                     A.add(f"displace:{k}", 1.5)
             elif t == "status":
-                k, sd = ef.get("kind"), side(ef.get("to"))
+                k, sd = ef.get("kind"), side(ef.get("to"), strict=True)  # a stealthed trap is not a stealthed champion
                 fam = k
                 if families:
                     fam = ("immune" if k in IMMUNE else "stealth" if k in STEALTH else "cc_immune" if k in CC_IMMUNE
@@ -211,6 +214,8 @@ def atoms_and_numbers(key, ab, states, families=True, forms=0):
             A.add(f"state:{states[s].get('kind')}", 0.5)
     text = json.dumps({k: v for k, v in ab.items() if k not in ("assumptions", "derived", "mimicked_by")}, ensure_ascii=False).lower()
     for kw, pat in KEYWORDS.items():
+        if kw in ("trap", "pet", "clone") and "spawn" not in A:
+            continue  # only the ability that places the thing, not every ability whose notes mention it
         if re.search(pat, text):
             A.add(f"kw:{kw}", 2)
     if forms >= 3:  # a champion that switches between two sets of abilities (Jayce, Nidalee, Elise, Gnar ...)
@@ -242,7 +247,7 @@ PROFILE = {  # what a champion's kit can do, counted over its abilities: name ->
     "mobility": r"^move@self$", "long_move": r"^move:far$", "hard_cc": r"^cc:hard@", "soft_cc": r"^cc:soft@",
     "displace": r"^displace@enemy$", "helps_ally": r"^helps_ally$|^buff:.*@ally$|^status:.*@ally$|^move@ally$",
     "self_sustain": r"^(heal|shield)@self$", "steroid": r"^buff:(AS|AD|MS|range|AP|lifesteal)@self$",
-    "tough": r"^status:(tough|immune|cc_immune)@self$|^buff:resist@self$", "stealth": r"^status:stealth@self$|^kw:stealth$",
+    "tough": r"^status:(tough|immune|cc_immune)@self$|^buff:resist@self$", "stealth": r"^status:stealth@self$",
     "on_attack": r"^on:attack_hit$", "aoe_damage": r"^damage@area$", "single_damage": r"^damage@one$",
     "summons": r"^spawn$|^kw:pet$|^kw:trap$", "execute": r"^execute$", "pct_hp": r"^damage:pct_hp$",
     "debuff": r"^debuff:", "global": r"^range:global$", "resets": r"^cooldown:refund$|^on:kill$|^attack_reset$",
@@ -276,6 +281,7 @@ def compute(models_dir, out_dir, cfg=CFG):
     DD = json.load(open(models_dir.parent / "data" / "raw" / "ddragon_en.json", encoding="utf-8"))["data"]
     AB = json.load(open(out_dir / "abilities.json", encoding="utf-8"))["abilities"]
     TEXT = {(r["champion"], r["slot"]): r.get("text") or "" for r in AB}
+    RANGE = {(r["champion"], r["slot"]): r.get("range") for r in AB}
     rows, feats = [], collections.Counter()
     for f in sorted(models_dir.glob("*.json")):
         m = json.load(open(f, encoding="utf-8"))
@@ -284,7 +290,8 @@ def compute(models_dir, out_dir, cfg=CFG):
             talk = json.dumps([{a: b for a, b in ab.items() if a not in ("assumptions", "derived")} for ab in m["abilities"].values()],
                               ensure_ascii=False).lower()
             forms = sum(len(k) > 1 for k in m["abilities"]) if re.search(r"\bforms?\b|形态|transform|变身|变形", talk) and not re.search(r"evol|进化", talk) and not re.search(r"evol|进化", talk) else 0
-            A, nums = atoms_and_numbers(key, ab, m.get("state", {}), cfg["families"], forms)
+            A, nums = atoms_and_numbers(key, ab, m.get("state", {}), cfg["families"], forms,
+                                        RANGE.get((m["champion"], key)) if len(key) == 1 else None)
             rows.append({"champion": m["champion"], "key": key, "slot": key[0], "name": ab.get("name"), "atoms": A, "nums": nums,
                          "text": TEXT.get((m["champion"], key), "") if len(key) == 1 else ""})
             feats.update(A.keys())

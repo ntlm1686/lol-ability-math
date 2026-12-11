@@ -152,7 +152,7 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
   </div>
   <div class="card">
     <h3>和玩家共识对照</h3>
-    <p class="sub">我们按游戏常识写了一套题：18 组公认同类的技能（钩子、全图大招、团控大招……）、13 组公认同类的英雄（射手、开团坦克、形态切换……）和 21 对公认相似的英雄，看工具能不能把同组的排在前面。分数是平均精度：1 表示同组成员全排在最前，随机乱排约为 0.01–0.05。</p>
+    <p class="sub">我们按游戏常识写了一套题：18 组公认同类的技能（钩子、全图大招、团控大招……）、13 组公认同类的英雄（射手、开团坦克、形态切换……）和 22 对公认相似的英雄，看工具能不能把同组的排在前面。分数是平均精度：1 表示同组成员全排在最前，随机乱排约为 0.01–0.05。</p>
     <div class="scroll"><table id="benchSum"></table></div>
     <p class="sub" id="benchPairs"></p>
   </div>
@@ -471,7 +471,7 @@ async function main(){
     const line=(n,a,b,inv)=>`<tr><td>${n}</td><td class="num">${a}</td><td class="num"><b>${b}</b></td></tr>`;
     $("benchSum").innerHTML="<tr><th>指标</th><th class='num'>第一版</th><th class='num'>现在</th></tr>"+line("同类技能的平均精度",b0.ability_map.toFixed(2),B.ability_map.toFixed(2))+line("同类技能排进前 10 的比例",Math.round(b0.ability_r10*100)+"%",Math.round(B.ability_r10*100)+"%")+line("同类英雄的平均精度",b0.champ_map.toFixed(2),B.champ_map.toFixed(2))+line("同类英雄的平均精度（只看技能，不看定位）",b0.champ_kit_map.toFixed(2),B.champ_kit_map.toFixed(2))+line("公认相似的英雄对，在对方榜上的名次中位数",b0.pairs_median_rank,B.pairs_median_rank);
     const good=d.pairs.filter(p=>p[2]<=5), bad=d.pairs.filter(p=>p[2]>20), nm=k=>C[k]?C[k].zh:k;
-    $("benchPairs").textContent=`${d.pairs.length} 对里有 ${good.length} 对互相排进前 5（如 ${good.slice(0,4).map(p=>nm(p[0])+"–"+nm(p[1])).join("、")}）；${bad.length} 对仍排在 20 名以外：${bad.map(p=>`${nm(p[0])}–${nm(p[1])}（第 ${p[2]}）`).join("、")}。第一版的数字是在加入“形态切换”一组之前测的。`;
+    $("benchPairs").textContent=`${d.pairs.length} 对里有 ${good.length} 对互相排进前 5（如 ${good.slice(0,4).map(p=>nm(p[0])+"–"+nm(p[1])).join("、")}）；${bad.length} 对仍排在 20 名以外：${bad.map(p=>`${nm(p[0])}–${nm(p[1])}（第 ${p[2]}）`).join("、")}。第一版的数字是在加入“形态切换”一组和杰斯–豹女、烬–女警两对之前测的；这三项是看到结果后被指出来再补进去的。`;
     const bars=(o,f)=>Object.entries(o).sort((a,b)=>f(b[1])-f(a[1])).map(([k,v])=>`<span>${esc(k)} <span class="sub">${v[v.length-1]}</span></span><div class="track" title="平均精度 ${f(v)}"><i style="left:0;width:${f(v)*100}%"></i></div><b class="mono">${f(v).toFixed(2)}</b>`).join("");
     $("benchAb").innerHTML=bars(d.abilities,v=>v[0]); $("benchCh").innerHTML=bars(d.champions,v=>v[0]);}
   if(MS.slot_caps){const mxc=Math.max(...Object.values(MS.slot_caps).flat());

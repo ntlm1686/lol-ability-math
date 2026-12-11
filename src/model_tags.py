@@ -25,8 +25,8 @@ def has(A, pattern):
     return any(re.search(pattern, a) for a in A)
 
 
-def model_tags(key, ab, states):
-    A, _ = atoms_and_numbers(key, ab, states)
+def model_tags(key, ab, states, patch_range=None):
+    A, _ = atoms_and_numbers(key, ab, states, patch_range=patch_range)
     cast_time = first_number(ab.get("cast", {}).get("cast_time")) or 0
     events = ab.get("events", [])
     dmg = lambda ev: any(f.get("type") == "damage" for f in ev.get("do", []))
@@ -86,7 +86,7 @@ for r in D["abilities"]:
         r["tags"], r["category"], r["tag_source"] = r["rule_tags"], r["rule_category"], "rule"
         continue
     n_model += 1
-    r["tags"] = model_tags(r["slot"], m["abilities"][r["slot"]], m.get("state", {}))
+    r["tags"] = model_tags(r["slot"], m["abilities"][r["slot"]], m.get("state", {}), r.get("range"))
     r["category"], r["tag_source"] = primary_category(r["tags"]), "model"
     for t in set(r["tags"]) | set(r["rule_tags"]):
         agree[t][(t in r["rule_tags"], t in r["tags"])] += 1

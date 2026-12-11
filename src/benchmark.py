@@ -47,7 +47,8 @@ CHAMP_GROUPS = {  # Riot's subclasses, as players use them
 PAIRS = [("Yasuo", "Yone"), ("Zed", "Talon"), ("Garen", "Darius"), ("Blitzcrank", "Thresh"), ("Xerath", "Ziggs"),
          ("Soraka", "Sona"), ("Janna", "Lulu"), ("Leona", "Nautilus"), ("Malphite", "Amumu"), ("Ashe", "Varus"),
          ("Jax", "Fiora"), ("Lux", "Morgana"), ("Vayne", "Kaisa"), ("Katarina", "Akali"), ("Annie", "Veigar"),
-         ("Nasus", "Trundle"), ("Xerath", "Velkoz"), ("Sejuani", "Zac"), ("Kayle", "Kaisa"), ("Tryndamere", "MasterYi"), ("Jayce", "Nidalee")]
+         ("Nasus", "Trundle"), ("Xerath", "Velkoz"), ("Sejuani", "Zac"), ("Kayle", "Kaisa"), ("Tryndamere", "MasterYi"), ("Jayce", "Nidalee"),
+         ("Jhin", "Caitlyn")]  # the last two were pointed out by the user after seeing the results
 
 
 def score(S, keys, groups, own=None):
