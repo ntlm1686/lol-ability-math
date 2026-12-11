@@ -271,6 +271,11 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <p class="sub">两种能力各自都常见，却很少出现在同一个英雄身上。“按比例应有”是假设两者互不相干时该有多少个英雄同时具备。少见不等于该做：有些是设计上有意避开的（比如远程英雄很少有冲进去控人的技能）。</p>
     <div class="scroll"><table id="ncGaps"></table></div>
   </div>
+  <div class="card">
+    <h3>下一个新机制可能是什么</h3>
+    <p class="sub" id="nxNote"></p>
+    <div class="scroll"><table id="nxList"></table></div>
+  </div>
 </section>
 
 <section>
@@ -743,6 +748,11 @@ async function main(){
     const CAPZ={mobility:"位移",long_move:"远距离位移",hard_cc:"硬控",soft_cc:"软控",displace:"强制移动敌人",helps_ally:"帮队友",self_sustain:"自我回复",steroid:"自我强化",tough:"减伤 / 免疫",stealth:"隐身",summons:"召唤物",execute:"斩杀",pct_hp:"百分比生命伤害",debuff:"削弱敌人",global:"全图技能",resets:"刷新 / 返还冷却",engage:"冲进去控人",catch:"远程抓单",aoe_cc_ult:"团控大招",melee:"近战",ranged:"远程"}, cz=k=>CAPZ[k]||k;
     $("ncGaps").innerHTML=`<tr><th>组合</th><th class="num">按比例应有</th><th class="num">实际</th><th>是谁</th></tr>`+NC.gaps.rare.slice(0,10).map(g=>`<tr><td>${cz(g.a)} + ${cz(g.b)}</td><td class="num">${g.expected}</td><td class="num"><b>${g.actual}</b></td><td class="sub">${g.who.map(zhn).map(esc).join("、")}${g.actual>g.who.length?" 等":""}</td></tr>`).join("")+
       `<tr><td class="sub" colspan="4">反过来，最常绑在一起的：${NC.gaps.common.slice(0,5).map(g=>`${cz(g.a)} + ${cz(g.b)}（${g.lift} 倍）`).join("，")}</td></tr>`;
+  }
+  if(NC&&NC.next){
+    const NX=NC.next, zhn=k=>NC.zh[k]||k, T=NX.tests, sk=k=>k==="P"?"被动":k;
+    $("nxNote").innerHTML=`两种技能特征，到现在还没有任何一个技能同时具备，按以后会不会有技能把它们合在一起来排序。依据三条：两者各自多常见；有没有英雄已经把它们放在两个不同的技能上；两者平时的搭档像不像。回测：藏起某年以后的英雄，只用之前的技能排序，排前 100 的组合里，之后真被做出来的有 ${T["2016"].top100} 个（2016 年起，随机挑约 ${Math.round(T["2016"].random100)} 个，只看“各自多常见”是 ${T["2016"].common100} 个）、${T["2019"].top100} 个（2019 年起，随机约 ${Math.round(T["2019"].random100)} 个，只看常见是 ${T["2019"].common100} 个）。排在前面的比随机挑准两倍多，但主要功劳是“两者各自多常见”这一条；另外两条在 2016 年那次多猜中几个，2019 年那次没有多猜中。所以这张表是“常见特征里还没人合过的”，可以当找灵感的起点，不是预言。右边一栏给出已经把两者分在两个技能上的英雄，设计时可以从那里看怎么把它们合进一个技能。`;
+    $("nxList").innerHTML=`<tr><th>#</th><th>组合</th><th>已经有人分在两个技能上</th></tr>`+NX.list.slice(0,20).map((g,i)=>`<tr><td class="num">${i+1}</td><td>${esc(g.a_zh)} + ${esc(g.b_zh)}</td><td>${g.split_on.length?g.split_on.map(w=>`${esc(zhn(w[0]))} 的 ${sk(w[1])} / ${sk(w[2])}`).join("，"):'<span class="sub">没有</span>'}</td></tr>`).join("");
   }
   if(NC&&NC.role){
     const RP=NC.role, zhn=k=>NC.zh[k]||k, pc=v=>Math.round(v*100)+"%", CLZ={Fighter:"战士",Tank:"坦克",Mage:"法师",Assassin:"刺客",Marksman:"射手",Support:"辅助"}, LNZ={TOP:"上路",JUNGLE:"打野",MIDDLE:"中路",BOTTOM:"下路",SUPPORT:"辅助"}, RTZ=["伤害","坦度","控制","机动","功能"], LV=["无","低","中","高"];
