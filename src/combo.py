@@ -12,13 +12,14 @@ Everything that is cast is assumed to hit; numbers are at fixed reference stats,
 """
 import itertools
 import json
+import re
 import sys
 from pathlib import Path
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from model_lib import PRIMARY, Sim, evaluate, load
+from model_lib import PRIMARY, Sim, evaluate, load, names_and_numbers
 from model_similarity import HARD, reach, scope, side
 
 STATS = dict(AD=200, bAD=120, AP=100, HP=2500, bHP=800, level=13, armor=80, MR=50, AS=1.0, MS=345, mana=1000,
@@ -51,12 +52,20 @@ class Rec(Sim):
             pre * 100 / (100 + self.t["MR"]) if dtype == "magic" else pre
         self.rec[i] = ("dmg", self.now, post, dtype, slot, area)
 
+    def act(self, action):
+        """a key whose plain form does nothing right now (Karma's Q while Mantra is up, Hwei's Q on its own) casts its second form"""
+        n = len(self.rec)
+        super().act(action)
+        if len(self.rec) == n and action + "2" in self.m["abilities"]:
+            super().act(action + "2")
+
     def apply(self, slot, ef, extra):
         t = ef["type"]
         self._area = t == "damage" and scope(ef.get("to")) == "area"
         try:
             if t == "cc":
-                self.rec.append(("cc", self.now, min(self.num(ef.get("duration"), slot, extra), 4), ef.get("kind"), scope(ef.get("to")), side(ef.get("to"))))
+                # a control whose length the source does not give (Sett's suppression lasts as long as the carry) counts as one second
+                self.rec.append(("cc", self.now, min(self.num(ef.get("duration"), slot, extra), 4) if ef.get("duration") is not None else 1.0, ef.get("kind"), scope(ef.get("to")), side(ef.get("to"))))
             elif t == "move":
                 self.rec.append(("move", self.now, ef.get("kind"), side(ef.get("who") or ef.get("to") or "self")))
             elif t in ("heal", "shield"):
@@ -78,7 +87,7 @@ class Rec(Sim):
         self._area = False
 
 
-def run(model, order, known=False):
+def run(model, order, known=False, inputs=None, recast=False):
     """order: for a known combo the exact action list (A = attack); for a searched one the spells, an attack after each"""
     script, t = [], 0.0
     for s in order:
@@ -88,9 +97,57 @@ def run(model, order, known=False):
         else:
             script += [(t, s), (t + STEP, "AA")]
             t += 2 * STEP
-    sim = Rec(model, STATS, TARGET, RANKS)
-    sim.run(script, until=WINDOW)
+    if recast:  # press the key again a moment later, for abilities whose second press does something
+        script += [(t_ + 0.25, a + "+") for t_, a in script if a != "AA" and any(ev["when"] == "recast" for ev in model["abilities"][a].get("events", []))]
+    sim = Rec(model, STATS, TARGET, RANKS, inputs)
+    sim.run(sorted(script), until=WINDOW)
     return sim
+
+
+KNOWN_NAMES = set(STATS) | {"rank", "dmg", "dmg_type", "pre", "post", "min", "max", "abs", "by_level", "True", "False", "None", "armor_pen_pct",
+                                 "floor", "ceil", "round", "level", "crit", "t_bHP", "lerp_level"}
+
+
+def free_inputs(model):
+    """names that conditions test but nothing in the model sets: "did the hook land", "was the wall hit", "seconds charged".
+    The simulator reads an unset name as 0, which silently turned off every effect behind such a condition."""
+    names = set()
+    for ab in model["abilities"].values():
+        for ev in ab.get("events", []):
+            # conditions, and damage amounts that multiply by a count nothing sets ("feathers_hit", "shots_hit")
+            for expr in ([ev["if"]] if "if" in ev else []) + [ef.get("amount") for ef in ev.get("do", []) if ef["type"] == "damage"]:
+                try:
+                    names |= names_and_numbers(expr)[0]
+                except (SyntaxError, TypeError):
+                    pass
+    return sorted(n for n in names if n not in KNOWN_NAMES and n not in model.get("state", {}) and not n.startswith("t_"))
+
+
+def best_case(model, order, known=False):
+    """the same combo with everything going right: each free condition set to whichever of 0 / 1 / 3 gets most out of the
+    combo (damage first, then seconds of hard control), and second presses used if they add anything"""
+    def value(sim):
+        return (round(sum(r[2] for r in sim.rec if r[0] == "dmg")), sum(r[2] for r in sim.rec if r[0] == "cc" and r[3] in HARD))
+    inputs, recast = {}, False
+    best = run(model, order, known)
+    conds = " ".join(str(ev.get("if", "")) for ab in model["abilities"].values() for ev in ab.get("events", []))
+    for n in free_inputs(model)[:24]:
+        # 1 = "yes" or "one". A larger number only where a condition asks for one ("charge_time >= 2.5"): putting 3 into
+        # a multiplier ("charge_ratio", a level interpolation) would invent damage.
+        for v in (1, 3) if re.search(rf"\b{n}\s*>=?\s*(?:[2-9]|1\.\d)", conds) else (1,):
+            try:
+                sim = run(model, order, known, {**inputs, n: v})
+            except Exception:
+                continue
+            if value(sim) > value(best):
+                best, inputs = sim, {**inputs, n: v}
+    try:
+        sim = run(model, order, known, inputs, recast=True)
+        if value(sim) > value(best):
+            best = sim
+    except Exception:
+        pass
+    return best
 
 
 def profile(model, patch_range=None, known=None):
@@ -98,7 +155,7 @@ def profile(model, patch_range=None, known=None):
     best, best_d = None, -1
     if known and all(a == "A" or a in model["abilities"] for a in known):
         try:
-            best, best_order = run(model, known, known=True), tuple(known)
+            best, best_order = best_case(model, known, known=True), tuple(known)
         except Exception:
             best = None
     source = "known" if best is not None else "searched"
@@ -112,6 +169,8 @@ def profile(model, patch_range=None, known=None):
             best, best_d, best_order = sim, d, order
     if best is None:
         return None
+    if source == "searched":
+        best = best_case(model, best_order)
     R = best.rec
     dmg = [r for r in R if r[0] == "dmg"]
     tot = sum(r[2] for r in dmg) or 1
@@ -160,8 +219,10 @@ def profile(model, patch_range=None, known=None):
     return {"order": list(best_order), "source": source, "v": {k: round(float(x), 3) for k, x in v.items()}, "curve": curve, "marks": sorted(marks)[:20]}
 
 
-SIM_DIMS = ["dmg6", "half_time", "area_dmg", "from_attacks", "magic", "hard_cc", "hard_cc_area", "soft_cc", "dashes", "displace",
-            "sustain", "ally", "immune", "reach", "self_buffs", "stealth"]
+# What the combo does to the fight. Two measures are kept out after testing: the number of kinds of self-buff (bookkeeping,
+# it pulled apart champions whose combos do the same thing) and the number of forced moves (already in the hard control).
+SIM_DIMS = ["dmg6", "half_time", "area_dmg", "from_attacks", "magic", "hard_cc", "hard_cc_area", "soft_cc", "dashes", "reach",
+            "sustain", "ally", "stealth", "immune"]
 
 
 def similarity(profiles, champs):

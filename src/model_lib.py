@@ -7,6 +7,7 @@ A model file (models/<Champion>.json) describes each ability as a little program
 Amounts are expressions: "[80,120,160,200,240] + 1.0 * bAD". A list is indexed by the ability's rank.
 """
 import ast
+import re
 import heapq
 import json
 import math
@@ -36,6 +37,15 @@ OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast
        ast.Eq: operator.eq, ast.NotEq: operator.ne}
 # targets the single simulated enemy stands in for
 PRIMARY = {"target", "first_hit", "enemies_in_area", "enemies_in_ring", "enemies_in_cone", "enemies_hit"}
+# Selectors are free text. Besides the standard names above, the one target dummy is hit by anything aimed at
+# enemies in general ("enemies_in_inner", "all_enemy_champions", "first_champion_hit"), but not by what is meant
+# for somebody else ("others_hit", "enemies_near_target", "bounce_target", minions, turrets, the attacker).
+# Before this rule 23 abilities, Sett's and Karthus's ultimates among them, dealt no damage in the simulator.
+_SECONDARY = re.compile(r"other|additional|near_target|around_target|behind|bounce|second|chain|minion|monster|turret|ally|attacker|source|newly|not_already|nearby|with_|其他|连锁")
+
+
+def hits_primary(to):
+    return to in PRIMARY or (isinstance(to, str) and bool(re.search(r"enem|champion|敌", to)) and not _SECONDARY.search(to))
 
 
 def names_and_numbers(expr):
@@ -271,6 +281,7 @@ class Sim:
         self.t["hp"] = self.t["max_hp"]
         self.now, self.q, self.seq, self.states, self.log, self.depth = 0.0, [], 0, {}, [], 0
         self.total, self.last_cast, self.buffs = 0.0, {}, {}
+        self.ticked = set()
         for slot, ab in model["abilities"].items():  # permanent passives
             for ev in ab.get("events", []):
                 if ev["when"] == "always" and self.ranks.get(slot, 1) > 0:
@@ -344,8 +355,14 @@ class Sim:
 
     def tick(self, slot, ev):
         if ev["state"] in self.states:
-            for ef in ev["do"]:
-                self.apply(slot, ef, None)
+            # a tick has the same right to a condition as any event (Aurelion Sol's execute only below a health threshold),
+            # and "once per target" means the one dummy is hit by it once per activation (Lissandra's ice field)
+            once = "once" in str(ev.get("limit", ""))
+            key = (id(ev), self.states[ev["state"]].get("ver"))
+            if not ("if" in ev and not evaluate(ev["if"], self.ctx(slot))) and not (once and key in self.ticked):
+                self.ticked.add(key)
+                for ef in ev["do"]:
+                    self.apply(slot, ef, None)
             self.at(self.now + self.num(ev["every"], slot), lambda: self.tick(slot, ev))
 
     def damage(self, slot, pre, dtype, label, proc=True):
@@ -368,7 +385,7 @@ class Sim:
         t, c = ef["type"], self.ctx(slot, extra)
         name = self.m["abilities"][slot]["name"]
         if t == "damage":
-            if ef["to"] in PRIMARY:
+            if hits_primary(ef["to"]):
                 self.damage(slot, evaluate(ef["amount"], c), ef["dtype"], f"{slot} {name}", not ef.get("no_proc"))
         elif t == "state":
             n, op = ef["name"], ef["op"]
