@@ -94,6 +94,8 @@ ul{margin:0;padding-left:20px}li{margin:2px 0}
 .sideA{color:var(--accent);font-weight:700}.sideB{color:var(--s2);font-weight:700}
 button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:6px 12px;cursor:pointer}
 .chips button[aria-pressed="true"]{border-color:var(--s2);box-shadow:inset 0 0 0 1px var(--s2)}
+.warn{border-left:3px solid var(--s2);padding:6px 10px;margin:6px 0;font-size:13px;background:color-mix(in srgb,var(--s2) 10%,transparent)}
+#radial circle[data-c]{cursor:pointer}
 #err{color:#dc3c3d}
 </style>
 </head>
@@ -118,6 +120,13 @@ button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px 
   </div>
   <div class="chips" id="cpairs"></div>
   <div class="card">
+    <h3 id="radTitle">谁最像</h3>
+    <p class="sub">圆心是英雄 A，其他每个英雄是一个点。<b>离圆心越近越像</b>，距离就是算出来的相似度，没有经过压缩；圆环标的是相似度。方向只用来按官方定位分区，同一区里的左右位置没有含义。点一个英雄把它设为 B。</p>
+    <p id="radNote" class="warn" hidden></p>
+    <div class="legend" id="mapLegend"></div>
+    <div class="scroll"><div id="radial" style="min-width:600px"></div></div>
+  </div>
+  <div class="card">
     <h3 id="cmpTitle">对比</h3>
     <p class="sub" id="cmpSub"></p>
     <div class="chips" id="cnn"></div>
@@ -130,10 +139,9 @@ button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px 
     <div class="scroll"><div id="cmpMatch" class="cmp"></div></div>
   </div>
   <div class="card">
-    <h3>英雄空间地图</h3>
-    <p class="sub">每个点是一个英雄，技能组越像的英雄离得越近（把两两相似度压到平面上，距离只是近似）。颜色是官方定位。点一个英雄把它设为 A，连线指向和它最像的 8 个；橙色圈出的是当前的 B。</p>
-    <div class="legend" id="mapLegend"></div>
-    <div class="scroll"><div id="champMap" style="min-width:640px"></div></div>
+    <h3>全局地图（只看大致分群）</h3>
+    <p class="sub">把所有英雄两两的相似度压到一张平面上。它只能看出大致分成哪几团，<b>不能用来判断谁离谁多远</b>：团与团之间隔多宽没有含义，而且平均每个英雄最像的 8 个里，只有 <span id="mapKeep"></span> 在图上也是离它最近的。点越淡，说明它的位置越不可靠（它真正像的英雄没被画在旁边）。点一个英雄把它设为 A，连线指向它真正最像的 8 个。</p>
+    <div class="scroll"><div id="champMap" style="min-width:560px"></div></div>
   </div>
   <div class="card">
     <h3>和玩家共识对照</h3>
@@ -493,22 +501,29 @@ async function main(){
   $("champlist").innerHTML=ids.map(k=>`<option value="${esc(C[k].zh)}">${esc(C[k].title)} ${k}</option>`).join("");
   function findChamp(q){q=q.trim().toLowerCase(); if(!q) return null; const al=(alias[q]||"").toLowerCase();
     return ids.find(k=>k.toLowerCase()===al||k.toLowerCase()===q||C[k].zh===q||C[k].title===q)||ids.find(k=>k.toLowerCase().startsWith(q)||C[k].zh.includes(q)||C[k].title.includes(q));}
+  const CIX=Object.fromEntries(CMP.champs.map((c,i)=>[c,i]));
+  let simCur="Jhin", cmpB="Caitlyn";
   const MAP=MS.map||{}, KCOL={Fighter:"var(--k1)",Tank:"var(--k2)",Mage:"var(--k3)",Assassin:"var(--k4)",Marksman:"var(--k5)",Support:"var(--k6)"};
   $("mapLegend").innerHTML=Object.entries(KCOL).map(([k,c])=>`<span><i style="background:${c}"></i>${CLS[k]}</span>`).join("");
+  const MW=1000,MH=540,MP=34,mpx=k=>MP+MAP[k][0]*(MW-2*MP),mpy=k=>MP+MAP[k][1]*(MH-2*MP);
+  // how trustworthy each point's position is: the share of its 8 truly most similar champions that are also its 8 nearest on the map
+  const REL={}; {const cs=CMP.champs.filter(k=>MAP[k]); for(const k of cs){const i=CIX[k], row=CMP.sim[i];
+    const tru=cs.filter(o=>o!==k).sort((p,q)=>row[CIX[q]]-row[CIX[p]]).slice(0,8), d=o=>(mpx(o)-mpx(k))**2+(mpy(o)-mpy(k))**2;
+    const near=new Set(cs.filter(o=>o!==k).sort((p,q)=>d(p)-d(q)).slice(0,8)); REL[k]=tru.filter(o=>near.has(o)).length/8;}
+    const v=Object.values(REL); $("mapKeep").textContent=Math.round(100*v.reduce((x,y)=>x+y,0)/v.length)+"%";}
   function renderMap(){
-    const W=1000,H=540,P=34,px=k=>P+MAP[k][0]*(W-2*P),py=k=>P+MAP[k][1]*(H-2*P);
+    const W=MW,H=MH,px=mpx,py=mpy;
     const nn=C[simCur].nn.map(n=>n.id).filter(k=>MAP[k]), hot=new Set([simCur,...nn]);
-    const dot=k=>{const cur=k===simCur,h=hot.has(k);return `<circle data-c="${k}" cx="${px(k)}" cy="${py(k)}" r="${cur?8:h?6:4.5}" fill="${KCOL[MAP[k][2]]||"var(--ink2)"}" opacity="${h?1:.55}" stroke="${cur?"var(--ink)":"var(--surface)"}" stroke-width="${cur?2.5:1}"><title>${esc(C[k].zh)}（${esc(C[k].title)}）· ${CLS[MAP[k][2]]||""}</title></circle>`;};
+    const dot=k=>{const cur=k===simCur,h=hot.has(k);return `<circle data-c="${k}" cx="${px(k)}" cy="${py(k)}" r="${cur?8:h?6:4.5}" fill="${KCOL[MAP[k][2]]||"var(--ink2)"}" opacity="${h?1:(.15+.6*(REL[k]||0)).toFixed(2)}" stroke="${cur?"var(--ink)":"var(--surface)"}" stroke-width="${cur?2.5:1}"><title>${esc(C[k].zh)}（${esc(C[k].title)}）· ${CLS[MAP[k][2]]||""}</title></circle>`;};
     const ly={}; [simCur,...nn].sort((a,b)=>py(a)-py(b)).forEach((k,i,arr)=>{let y=py(k);for(const o of arr.slice(0,i)) if(Math.abs(px(o)-px(k))<110&&y-ly[o]<14) y=ly[o]+14; ly[k]=y;});
     const lab=k=>{const right=px(k)<W-110;return `<text x="${px(k)+(right?10:-10)}" y="${ly[k]+4}" text-anchor="${right?"start":"end"}" class="v" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px;${k===simCur?"font-size:13.5px":""}">${esc(C[k].zh)}</text>`;};
     const ks=Object.keys(MAP);
-    $("champMap").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="英雄空间地图，当前选中 ${esc(C[simCur].zh)}">
+    $("champMap").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="760" role="img" aria-label="英雄空间地图，当前选中 ${esc(C[simCur].zh)}">
     ${nn.map(k=>`<line x1="${px(simCur)}" y1="${py(simCur)}" x2="${px(k)}" y2="${py(k)}" stroke="var(--axis)" stroke-width="1.5"/>`).join("")}
     ${ks.filter(k=>!hot.has(k)).map(dot).join("")}${nn.map(dot).join("")}${dot(simCur)}${MAP[cmpB]&&cmpB!==simCur?`<circle cx="${px(cmpB)}" cy="${py(cmpB)}" r="10" fill="none" stroke="var(--s2)" stroke-width="2.5"/>`:""}${nn.map(lab).join("")}${lab(simCur)}${MAP[cmpB]&&!hot.has(cmpB)?(ly[cmpB]=py(cmpB),lab(cmpB)):""}</svg>`;
   }
   // compare two champions: fingerprints, and abilities matched one to one
-  const FE=CMP.features, CAB=CMP.abilities, CIX=Object.fromEntries(CMP.champs.map((c,i)=>[c,i])), FD=CMP.finger;
-  let simCur="Jhin", cmpB="Caitlyn";
+  const FE=CMP.features, CAB=CMP.abilities, FD=CMP.finger;
   const uniq=a=>{const u=[...new Set(a)];return u.filter(t=>!(t.startsWith("大招：")&&u.includes(t.slice(3))));};
   function abSim(a,b){
     const x=CAB[a],y=CAB[b]; if(!x||!y) return null;
@@ -545,7 +560,29 @@ async function main(){
       <div>${r.shared.length?r.shared.map(t=>`<span class="tag">${esc(t)}</span>`).join(""):'<span class="only">没有共同特点</span>'}</div>
       ${r.onlyA.length?`<span class="only"><span class="sideA">只有 ${ka}</span>：${r.onlyA.map(esc).join("、")}</span>`:""}${r.onlyB.length?`<span class="only"><span class="sideB">只有 ${kb}</span>：${r.onlyB.map(esc).join("、")}</span>`:""}</div>`+side(b,kb,"var(--s2)","sideB");}).join("");
   }
-  function renderSim(){ if(MAP[simCur]) renderMap(); renderCompare(); }
+  // the best match each champion has, to tell when a champion simply has no close counterpart
+  const BEST=CMP.sim.map((r,i)=>Math.max(...r.filter((_,j)=>j!==i))/100), BMED=[...BEST].sort((x,y)=>x-y)[BEST.length>>1], LONE=0.6;
+  const KORD=Object.keys(KCOL), SECT={}; KORD.forEach(k=>SECT[k]=CMP.champs.filter(c=>MAP[c]&&MAP[c][2]===k).sort());
+  function renderRadial(){
+    const a=simCur, row=CMP.sim[CIX[a]], W=760,H=620,cx=W/2,cy=H/2,R=275, S0=0.85,S1=0.15, rad=v=>R*Math.min(1,Math.max(0.04,(S0-v)/(S0-S1)));
+    const pos={}; KORD.forEach((kc,si)=>{const list=SECT[kc].filter(c=>c!==a), a0=si*Math.PI/3-Math.PI/2, pad=0.07;
+      list.forEach((c,i)=>{const th=a0+pad+(Math.PI/3-2*pad)*(i+.5)/list.length, r=rad(row[CIX[c]]/100); pos[c]=[cx+r*Math.cos(th),cy+r*Math.sin(th)];});});
+    const top=C[a].nn.map(n=>n.id).filter(k=>pos[k]), hot=new Set(top); if(pos[cmpB]) hot.add(cmpB);
+    const rings=[0.7,0.6,0.5,0.4,0.3,0.2].map(v=>`<circle cx="${cx}" cy="${cy}" r="${rad(v)}" fill="none" stroke="var(--line)"/><text x="${cx+3}" y="${cy-rad(v)-3}" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px">${v.toFixed(1)}</text>`).join("");
+    const spokes=KORD.map((kc,si)=>{const t=si*Math.PI/3-Math.PI/2, m=t+Math.PI/6;
+      return `<line x1="${cx}" y1="${cy}" x2="${cx+(R+8)*Math.cos(t)}" y2="${cy+(R+8)*Math.sin(t)}" stroke="var(--line)"/><text x="${cx+(R+20)*Math.cos(m)}" y="${cy+(R+20)*Math.sin(m)+4}" text-anchor="middle" class="v" style="fill:${KCOL[kc]}">${CLS[kc]}</text>`;}).join("");
+    const dot=k=>{const h=hot.has(k), b=k===cmpB; return `<circle data-c="${k}" cx="${pos[k][0].toFixed(1)}" cy="${pos[k][1].toFixed(1)}" r="${b?7:h?6:4}" fill="${KCOL[MAP[k][2]]||"var(--ink2)"}" opacity="${h?1:.5}" stroke="${b?"var(--s2)":"var(--surface)"}" stroke-width="${b?3:1}"><title>${esc(C[k].zh)}（${esc(C[k].title)}）· 相似度 ${(row[CIX[k]]/100).toFixed(2)}</title></circle>`;};
+    const ly={}; [...hot].sort((p,q)=>pos[p][1]-pos[q][1]).forEach((k,i,arr)=>{let y=pos[k][1];for(const o of arr.slice(0,i)) if(Math.abs(pos[o][0]-pos[k][0])<150&&y-ly[o]<14) y=ly[o]+14; ly[k]=y;});
+    const lab=k=>{const right=pos[k][0]>=cx;return `<text x="${pos[k][0]+(right?9:-9)}" y="${ly[k]+4}" text-anchor="${right?"start":"end"}" class="v" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px">${esc(C[k].zh)}</text>`;};
+    $("radial").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="以 ${esc(C[a].zh)} 为圆心，其他英雄按相似度排开">${rings}${spokes}
+    ${Object.keys(pos).filter(k=>!hot.has(k)).map(dot).join("")}${[...hot].map(dot).join("")}${[...hot].map(lab).join("")}
+    <circle cx="${cx}" cy="${cy}" r="9" fill="${KCOL[(MAP[a]||[])[2]]||"var(--ink2)"}" stroke="var(--ink)" stroke-width="2.5"/><text x="${cx}" y="${cy+24}" text-anchor="middle" class="v" style="font-size:13.5px;paint-order:stroke;stroke:var(--surface);stroke-width:3px">${esc(C[a].zh)}</text></svg>`;
+    $("radTitle").textContent=`谁最像 ${C[a].zh}（${C[a].title}）`;
+    const best=BEST[CIX[a]], n=$("radNote"); n.hidden=best>=LONE;
+    n.textContent=`${C[a].zh} 没有特别像的英雄：和它最像的也只有 ${best.toFixed(2)}（一般英雄的这个数在 ${BMED.toFixed(2)} 左右）。下面的“最像的 8 个”只是矮子里拔高个，不要当真。`;
+  }
+  $("radial").addEventListener("click",e=>{const c=e.target.closest("circle[data-c]");if(c) setPair(null,c.dataset.c);});
+  function renderSim(){ if(MAP[simCur]) renderMap(); renderRadial(); renderCompare(); }
   function setPair(a,b){ if(a&&C[a]&&CIX[a]!==undefined) simCur=a; if(b&&C[b]&&CIX[b]!==undefined) cmpB=b; $("ca").value=C[simCur].zh; $("cb").value=C[cmpB].zh; renderSim(); }
   $("champMap").addEventListener("click",e=>{const c=e.target.closest("circle");if(c&&C[c.dataset.c]) setPair(c.dataset.c,null);});
   $("cnn").addEventListener("click",e=>{const x=e.target.closest("button");if(x) setPair(null,x.dataset.b);});
