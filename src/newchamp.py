@@ -173,6 +173,70 @@ LANES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"]
 CAPS = {k: v for k, v in ms.PROFILE.items() if k != "form_switcher"}
 
 
+def next_mechanics(D, year, keep=30):
+    """Which two features, never yet found in the same ability, will a future ability combine? Every pair of features
+    (the finer ones the similarity uses, seen in at least six abilities) that no ability has together yet is a
+    candidate. Score = sum of three ranks: how common each feature is, how often one champion already has them on two
+    different abilities, how alike their usual partners are. Tested by hiding later kits: with 2016 or 2019 as the cut,
+    the top hundred hold two to two and a half times as many later-made pairs as a random hundred (2016: 73 vs 37,
+    2019: 43 vs 17). Most of that comes from the first rank alone (how common: 64 and 44); the other two add some in
+    2016 and nothing in 2019. The three-rank sum was fixed before the test, not chosen on it."""
+    import itertools
+    from model_similarity import zh_atom
+    rows = D["rows"]
+    rk = lambda v: np.argsort(np.argsort(np.asarray(v, float)))
+
+    def rank(abil):
+        df = collections.Counter(a for _, _, s in abil for a in s)
+        V = sorted(a for a, v in df.items() if v >= 6)
+        ix = {a: i for i, a in enumerate(V)}
+        S = [sorted(ix[a] for a in s if a in ix) for _, _, s in abil]
+        seen = collections.Counter(p for s_ in S for p in itertools.combinations(s_, 2))
+        kit, who = collections.Counter(), collections.defaultdict(list)
+        by = collections.defaultdict(list)
+        for (c, k, _), s_ in zip(abil, S):
+            by[c].append((k, s_))
+        for c, u in by.items():
+            for (ka, a), (kb, b) in itertools.combinations(u, 2):
+                for p in itertools.product(a, b):
+                    if p[0] != p[1]:
+                        q = tuple(sorted(p))
+                        kit[q] += 1
+                        who[q].append([c, ka, kb] if p[0] < p[1] else [c, kb, ka])
+        n = len(V)
+        co = np.zeros((n, n))
+        for (a, b), v in seen.items():
+            co[a, b] = co[b, a] = v
+        nz = co / (np.linalg.norm(co, axis=1, keepdims=True) + 1e-9)
+        tri = nz @ nz.T
+        # an ability has one range band and one kind, so two of those can never meet
+        excl = lambda a, b: a.split(":")[0] == b.split(":")[0] and a.split(":")[0] in ("range", "kind")
+        cand = [p for p in itertools.combinations(range(n), 2) if seen[p] == 0 and not excl(V[p[0]], V[p[1]])]
+        sc = rk([df[V[a]] * df[V[b]] for a, b in cand]) + rk([kit[p] for p in cand]) + rk([tri[a, b] for a, b in cand])
+        pop = np.array([df[V[a]] * df[V[b]] for a, b in cand], float)
+        return V, cand, sc, pop, who
+    # raw features only: "ult&x" and "slot:" repeat the ultimate flag, "use:" is read off other features
+    raw = lambda a: zh_atom(a) and "&" not in a and not a.startswith(("slot:", "use:"))
+    ab = [(r["champion"], r["key"], {a for a in r["atoms"] if raw(a)}) for r in rows]
+    tests = {}
+    for split in (2016, 2019):
+        old = [x for x in ab if year[x[0]] < split]
+        new = [x for x in ab if year[x[0]] >= split]
+        V, cand, sc, pop, _ = rank(old)
+        newp = {p for _, _, s in new for p in itertools.combinations(sorted(s), 2)}
+        y = np.array([tuple(sorted((V[a], V[b]))) in newp for a, b in cand])
+        top, topp = np.argsort(-sc)[:100], np.argsort(-pop)[:100]
+        tests[str(split)] = {"candidates": len(cand), "appeared": int(y.sum()), "top100": int(y[top].sum()),
+                             "random100": round(float(100 * y.mean()), 1), "common100": int(y[topp].sum())}
+    V, cand, sc, pop, who = rank(ab)
+    out = []
+    for i in np.argsort(-sc)[:keep]:
+        a, b = cand[i]
+        ex = sorted(who.get((a, b), []), key=lambda w: -year[w[0]])[:3]
+        out.append({"a": V[a], "b": V[b], "a_zh": zh_atom(V[a]), "b_zh": zh_atom(V[b]), "split_on": ex})
+    return {"tests": tests, "list": out}
+
+
 def brief_vector(c, DD, PINFO, classes):
     """what is known about a champion before its kit is designed: classes, melee or ranged, lanes, Riot's five ratings"""
     return ([float(t in DD[c]["tags"]) for t in classes] + [float(DD[c]["tags"][0] == t) for t in classes]
@@ -358,7 +422,9 @@ if __name__ == "__main__":
     role = predict_role(D, year)
     for k_, t_ in role["tests"].items():
         print("从技能组预测", k_, t_)
-    res = {"role": role, "design": des, "zh": zh, "year": year, "complexity": cx, "novelty": nov, "trend": trend, "completion": comp, "gaps": gaps(D, year),
+    nm = next_mechanics(D, year)
+    print("新机制组合回测", nm["tests"])
+    res = {"next": nm, "role": role, "design": des, "zh": zh, "year": year, "complexity": cx, "novelty": nov, "trend": trend, "completion": comp, "gaps": gaps(D, year),
            "reworks": len(REWORK_YEAR)}
     json.dump(res, open(OUT / "newchamp.json", "w", encoding="utf-8"), ensure_ascii=False)
     print("按年代：", json.dumps(trend, ensure_ascii=False))
