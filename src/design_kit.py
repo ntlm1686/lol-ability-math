@@ -191,10 +191,44 @@ def merge_abilities(ca, ka, cb, kb):
     return A
 
 
+def scale_damage(ab, k):
+    """every damage amount of an ability times k (written into the formula, so it stays readable)"""
+    for ev in ab.get("events", []):
+        for ef in ev.get("do", []):
+            if ef.get("type") == "damage" and "amount" in ef:
+                ef["amount"] = f"({ef['amount']}) * {round(k, 3)}"
+
+
+def balance_merge(m, ca, ka, cb, kb):
+    """Adding two abilities' effects roughly doubles the damage. Scale the merged ability's damage down so that
+    [ability, attack] does no more than the stronger of the two parents does in its own kit (found by bisection,
+    since the attack's share does not scale). Control, movement and the rest are left as they are.
+    -> (model, factor, target damage)"""
+    A = json.load(open(MODELS / f"{ca}.json", encoding="utf-8"))
+    B = json.load(open(MODELS / f"{cb}.json", encoding="utf-8"))
+    target = max(combo.profile(A, None, [ka, "A"])["v"]["dmg6"], combo.profile(B, None, [kb, "A"])["v"]["dmg6"])
+    dmg = lambda k: combo.profile(_scaled(m, ka, k), None, [ka, "A"])["v"]["dmg6"]
+    if dmg(1.0) <= target * 1.02:
+        return m, 1.0, target
+    lo, hi = 0.0, 1.0
+    for _ in range(12):
+        mid = (lo + hi) / 2
+        lo, hi = (mid, hi) if dmg(mid) <= target else (lo, mid)
+    return _scaled(m, ka, lo), lo, target
+
+
+def _scaled(m, key, k):
+    m2 = copy.deepcopy(m)
+    scale_damage(m2["abilities"][key], k)
+    return m2
+
+
 def try_merge(ca, ka, cb, kb):
     """-> validator errors, simulator error, whether B's part fired (the simulator log grows), and the [ability,
     attack] outcome before and after"""
     m = merge_abilities(ca, ka, cb, kb)
+    raw_dmg = combo.profile(m, None, [ka, "A"])["v"]["dmg6"]
+    m, factor, target = balance_merge(m, ca, ka, cb, kb)
     errors, simerr = check(m)
     A = json.load(open(MODELS / f"{ca}.json", encoding="utf-8"))
     logs = []
@@ -205,7 +239,7 @@ def try_merge(ca, ka, cb, kb):
     v0 = combo.profile(A, None, [ka, "A"])["v"]
     v1 = combo.profile(m, None, [ka, "A"])["v"]
     keys = ("dmg6", "hard_cc", "soft_cc", "dashes", "reach", "sustain", "stealth", "immune")
-    return {"errors": errors, "sim": simerr, "fires": logs[1] > logs[0],
+    return {"errors": errors, "sim": simerr, "fires": logs[1] > logs[0], "factor": round(factor, 3), "raw_dmg": round(float(raw_dmg), 1), "target": round(float(target), 1),
             "before": {k: round(float(v0[k]), 1) for k in keys}, "after": {k: round(float(v1[k]), 1) for k in keys}}
 
 
@@ -582,8 +616,10 @@ def main():
             (ca, ka), (cb, kb) = g["merge"]
             r_ = try_merge(ca, ka, cb, kb)
             merges.append({"a": g["a"], "b": g["b"], "from": g["merge"], "valid": not r_["errors"], "errors": r_["errors"][:3],
-                           "runs": r_["sim"] is None, "fires": r_["fires"], "before": r_["before"], "after": r_["after"]})
-    print("合成技能", len(merges), "校验通过", sum(m_["valid"] for m_ in merges), "能跑", sum(m_["runs"] for m_ in merges), "第二个技能的效果触发", sum(m_["fires"] for m_ in merges))
+                           "runs": r_["sim"] is None, "fires": r_["fires"], "before": r_["before"], "after": r_["after"],
+                           "factor": r_["factor"], "raw_dmg": r_["raw_dmg"], "target": r_["target"]})
+    print("合成技能", len(merges), "校验通过", sum(m_["valid"] for m_ in merges), "能跑", sum(m_["runs"] for m_ in merges), "第二个技能的效果触发", sum(m_["fires"] for m_ in merges),
+          "伤害调低", sum(m_["factor"] < 1 for m_ in merges), "调后在目标 ±5% 内", sum(abs(m_["after"]["dmg6"] - m_["target"]) <= 0.05 * m_["target"] or m_["factor"] == 1 for m_ in merges))
     for m_ in merges:
         if not m_["valid"] or not m_["fires"]:
             print("   ", m_["from"], m_["errors"], "触发" if m_["fires"] else "未触发")
