@@ -183,12 +183,13 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
   </div>
   <div class="card">
     <h3>各技能位的用途（来自技能模型，%）</h3>
-    <p class="sub">每格是该技能位上具备这项能力的技能占比。这张表读的是技能模型，上面那张读的是关键词标签。</p>
+    <p class="sub">每格是该技能位上具备这项能力的技能占比，直接从技能模型读出。</p>
     <div class="scroll"><table class="heat" id="capheat"></table></div>
   </div>
   <div class="card">
-    <h3>关键词标签有多不准</h3>
-    <p class="sub">把第一版的关键词标签和技能模型逐个技能对比。“多报”是标签说有、模型里没有（常见原因：描述里提到了“眩晕”但这个技能并不造成眩晕）；“漏报”相反。本节其余图表和下一节的预测都基于关键词标签，读的时候要打这个折扣。</p>
+    <h3>改用模型标签前后差多少</h3>
+    <p class="sub">第一版的标签是用关键词匹配官方描述得到的；现在本页所有统计和预测都改用从技能模型推出的标签。这张表是两者逐个技能的对比：“多报”是关键词说有、模型里没有（常见原因：描述里提到了“眩晕”但这个技能并不造成眩晕）；“漏报”相反。</p>
+    <p class="sub" id="tagAgreeNote"></p>
     <div class="scroll"><table id="tagAgree"></table></div>
   </div>
   <div class="card">
@@ -222,10 +223,10 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <div class="card"><h3>交叉验证准确率</h3><div class="rows" id="cv"></div></div>
     <div class="card"><h3 id="tsTitle">时间切分准确率</h3><div class="rows" id="ts"></div></div>
   </div>
-  <p class="note">只用数值（技能位、冷却、耗蓝、射程、英雄定位）的模型和“每个技能位猜最常见类别”的基线基本一样，说明这些数字几乎不携带技能类别的信息。读官方描述文本的模型明显更好，但类别标签本身就是用关键词规则从同一批描述里得出的，所以这个分数有一部分是模型在重新学规则。</p>
+  <p class="note">只用数值（技能位、冷却、耗蓝、射程、英雄定位）的模型不比“每个技能位猜最常见类别”的基线好，说明这些数字几乎不携带技能类别的信息。读官方描述文本的模型明显更好。类别现在来自技能模型，而不是从同一段描述里用关键词得出，所以这个分数是真实的预测能力：只读描述，大约能猜对六成技能的主要作用。</p>
   <div class="card">
     <h3>数据源里还没有结构化数据的两个新英雄</h3>
-    <p class="sub">“规则”列是关键词规则直接读官方描述得到的结果；后两列是模型给出的概率最高的类别。</p>
+    <p class="sub">这两个英雄没有技能模型。“规则”列是关键词规则直接读官方描述得到的结果；后两列是用其余英雄训练的模型给出的概率最高的类别。</p>
     <div class="scroll"><table id="newc"></table></div>
   </div>
   <div class="card">
@@ -239,11 +240,11 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
   <ul>
     <li>名称、冷却、消耗、射程、描述来自 Riot 官方 Data Dragon，版本见页首。</li>
     <li>伤害数值和施放方式来自 Meraki Analytics 的社区数据，它最后更新于 2025 年 8 月，之后的数值改动没有反映。</li>
-    <li>标签由关键词规则匹配英文官方描述得到，会有误判和漏判。</li>
+    <li>标签和类别由技能模型推出（171 个英雄）；两个没有模型的新英雄仍用关键词规则匹配官方描述。</li>
     <li>伤害公式只取每个技能里数值最大的那一项伤害；变形英雄（如豹女、杰斯）只记录第一形态。</li>
     <li>技能模型由 AI 逐个英雄依据资料写成，经程序核对数字，没有对照游戏实测。资料没写清楚的地方补了假设，每条都列在对应技能下。两个最新英雄 Locke 和 Zaahen 资料里没有数值，没有建模。</li>
     <li>相似度里各部分的权重是对照“玩家共识”那套题调的，题目由我们自己编写，换一套题或权重排名会变。</li>
-    <li>统计和预测两节仍然基于关键词标签，和技能模型对比有两成左右的出入（见“关键词标签有多不准”）。</li>
+    <li>“延迟生效”“召唤/放置物”“显形”这几个标签的判定规则是我们自己定的（例如延迟 0.5 秒以上才算），口径不同数量会差很多。</li>
     <li>空间大小只数标签组合；标签分得越细这个数越大，所以它是一个量级估计。</li>
     <li>参考属性只用于把不同公式放到同一把尺子上比较，不是实战伤害。</li>
   </ul>
@@ -475,7 +476,9 @@ async function main(){
     $("benchAb").innerHTML=bars(d.abilities,v=>v[0]); $("benchCh").innerHTML=bars(d.champions,v=>v[0]);}
   if(MS.slot_caps){const mxc=Math.max(...Object.values(MS.slot_caps).flat());
     $("capheat").innerHTML=`<tr><th>能力</th>${SLOTS.map(s=>`<th>${s==="P"?"被动":s}</th>`).join("")}</tr>`+Object.entries(MS.slot_caps).map(([k,v])=>`<tr><td>${k}</td>${v.map(x=>heatCell(x,mxc,"%")).join("")}</tr>`).join("");}
-  if(MS.tag_agreement) $("tagAgree").innerHTML="<tr><th>标签</th><th class='num'>标签说有</th><th class='num'>模型里有</th><th class='num'>两边都有</th><th class='num'>多报</th><th class='num'>漏报</th></tr>"+Object.entries(MS.tag_agreement).map(([k,v])=>`<tr><td>${k}</td><td class="num">${v.rule}</td><td class="num">${v.model}</td><td class="num">${v.both}</td><td class="num">${v.over_pct}%</td><td class="num">${v.miss_pct}%</td></tr>`).join("");
+  if(MS.tag_agreement){const TA=MS.tag_agreement;
+    $("tagAgree").innerHTML="<tr><th>标签</th><th class='num'>关键词说有</th><th class='num'>模型里有</th><th class='num'>两边都有</th><th class='num'>多报</th><th class='num'>漏报</th></tr>"+Object.entries(TA.tags).filter(([k,v])=>v.model+v.rule>=40).map(([k,v])=>`<tr><td>${TAG[k]||k}</td><td class="num">${v.rule}</td><td class="num">${v.model}</td><td class="num">${v.both}</td><td class="num">${v.over_pct}%</td><td class="num">${v.miss_pct}%</td></tr>`).join("");
+    $("tagAgreeNote").textContent=`${TA.abilities} 个技能里，主要类别没变的有 ${TA.category_same} 个（${Math.round(100*TA.category_same/TA.abilities)}%）。变化最多的是：${TA.category_moves.slice(0,4).map(m=>`${CAT[m[0]]} → ${CAT[m[1]]}（${m[2]} 个）`).join("，")}。`;}
   $("simTop").innerHTML="<tr><th>英雄对</th><th class='num'>相似度</th></tr>"+SM.top_pairs.slice(0,8).map(p=>`<tr><td>${esc(p[0])} 和 ${esc(p[1])}</td><td class="num">${p[2].toFixed(2)}</td></tr>`).join("")+`<tr><td class="sub">任意两个英雄的平均值</td><td class="num">${SM.mean_sim.toFixed(2)}</td></tr>`;
   $("simUnique").innerHTML="<tr><th>英雄</th><th>最像的是</th><th class='num'>相似度</th></tr>"+SM.most_unique.slice(0,8).map(p=>`<tr><td>${esc(p[0])}</td><td>${esc(p[1])}</td><td class="num">${p[2].toFixed(2)}</td></tr>`).join("");
   const pow10=b=>{const e=b*Math.log10(2);return `10<sup>${Math.round(e)}</sup>`;};
