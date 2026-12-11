@@ -82,6 +82,9 @@ def viz(m):
 
 json.dump({"models": models, "check": check, "viz": {c: viz(m) for c, m in models.items()}}, open(SITE / "models.json", "w", encoding="utf-8"),
           ensure_ascii=False, separators=(",", ":"))
+for extra in ("combo.json", "newchamp.json"):
+    if (OUT / extra).exists():
+        (SITE / extra).write_bytes((OUT / extra).read_bytes())
 if (OUT / "compare.json").exists():
     (SITE / "compare.json").write_bytes((OUT / "compare.json").read_bytes())
 msim = OUT / "model_similarity.json"  # written by model_similarity.py

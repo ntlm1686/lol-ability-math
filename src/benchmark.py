@@ -82,7 +82,7 @@ def report(D, verbose=True):
     # the same questions asked of three scores: how the kits are built, how the champions are played, and both
     three = {"build": D["champ"]}
     if "champ_play" in D:
-        three.update(play=D["champ_play"], both=D["champ_both"])
+        three.update(combo=D["champ_combo"], play=D["champ_play"], all=D["champ_all"])
     by = {}
     for name, S in three.items():
         g_, _ = score(S, champs, CHAMP_GROUPS)
@@ -93,7 +93,8 @@ def report(D, verbose=True):
                 s_ = S[i].copy(); s_[i] = -9
                 pr.append(int((s_ > s_[j]).sum()) + 1)
         by[name] = {"groups": {g: round(v[0], 2) for g, v in g_.items()}, "map": round(float(np.mean([v[0] for v in g_.values()])), 3),
-                    "pairs": pr, "top5": round(float(np.mean([r <= 5 for r in pr])), 3), "median": float(np.median(pr))}
+                    "pairs": pr, "top5": round(float(np.mean([r <= 5 for r in pr])), 3),
+                    "top10": round(float(np.mean([r <= 10 for r in pr])), 3), "median": float(np.median(pr))}
     ranks = []
     for x, y in PAIRS:
         if x in champs and y in champs:

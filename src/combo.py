@@ -1,0 +1,193 @@
+"""What a champion's full combo does, measured by running it through the simulator.
+
+Usage: python combo.py <models_dir> <out_dir>        (writes out/combo.json)
+
+Two kits can do the same job with the pieces in different slots: Malphite dashes in and knocks everyone up with
+one button, Amumu needs two. Comparing ability against ability misses that; comparing what the whole combo
+does to the fight does not. For every champion this runs all 24 orders of Q W E R (an attack after each spell,
+one action every 0.5 s) against one dummy, keeps the order that deals most damage in 6 seconds, and records what
+that combo amounts to: damage and when it lands, its type, how much of it is area damage, seconds of hard and
+soft control, dashes, displacement, healing and shielding, and how far away the combo can start.
+Everything that is cast is assumed to hit; numbers are at fixed reference stats, so they compare kits, not builds.
+"""
+import itertools
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from model_lib import PRIMARY, Sim, evaluate, load
+from model_similarity import HARD, reach, scope, side
+
+STATS = dict(AD=200, bAD=120, AP=100, HP=2500, bHP=800, level=13, armor=80, MR=50, AS=1.0, MS=345, mana=1000,
+             max_mana=1000, cur_hp=2500, missing_hp=0, hp_pct=1)
+TARGET = dict(max_hp=3000, armor=80, MR=50)
+RANKS = dict(P=1, Q=5, W=3, E=3, R=2)
+STEP, WINDOW = 0.5, 6.0
+DIMS = ["dmg3", "dmg6", "magic", "physical", "true", "area_dmg", "from_attacks", "hard_cc", "hard_cc_area", "soft_cc", "dashes", "displace",
+        "sustain", "ally", "immune", "reach", "half_time", "self_buffs", "stealth"]
+DIMS_ZH = {"dmg3": "3 秒内伤害", "dmg6": "6 秒内伤害", "magic": "魔法伤害占比", "physical": "物理伤害占比", "true": "真实伤害占比",
+           "area_dmg": "范围伤害占比", "from_attacks": "普攻伤害占比", "hard_cc": "硬控秒数", "hard_cc_area": "范围硬控秒数",
+           "soft_cc": "软控秒数", "dashes": "自身位移次数", "displace": "强制位移次数", "sustain": "回复 + 护盾", "ally": "帮队友的效果数",
+           "immune": "免疫 / 减伤次数", "reach": "起手距离", "half_time": "打出一半伤害用时",
+           "self_buffs": "给自己的增益种类", "stealth": "有隐身"}
+
+
+class Rec(Sim):
+    """a Sim that also keeps what happened as data"""
+
+    def __init__(self, *a, **k):
+        self.rec = []
+        super().__init__(*a, **k)
+
+    def damage(self, slot, pre, dtype, label, proc=True):
+        area = getattr(self, "_area", False)  # read now: an on-damage passive fired below runs apply() again
+        i = len(self.rec)
+        self.rec.append(None)
+        super().damage(slot, pre, dtype, label, proc)
+        post = pre * 100 / (100 + self.t["armor"] * (1 - self.s["armor_pen_pct"])) if dtype == "physical" else \
+            pre * 100 / (100 + self.t["MR"]) if dtype == "magic" else pre
+        self.rec[i] = ("dmg", self.now, post, dtype, slot, area)
+
+    def apply(self, slot, ef, extra):
+        t = ef["type"]
+        self._area = t == "damage" and scope(ef.get("to")) == "area"
+        try:
+            if t == "cc":
+                self.rec.append(("cc", self.now, min(self.num(ef.get("duration"), slot, extra), 4), ef.get("kind"), scope(ef.get("to")), side(ef.get("to"))))
+            elif t == "move":
+                self.rec.append(("move", self.now, ef.get("kind"), side(ef.get("who") or ef.get("to") or "self")))
+            elif t in ("heal", "shield"):
+                sd = side(ef.get("to"))
+                try:
+                    amt = float(evaluate(ef["amount"], self.ctx(slot, extra)))
+                except Exception:
+                    amt = 0
+                self.rec.append((t, self.now, amt, "self" if sd == "self" else "ally"))
+            elif t == "status":
+                self.rec.append(("status", self.now, ef.get("kind"), side(ef.get("to"))))
+            elif t == "buff" and side(ef.get("to")) == "ally":
+                self.rec.append(("allybuff", self.now))
+            elif t == "buff" and side(ef.get("to")) == "self" and not str(ef.get("amount", "")).lstrip().startswith("-"):
+                self.rec.append(("selfbuff", self.now, ef.get("stat")))
+        except Exception:
+            pass
+        super().apply(slot, ef, extra)
+        self._area = False
+
+
+def run(model, order):
+    script, t = [], 0.0
+    for s in order:
+        script += [(t, s), (t + STEP, "AA")]
+        t += 2 * STEP
+    sim = Rec(model, STATS, TARGET, RANKS)
+    sim.run(script, until=WINDOW)
+    return sim
+
+
+def profile(model, patch_range=None):
+    slots = [s for s in "QWER" if s in model["abilities"]]
+    best, best_d = None, -1
+    for order in itertools.permutations(slots):
+        try:
+            sim = run(model, order)
+        except Exception:
+            continue
+        d = sum(r[2] for r in sim.rec if r[0] == "dmg")
+        if d > best_d:
+            best, best_d, best_order = sim, d, order
+    if best is None:
+        return None
+    R = best.rec
+    dmg = [r for r in R if r[0] == "dmg"]
+    tot = sum(r[2] for r in dmg) or 1
+    cum, half = 0, WINDOW
+    for r in sorted(dmg, key=lambda r: r[1]):
+        cum += r[2]
+        if cum >= tot / 2:
+            half = r[1]
+            break
+    cc = [r for r in R if r[0] == "cc" and r[5] == "enemy"]
+
+    def covered(items):
+        """seconds during which at least one of these is active: ten short roots in a row are not ten times the control"""
+        t_end, total = -1.0, 0.0
+        for r in sorted(items, key=lambda r: r[1]):
+            a, b = max(r[1], t_end), r[1] + r[2]
+            if b > a:
+                total += b - a
+                t_end = b
+        return min(total, WINDOW)
+    # how far away the combo can start: the longest reach among abilities that move the champion or control an enemy
+    ranges = []
+    for s in slots:
+        ab = model["abilities"][s]
+        kinds = {ef["type"] for ev in ab.get("events", []) for ef in ev.get("do", [])}
+        r = reach(ab.get("cast", {}).get("range")) or (patch_range or {}).get(s)
+        if r and kinds & {"move", "cc"}:
+            ranges.append(min(r, 3000))
+    v = {
+        "dmg3": sum(r[2] for r in dmg if r[1] <= 3), "dmg6": tot if dmg else 0,
+        "magic": sum(r[2] for r in dmg if r[3] == "magic") / tot, "physical": sum(r[2] for r in dmg if r[3] == "physical") / tot,
+        "true": sum(r[2] for r in dmg if r[3] == "true") / tot, "area_dmg": sum(r[2] for r in dmg if r[5]) / tot,
+        "from_attacks": sum(r[2] for r in dmg if r[4] == "AA") / tot,
+        "hard_cc": covered([r for r in cc if r[3] in HARD]), "hard_cc_area": covered([r for r in cc if r[3] in HARD and r[4] == "area"]),
+        "soft_cc": covered([r for r in cc if r[3] not in HARD]),
+        "self_buffs": len({r[2] for r in R if r[0] == "selfbuff"}),
+        "stealth": float(any(r[0] == "status" and r[3] == "self" and str(r[2]) in ("stealth", "camouflage", "invisible") for r in R)),
+        "dashes": sum(r[0] == "move" and r[3] == "self" for r in R), "displace": sum(r[0] == "move" and r[3] == "enemy" for r in R),
+        "sustain": sum(r[2] for r in R if r[0] in ("heal", "shield") and r[3] == "self"),
+        "ally": sum((r[0] in ("heal", "shield") and r[3] == "ally") or r[0] == "allybuff" for r in R),
+        "immune": sum(r[0] == "status" and r[3] == "self" and str(r[2]) not in ("revealed", "stealth") for r in R),
+        "reach": max(ranges or [0]), "half_time": half,
+    }
+    curve = [[round(r[1], 2), round(r[2]), r[3][0], r[4]] for r in sorted(dmg, key=lambda r: r[1])]
+    marks = [[round(r[1], 2), r[3], round(r[2], 2), r[4]] for r in cc] + [[round(r[1], 2), "move:" + str(r[2]), 0, r[3]] for r in R if r[0] == "move"]
+    return {"order": list(best_order), "v": {k: round(float(x), 3) for k, x in v.items()}, "curve": curve, "marks": sorted(marks)[:20]}
+
+
+SIM_DIMS = ["dmg6", "half_time", "area_dmg", "from_attacks", "magic", "hard_cc", "hard_cc_area", "soft_cc", "dashes", "displace",
+            "sustain", "ally", "immune", "reach", "self_buffs", "stealth"]
+
+
+def similarity(profiles, champs):
+    """-> champion x champion matrix in [0, 1] from the combo profiles: each measure on a comparable scale, then cosine.
+    Left out on purpose: the physical and true damage shares (with the magic share they would count damage type three
+    times) and the 3-second damage (nearly the same as the 6-second one)."""
+    M = np.array([[profiles[c]["v"][d] for d in SIM_DIMS] for c in champs], float)
+    for j, d in enumerate(SIM_DIMS):
+        if d in ("dmg6", "sustain"):
+            M[:, j] = np.log1p(M[:, j])
+        if d == "reach":
+            M[:, j] = np.minimum(M[:, j], 1500)
+        if d in ("hard_cc", "hard_cc_area", "soft_cc", "dashes", "displace", "ally", "immune", "self_buffs"):
+            M[:, j] = np.sqrt(M[:, j])
+    Z = (M - M.mean(0)) / (M.std(0) + 1e-9)
+    Z = np.clip(Z, -2.5, 2.5)
+    Z /= np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12
+    return (1 + Z @ Z.T) / 2
+
+
+if __name__ == "__main__":
+    MODELS, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+    out, failed = {}, []
+    AB = json.load(open(OUT / "abilities.json", encoding="utf-8"))["abilities"]
+    PR = {}
+    for r in AB:
+        PR.setdefault(r["champion"], {})[r["slot"]] = r.get("range")
+    for f in sorted(MODELS.glob("*.json")):
+        m = load(f)
+        p = profile(m, PR.get(m["champion"]))
+        if p is None:
+            failed.append(f.stem)
+        else:
+            out[m["champion"]] = p
+    json.dump({"dims": DIMS, "dims_zh": DIMS_ZH, "window": WINDOW, "target": TARGET, "champions": out},
+              open(OUT / "combo.json", "w", encoding="utf-8"), ensure_ascii=False)
+    print(f"{len(out)} 个英雄跑出了连招；失败 {failed}")
+    for c in ("Malphite", "Amumu", "Zed", "Soraka", "Blitzcrank", "Thresh", "Jhin"):
+        if c in out:
+            print(c, "".join(out[c]["order"]), out[c]["v"])

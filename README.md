@@ -21,7 +21,9 @@ python src/model_tags.py models out           # 用技能模型推出的标签�
 python src/analyze.py out                     # 统计和预测
 python src/similarity.py out                  # 标签空间大小
 python src/check_models.py data/raw models    # 校验模型
-python src/model_similarity.py models out     # 相似度
+python src/combo.py models out                # 每个英雄跑一套连招，记录连招结果
+python src/model_similarity.py models out     # 相似度（技能构造、连招结果、打法、综合）
 python src/benchmark.py out                   # 和玩家共识对照（之后再跑一次 model_similarity.py 把结果写进页面数据）
+python src/newchamp.py models out             # 为新英雄做准备：复杂度趋势、新颖度、技能补全预测、少见组合
 python src/make_site.py out site
 ```

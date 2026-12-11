@@ -146,6 +146,7 @@ def atoms_and_numbers(key, ab, states, families=True, forms=0, patch_range=None)
         if rb:
             A.add(f"range:{rb}", 3 if rb == "global" else 1)
     cc_dur, dmg_max, used = 0.0, 0.0, set()
+    friendly = {str(ef.get("to")) for ev in ab.get("events", []) for ef in ev.get("do", []) if ef.get("type") in ("heal", "shield")}
     for ev in ab.get("events", []):
         w = ev.get("when")
         if w not in ("cast", "hit", "after", "custom"):
@@ -207,9 +208,13 @@ def atoms_and_numbers(key, ab, states, families=True, forms=0, patch_range=None)
             elif t == "buff":
                 sd, st = side(ef.get("to")), stat_family(ef.get("stat")) if families else ef.get("stat")
                 neg = str(ef.get("amount", "")).lstrip().startswith("-")
+                if sd == "enemy" and not neg and (str(ef.get("to")) in friendly or side(ef.get("to"), True) == "other"):
+                    sd = "ally"  # a bonus given to whoever this ability also heals or shields, or to a pet or carrier
                 A.add(f"{'debuff' if sd == 'enemy' or neg else 'buff'}:{st}@{sd}", 1.5)
             elif t in ("heal", "shield"):
                 sd = side(ef.get("to"))
+                if sd == "enemy":
+                    sd = "ally"  # nobody heals or shields the enemy: "target" here is the ally the ability is cast on
                 A.add(f"{t}@{sd}", 2 if sd == "ally" else 1.5)
                 if sd == "ally":
                     A.add("helps_ally", 1)
@@ -226,7 +231,13 @@ def atoms_and_numbers(key, ab, states, families=True, forms=0, patch_range=None)
             A.add(f"state:{states[s].get('kind')}", 0.5)
     text = json.dumps({k: v for k, v in ab.items() if k not in ("assumptions", "derived", "mimicked_by")}, ensure_ascii=False).lower()
     for kw, pat in KEYWORDS.items():
-        if kw in ("trap", "pet", "clone", "terrain") and "spawn" not in A:
+        if kw == "terrain":  # only abilities that put a wall on the map; the word alone also describes bouncing off one
+            made = " ".join(f'{ef.get("entity")} {ef.get("note", "")} {ef.get("desc", "")}' for ev in ab.get("events", [])
+                            for ef in ev.get("do", []) if ef.get("type") == "spawn").lower()
+            if re.search(r"wall|pillar|arena|phalanx|不可通行|impassable", made) and not re.search(r"wind_wall|wall_of_pain", made):
+                A.add("kw:terrain", 2)
+            continue
+        if kw in ("trap", "pet", "clone") and "spawn" not in A:
             continue  # only the ability that places the thing, not every ability whose notes mention it
             # (terrain: abilities that make a wall, not ones that merely bounce off or slam targets into one)
         if re.search(pat, text):
@@ -278,6 +289,10 @@ PROFILE = {  # what a champion's kit can do, counted over its abilities: name ->
 }
 
 
+PROFILE_WEIGHTING = True
+ALL_WEIGHTS = (0.6, 0.15, 0.25)  # kit structure, combo outcome, play style
+
+
 def profile_matrix(champs, idx, rows, DD):
     """-> one row per champion: capability counts, ability ranges, damage scaling shares and base stats, z-scored and normalised"""
     out = []
@@ -294,6 +309,16 @@ def profile_matrix(champs, idx, rows, DD):
         out.append(v)
     Z = np.array(out, float)
     Z = (Z - Z.mean(0)) / (Z.std(0) + 1e-9)
+    if PROFILE_WEIGHTING:
+        # Not every capability says equally much about what kind of champion this is. Weight each one by how well
+        # it separates Riot's six broad classes (variance between classes over variance within): being tanky or
+        # having a team-fight ultimate counts for more than having an attack-speed slow somewhere in the kit.
+        tags = sorted({DD[c]["tags"][0] for c in champs})
+        g = np.array([tags.index(DD[c]["tags"][0]) for c in champs])
+        between = sum((g == k).sum() * (Z[g == k].mean(0)) ** 2 for k in range(len(tags))) / (len(tags) - 1)
+        within = sum(((Z[g == k] - Z[g == k].mean(0)) ** 2).sum(0) for k in range(len(tags))) / (len(champs) - len(tags))
+        w = np.sqrt(np.clip(between / (within + 1e-9), 0.25, 16))
+        Z = Z * (w / w.mean())
     Z[:, list(PROFILE).index("form_switcher")] *= 3  # rare and defining
     return Z / (np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12)
 
@@ -534,8 +559,14 @@ def main():
                         for i in np.argsort(nnmax)[:10]],
     }
     PLAY, PINFO = D["play"]
+    # what the whole combo does (combo.py), and the overall score: three views of "similar" in one number.
+    # The 0.6 / 0.15 / 0.25 split is the best of eight round-number splits tried against benchmark.py.
+    import combo as combo_mod
+    CP = json.load(open(OUT / "combo.json", encoding="utf-8")) if (OUT / "combo.json").exists() else None
+    COMBO = combo_mod.similarity(CP["champions"], champs) if CP else K
+    ALL = ALL_WEIGHTS[0] * K + ALL_WEIGHTS[1] * COMBO + ALL_WEIGHTS[2] * PLAY
     np.savez(OUT / "model_sim.npz", ability=SIM, ability_keys=np.array(D["ability_keys"]), champ=K, champ_kit=D["champ_kit"],
-             champ_play=PLAY, champ_both=(K + PLAY) / 2,
+             champ_play=PLAY, champ_combo=COMBO, champ_all=ALL,
              champs=np.array(champs))
     # 2-D map of the champion space: t-SNE on distance = 1 - similarity
     from sklearn.manifold import TSNE
@@ -564,6 +595,8 @@ def main():
                       for i, r in enumerate(rows) if len(r["key"]) == 1},
         "champs": champs, "sim": [[int(round(100 * K[i, j])) for j in range(n)] for i in range(n)],
         "play": [[int(round(100 * PLAY[i, j])) for j in range(n)] for i in range(n)],
+        "combo": [[int(round(100 * COMBO[i, j])) for j in range(n)] for i in range(n)],
+        "all": [[int(round(100 * ALL[i, j])) for j in range(n)] for i in range(n)], "all_weights": list(ALL_WEIGHTS),
         "play_info": {c: [PINFO[c]["positions"], PINFO[c]["ratings"]] for c in champs},
         "weights": [CFG["w_atom"], CFG["w_num"]], "finger": fingerprints(D),
     }
