@@ -246,6 +246,7 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <p class="sub">按上面的定位和“要 / 不要”，从现有技能里挑五个（每个键一个，来自五个不同的英雄），让它们合起来正好具备你要的能力、不带你不要的，并尽量选同定位、同为近战或远程、不依赖原英雄其他技能的。这是一份由先例拼成的初稿，不是发明：每个形状和数值都是已经上线过的。<span id="dsKitTest"></span></p>
     <div class="controls"><button type="button" id="dsAgain">换一套</button><span class="sub" id="dsKitNote"></span></div>
     <div class="scroll"><table id="dsKit"></table></div>
+    <p class="note" id="dsReads"></p>
     <p class="note" id="dsLink"></p>
     <div class="note" id="dsBal"></div>
     <div class="grid2">
@@ -802,6 +803,11 @@ async function main(){
           $("dsBal").innerHTML=`<b>平衡性粗查</b>（和现有${CLZ[ds.p]}的十分之一到十分之九范围比）<div class="scroll"><table><tr><th>项目</th><th class="num">这套草稿</th><th class="num">常见范围</th><th>判断</th></tr>`+
             row("一套技能加两次普攻的伤害",ed,"",NM.dmg,"偏低","偏高")+row("硬控合计",ec," 秒",NM.cc,"偏少","偏多",v=>v.toFixed(1))+row("小技能平均冷却（一级）",cdm," 秒",NM.cd,"偏短","偏长",v=>v.toFixed(1))+row("大招冷却（一级）",ult," 秒",NM.ult_cd,"偏短","偏长")+row("自我回复 + 护盾",sus,"",NM.sus,"偏少","偏多")+row("带位移的技能数",mv," 个",NM.moves,"偏少","偏多")+
             `</table></div>${tune?`<b>调整建议</b>：${tune}`:""}<span class="sub">伤害、硬控、回复是把各技能单独打出的数相加；回测中伤害估算和模拟器实跑相差中位 ${Math.round(DK.tests["2019"].est_err*100)}%，个别组合会差得多。</span>`;}
+        if(DK.reads_as){const RA=DK.reads_as, K5=ds.kit, nc_=DS.caps.length, est=Math.max(0,DK.plain+K5.reduce((t,x)=>t+x.dmg,0));
+          const fv=[...DS.caps.map((k,j)=>K5.filter(x=>x.caps.includes(j)).length), +ds.melee, Math.log1p(est), K5.reduce((t,x)=>t+x.cc,0), Math.log1p(K5.reduce((t,x)=>t+x.sus,0))].map((v,i)=>(v-RA.mu[i])/RA.sd[i]);
+          const lg=RA.coef.map((w,k)=>RA.intercept[k]+w.reduce((t,x,i)=>t+x*fv[i],0)), mx=Math.max(...lg), ex=lg.map(v=>Math.exp(v-mx)), sm=ex.reduce((a,b)=>a+b,0), pr=ex.map(v=>v/sm);
+          const ord=pr.map((p,i)=>[RA.classes[i],p]).sort((a,b)=>b[1]-a[1]), top=ord[0][0], t19=RA.tests["2019"];
+          $("dsReads").innerHTML=`<b>这套草稿读起来像</b>：${ord.slice(0,3).map(([c_,p])=>`${CLZ[c_]} ${Math.round(p*100)}%`).join("，")}。${top===ds.p?`和你定的主定位（${CLZ[ds.p]}）一致。`:`<span class="sideB">和你定的主定位（${CLZ[ds.p]}）不一致</span>，可以看看是哪些能力把它拉向了${CLZ[top]}。`} <span class="sub">根据各能力的数量、近战或远程、估算伤害、硬控和回复来判断。回测：2019 年以后的 ${t19.n} 个真英雄有 ${Math.round(t19.real*100)}% 被认成本来的定位；为它们拼的草稿有 ${Math.round(t19.draft*100)}% 被认成想要的定位。</span>`;}
         {const L=DK.links, bySlot=Object.fromEntries([..."PQWER"].map(sl=>[sl,pool[pick[sl]]])), st=[...L.setter].find(k=>bySlot[k]&&bySlot[k].hit), rd=st&&[...L.reader].find(k=>k!==st&&bySlot[k]&&bySlot[k].hit), lt=DK.tests["2019"].link;
           $("dsLink").innerHTML=(rd?`<b>加一条联动</b>：${st}（${esc(bySlot[st].name)}）命中后给目标挂一个 ${L.seconds} 秒的标记；${rd}（${esc(bySlot[rd].name)}）命中带标记的目标时多造成 ${Math.round(L.bonus*100)}% 伤害，并消耗标记。`:`<b>加一条联动</b>：这套草稿里没有两个“命中即造成伤害”的主动技能，套不上标记联动。`)+
           ` <span class="sub">现有 ${L.kits} 套技能组里有 ${L.linked} 套靠标记或层数把两个技能连起来，读到标记后最常见的结果是额外伤害。${lt?`回测：${lt.n} 份草稿里 ${lt.linked} 份能套上这条联动，写进模型后 ${lt.valid} 份通过校验、${lt.runs} 份能跑，${lt.fires} 份在连招里真的触发，伤害中位增加 ${Math.round(lt.gain*100)}%。`:""}这是套用最常见的一种联动模板，不是新机制。</span>`;}
