@@ -429,11 +429,37 @@ def compute(models_dir, out_dir, cfg=CFG):
         return (p + M[r_, c_].sum()) / (1 + min(len(qa), len(qb))), [(qa[i], qb[j], float(M[i, j])) for i, j in zip(r_, c_)]
 
     n = len(champs)
+    # Units: every main-form ability, plus each small combo players actually chain (data/combos.json "mini": Jarvan's
+    # E-Q, Amumu's Q into R) as one compound ability carrying the features of its parts. A champion's units each look
+    # for their best counterpart among the other champion's units, so one button can answer three (Malphite's R and
+    # Amumu's Q-R). This replaced the strict one-to-one matching in the score; the one-to-one pairs are still
+    # returned for the page. Checked on the benchmark pairs with weights chosen leave-one-out: top-5 0.59 -> 0.64.
+    cf = models_dir.parent / "data" / "combos.json"
+    MINI = json.load(open(cf, encoding="utf-8")).get("mini", {}) if cf.exists() else {}
+    UV, UO = [], []
+    for ci, c in enumerate(champs):
+        main = {rows[i]["key"]: i for i in idx[c] if len(rows[i]["key"]) == 1}
+        for i in main.values():
+            UV.append(W[i]); UO.append(ci)
+        for seq in MINI.get(c, []):
+            ks = [k for k in dict.fromkeys(seq) if k in main]
+            if len(ks) >= 2:
+                v = np.sum([W[main[k]] for k in ks], 0)
+                UV.append(v / (np.linalg.norm(v) + 1e-12)); UO.append(ci)
+    UV, UO = np.array(UV), np.array(UO)
+    UG = UV @ UV.T
+    uix = [np.nonzero(UO == i)[0] for i in range(n)]
+    S_unit = np.eye(n)
+    for i in range(n):
+        for j in range(i + 1, n):
+            g = UG[np.ix_(uix[i], uix[j])]
+            S_unit[i, j] = S_unit[j, i] = (g.max(1).mean() + g.max(0).mean()) / 2
     K, KK, MATCH = np.eye(n), np.eye(n), {}
     PARTS = np.zeros((4, n, n))  # matched abilities, whole-kit bag, capability profile, traits
     for i in range(n):
         for j in range(i + 1, n):
             hung, pairs = match(champs[i], champs[j])
+            hung = S_unit[i, j] if cfg.get("units", True) else hung
             kit = (1 - cfg["w_bag"] - cfg["w_prof"]) * hung + cfg["w_bag"] * S_bag[i, j] + cfg["w_prof"] * S_prof[i, j]
             PARTS[:, i, j] = PARTS[:, j, i] = hung, S_bag[i, j], S_prof[i, j], traits(champs[i], champs[j])
             KK[i, j] = KK[j, i] = kit
@@ -441,7 +467,7 @@ def compute(models_dir, out_dir, cfg=CFG):
             MATCH[(i, j)] = pairs
             MATCH[(j, i)] = [(b, a, v) for a, b, v in pairs]
     return {"rows": rows, "features": F, "W": W, "idx": idx, "ability": SIM, "ability_keys": [f'{r["champion"]}/{r["key"]}' for r in rows],
-            "champs": champs, "champ": K, "champ_kit": KK, "play": play_matrix(champs, models_dir.parent / "data" / "raw"), "parts": PARTS, "match": MATCH, "DD": DD, "AB": AB}
+            "champs": champs, "champ": K, "champ_kit": KK, "play": play_matrix(champs, models_dir.parent / "data" / "raw"), "parts": PARTS, "match": MATCH, "mini": MINI, "DD": DD, "AB": AB}
 
 
 ZH_WORDS = {
@@ -560,13 +586,17 @@ def main():
     }
     PLAY, PINFO = D["play"]
     # what the whole combo does (combo.py), and the overall score: three views of "similar" in one number.
-    # The 0.6 / 0.15 / 0.25 split is the best of eight round-number splits tried against benchmark.py.
+    # The 0.6 / 0.2 / 0.2 split is a round one near the best on benchmark.py; benchmark.py also reports the honest,
+    # leave-one-pair-out figure. With the full rotation instead of the small-combo units that figure was a little
+    # higher (top-5 0.64 against 0.55 on 22 pairs); the units are kept because full rotations are not how the game is played.
     import combo as combo_mod
     CP = json.load(open(OUT / "combo.json", encoding="utf-8")) if (OUT / "combo.json").exists() else None
-    COMBO = combo_mod.similarity(CP["champions"], champs) if CP else K
+    # what the small combos and single abilities do, matched unit to unit (not the full Q-W-E-R rotation, which nobody plays)
+    COMBO = combo_mod.unit_similarity(CP["champions"], champs)[0] if CP else K
+    COMBO_FULL = combo_mod.similarity(CP["champions"], champs) if CP else K
     ALL = ALL_WEIGHTS[0] * K + ALL_WEIGHTS[1] * COMBO + ALL_WEIGHTS[2] * PLAY
     np.savez(OUT / "model_sim.npz", ability=SIM, ability_keys=np.array(D["ability_keys"]), champ=K, champ_kit=D["champ_kit"],
-             champ_play=PLAY, champ_combo=COMBO, champ_all=ALL,
+             champ_play=PLAY, champ_combo=COMBO, champ_combo_full=COMBO_FULL, champ_all=ALL,
              champs=np.array(champs))
     # 2-D map of the champion space: t-SNE on distance = 1 - similarity
     from sklearn.manifold import TSNE
@@ -596,6 +626,7 @@ def main():
         "champs": champs, "sim": [[int(round(100 * K[i, j])) for j in range(n)] for i in range(n)],
         "play": [[int(round(100 * PLAY[i, j])) for j in range(n)] for i in range(n)],
         "combo": [[int(round(100 * COMBO[i, j])) for j in range(n)] for i in range(n)],
+        "mini": {c: ["".join(q) for q in D["mini"].get(c, [])] for c in champs},
         "all": [[int(round(100 * ALL[i, j])) for j in range(n)] for i in range(n)], "all_weights": list(ALL_WEIGHTS),
         "play_info": {c: [PINFO[c]["positions"], PINFO[c]["ratings"]] for c in champs},
         "weights": [CFG["w_atom"], CFG["w_num"]], "finger": fingerprints(D),

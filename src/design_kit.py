@@ -36,7 +36,8 @@ STATS = dict(AD=200, bAD=120, AP=100, HP=2500, bHP=800, level=13, armor=80, MR=5
              max_mana=1000, cur_hp=2500, missing_hp=0, hp_pct=1)
 CAPS = nc.CAPS
 SLOTS = "PQWER"
-W_UNWANTED, W_CLASS, W_REACH, W_COUPLED, W_BALANCE = 1.5, 0.4, 0.4, 0.7, 2.0
+W_UNWANTED, W_CLASS, W_REACH, W_COUPLED, W_BALANCE, W_SHAPE = 1.5, 0.4, 0.4, 0.7, 2.0, 0.0
+SHAPE = {}  # per key, how many capabilities an ability on it usually carries; filled in main()
 
 
 def build_pool(D, year):
@@ -68,6 +69,9 @@ def assemble(pool, want, cls, melee, ban=(), band=None, plain=0.0):
     n = len(want)
     fits = {s: [i for i, a in enumerate(pool) if a["c"] not in ban and (a["s"] == s if s in "PR" else a["s"] in "QWE")] for s in SLOTS}
     own = [W_CLASS * (a["cls"] == cls) + W_REACH * (a["melee"] == melee) - W_COUPLED * a["coupled"] for a in pool]
+    # an ability far richer or barer than its key usually is counts against the kit (the realism test in main() showed
+    # drafts piling everything onto Q and R and leaving the passive and E bare)
+    shape = lambda s_, i: -W_SHAPE * abs(len(pool[i]["caps"]) - SHAPE.get(s_, len(pool[i]["caps"])))
 
     def score(pick):
         got = [0] * n
@@ -91,26 +95,36 @@ def assemble(pool, want, cls, melee, ban=(), band=None, plain=0.0):
         for i in fits[s]:
             if any(pool[i]["c"] == pool[k]["c"] for k in pick.values()):
                 continue
-            v = score(list(pick.values()) + [i])
+            v = score(list(pick.values()) + [i]) + shape(s, i)
             if v > bv + 1e-9:
                 best, bv = i, v
         pick[s] = best
     for _ in range(6):
         changed = False
         for s in "RQWEP":
-            cur = score(list(pick.values()))
+            cur = score(list(pick.values())) + shape(s, pick[s])
             best, bv = pick[s], cur
             others = [k for t, k in pick.items() if t != s]
             for i in fits[s]:
                 if i == pick[s] or any(pool[i]["c"] == pool[k]["c"] for k in others):
                     continue
-                v = score(others + [i])
+                v = score(others + [i]) + shape(s, i)
                 if v > bv + 1e-9:
                     best, bv = i, v
             if best != pick[s]:
                 pick[s], changed = best, True
         if not changed:
             break
+    # Q, W and E were filled from one shared pool, Q first, so Q got the richest ability. Put each of the three back on
+    # the key it came from where that key is free (first arrangement with the most abilities at home wins).
+    trio = [pick[s] for s in "QWE"]
+    best, bn = (0, 1, 2), -1
+    for perm in ((0, 1, 2), (0, 2, 1), (1, 0, 2), (1, 2, 0), (2, 0, 1), (2, 1, 0)):
+        home = sum(pool[trio[perm[k]]]["s"] == "QWE"[k] for k in range(3))
+        if home > bn:
+            best, bn = perm, home
+    for k in range(3):
+        pick["QWE"[k]] = trio[best[k]]
     return {s: pool[pick[s]] for s in SLOTS}
 
 
@@ -207,6 +221,41 @@ def mine_links():
             "uses": dict(uses.most_common(5))}
 
 
+def realism(pool, by_c, Y, DD, plain, norms):
+    """Can a classifier tell drafts from real kits? One draft per real champion (its own class, reach and capability
+    list, its own abilities off limits), described by what a reader of the kit would see: how many abilities carry
+    each capability, how much sits on each key, damage, control, cooldowns. 0.5 = cannot tell, 1 = always can.
+    How tied together the abilities are is left out: drafts are built from stand-alone abilities on purpose."""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import roc_auc_score
+    from sklearn.model_selection import StratifiedKFold, cross_val_predict
+    n = len(CAPS)
+    full = sorted(Y)
+
+    def feats(kit):
+        per = [len(kit[s]["caps"]) for s in SLOTS]
+        d = [kit[s]["dmg"] for s in SLOTS]
+        return ([sum(j in kit[s]["caps"] for s in SLOTS) for j in range(n)] + per +
+                [sum(per), float(np.std(per)), sum(d), max(d) / (sum(d) + 1), sum(kit[s]["cc"] for s in SLOTS),
+                 float(np.mean([kit[s]["cd"] for s in "QWE"])), kit["R"]["cd"], sum(kit[s]["hit"] for s in "QWER"), sum(kit[s]["sus"] for s in SLOTS)])
+    fn = ["带「" + k + "」的技能数" for k in CAPS] + [f"{s} 上的能力数" for s in SLOTS] + ["能力总数", "各键能力数的差异", "总伤害", "最大单技能伤害占比", "硬控合计", "小技能平均冷却", "大招冷却", "命中即伤害的主动技能数", "回复护盾"]
+    drafts = {}
+    for c in full:
+        cls, melee = DD[c]["tags"][0], int(DD[c]["stats"]["attackrange"] < 300)
+        drafts[c] = assemble(pool, Y[c], cls, melee, ban={c}, band=(norms[cls]["dmg"][0], norms[cls]["dmg"][2]), plain=plain)
+    X = np.array([feats(by_c[c]) for c in full] + [feats(drafts[c]) for c in full], float)
+    y = np.array([0] * len(full) + [1] * len(full))
+    Z = (X - X.mean(0)) / (X.std(0) + 1e-9)
+    p = cross_val_predict(LogisticRegression(C=0.3, max_iter=2000), Z, y, cv=StratifiedKFold(5, shuffle=True, random_state=0), method="predict_proba")[:, 1]
+    m = LogisticRegression(C=0.3, max_iter=2000).fit(Z, y)
+    tell = [[fn[j], round(float(X[y == 0, j].mean()), 2), round(float(X[y == 1, j].mean()), 2)] for j in np.argsort(-np.abs(m.coef_[0]))[:6]]
+    used = {}
+    for k in drafts.values():
+        for s in SLOTS:
+            used[(k[s]["c"], k[s]["s"])] = used.get((k[s]["c"], k[s]["s"]), 0) + 1
+    return {"auc": round(float(roc_auc_score(y, p)), 3), "tell": tell, "distinct": len(used), "slots": 5 * len(full), "most_used": max(used.values())}
+
+
 def check(model):
     """-> (validator errors, simulator error or None, damage of a Q W E R combo with attacks)"""
     errors, _ = ml.validate(model)
@@ -280,6 +329,8 @@ def main():
         num = sum(idf(a) ** 2 for a in A & B)
         return float(num / (np.sqrt(sum(idf(a) ** 2 for a in A)) * np.sqrt(sum(idf(a) ** 2 for a in B)) + 1e-9))
 
+    for s_ in SLOTS:
+        SHAPE[s_] = float(np.median([len(a["caps"]) for a in pool if a["s"] == s_]))
     plain = solo_numbers(pool)
     AB0 = {(r["champion"], r["slot"]): r for r in D["AB"]}
     for a in pool:  # first-rank cooldown from the patch data
@@ -393,9 +444,17 @@ def main():
     e_, a_ = np.array([est_real[c][0] for c in est_real]), np.array([ra[c][0] for c in est_real])
     res["estimate_real"] = {"corr": round(float(np.corrcoef(e_, a_)[0, 1]), 2), "err": round(float(np.median(np.abs(e_ / np.maximum(a_, 1) - 1))), 3)}
     print("估算对模拟（真实技能组）", res["estimate_real"], "各定位常见范围", norms)
+    Yfull = {c: Y[c] for c in est_real}
+    W0 = W_SHAPE
+    globals()["W_SHAPE"] = 0.0
+    before = realism(pool, by_c, Yfull, DD, plain, norms)
+    globals()["W_SHAPE"] = W0
+    real_ = realism(pool, by_c, Yfull, DD, plain, norms)
+    real_["before"] = before["auc"]
+    print("真假分辨：不管各键轻重时 AUC", before["auc"], before["tell"][:4], "| 现在", real_)
     mined = mine_links()
     print("现有技能组的跨技能联动", mined, "草稿加联动", res["2019"].get("link"))
-    out = {"links": {**mined, "bonus": LINK_BONUS, "seconds": LINK_SECONDS, "setter": LINK_SETTER, "reader": LINK_READER}, "plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE}, "tests": res, "examples": rows,
+    out = {"realism": real_, "shape": SHAPE, "links": {**mined, "bonus": LINK_BONUS, "seconds": LINK_SECONDS, "setter": LINK_SETTER, "reader": LINK_READER}, "plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE, "shape": W_SHAPE}, "tests": res, "examples": rows,
            "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"], "dmg": a["dmg"], "cc": a["cc"], "sus": a["sus"], "cd": a["cd"], "hit": a["hit"],
                      "name": (AB.get((a["c"], a["s"])) or {}).get("name_zh") or a["s"]} for a in pool]}
     json.dump(out, open(OUT / "designkit.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

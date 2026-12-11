@@ -126,7 +126,7 @@ button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px 
     <h3 id="radTitle">谁最像</h3>
     <p class="sub">圆心是英雄 A，其他每个英雄是一个点。<b>离圆心越近越像</b>，距离就是算出来的相似度，没有经过压缩；圆环标的是相似度。方向只用来按官方定位分区，同一区里的左右位置没有含义。点一个英雄把它设为 B。</p>
     <div class="chips" id="radMode"><button type="button" data-m="all" aria-pressed="true">综合</button><button type="button" data-m="build" aria-pressed="false">只看技能构造</button><button type="button" data-m="combo" aria-pressed="false">只看连招结果</button><button type="button" data-m="play" aria-pressed="false">只看打法</button></div>
-    <p class="sub">“像”有三种意思，这里分开算：<b>技能构造</b>是技能逐个看长得像不像；<b>连招结果</b>是把一整套技能在模拟器里打出去，看打出了多少伤害、控了多久、怎么进场，不管这些效果分在哪个键上；<b>打法</b>是走哪条路，以及官方给的伤害、坦度、控制、机动、功能五项评分（人工评定，不是对局统计）。<b>综合</b>是三者按 <span id="allW"></span> 加权，和玩家共识最接近，所以是默认。</p>
+    <p class="sub">“像”有三种意思，这里分开算：<b>技能构造</b>是技能逐个看长得像不像；<b>连招结果</b>是把每个技能和每个实战小连招各自在模拟器里打出去，看它做了什么，再让两个英雄的招互相找对应，一个键可以对上对面的一套小连招；<b>打法</b>是走哪条路，以及官方给的伤害、坦度、控制、机动、功能五项评分（人工评定，不是对局统计）。<b>综合</b>是三者按 <span id="allW"></span> 加权，和玩家共识最接近，所以是默认。</p>
     <p id="radNote" class="warn" hidden></p>
     <div class="legend" id="mapLegend"></div>
     <div class="scroll"><div id="radial" style="min-width:600px"></div></div>
@@ -139,13 +139,13 @@ button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px 
     <p class="sub">每行是一项能力，条越长越强；条长按全体英雄的高位水平封顶。“个技能”指 Q W E R 和被动里有几个具备这项能力。最后五行是官方的人工评分，其余都是从技能模型里数出来的。</p>
   </div>
   <div class="card">
-    <h3>一套连招打出去</h3>
-    <p class="sub">两个英雄各自常用的一套全技能连招（手工整理的通用打法，每 0.5 秒一个动作；个别没整理的由模拟器自己找伤害最高的顺序），打同一个假人。线是累计伤害，字母标出是哪个技能打的；下面两条是目标被控制的时间段，深色是硬控、浅色是软控，黑色三角是自己位移。假定技能全中、面板固定，所以它比较的是技能组，不是出装和操作。</p>
+    <h3>实战小连招对照</h3>
+    <p class="sub">实战里会连着放的小连招（皇子 E→Q、阿木木 Q→R、女警 E→Q→普攻），每个当成一个整体技能，在模拟器里打同一个假人，记下它做了什么：多少伤害、硬控几秒、有没有把自己带进去、从多远起手。然后给每个小连招在对面找最像的一招，对面可以是一个键，也可以是另一个小连招。小连招是手工整理的通用打法，假定全部命中。</p>
     <div class="scroll"><div id="cmpCombo" style="min-width:600px"></div></div>
   </div>
   <div class="card">
     <h3>技能逐个对上</h3>
-    <p class="sub">Q W E R 按最像的方式一一配对，被动对被动。图是技能的俯视形状，按同一比例画：圆点是英雄，虚线圈是普攻距离，色块是技能覆盖的范围。中间是这一对技能的相似度、共同点和各自独有的特点。</p>
+    <p class="sub">Q W E R 按最像的方式一一配对，被动对被动。（算相似度时不要求一一配对：每个技能和每个小连招都可以在对面找最像的一招。）图是技能的俯视形状，按同一比例画：圆点是英雄，虚线圈是普攻距离，色块是技能覆盖的范围。中间是这一对技能的相似度、共同点和各自独有的特点。</p>
     <div class="scroll"><div id="cmpMatch" class="cmp"></div></div>
   </div>
   <div class="card">
@@ -633,12 +633,26 @@ async function main(){
     ${ccrow(pa,"var(--accent)",T+PH+26,"控制")}${ccrow(pb,"var(--s2)",T+PH+46,"控制")}</svg>
     <div class="cap"><span class="sideA">${esc(C[a].zh)}</span>：${facts(pa)}</div><div class="cap"><span class="sideB">${esc(C[b].zh)}</span>：${facts(pb)}</div>`;
   }
+  function miniTable(a,b){
+    const P=CB.champions, ua=(P[a]||{}).units||[], ub=(P[b]||{}).units||[]; if(!ua.length||!ub.length) return '<span class="cap">这两个英雄里有一个没有连招数据</span>';
+    const sim=(u,v)=>(1+u.z.reduce((s,x,i)=>s+x*v.z[i],0))/2, lab=u=>u.seq.map(k=>k==="A"?"普攻":k).join(" → ");
+    const pickU=us=>{const m=us.filter(u=>u.mini); return m.length?m:us;};
+    const rows=[];
+    for(const u of pickU(ua)){const v=ub.reduce((bst,x)=>sim(u,x)>sim(u,bst)?x:bst,ub[0]); rows.push([u,v,sim(u,v)]);}
+    for(const v of pickU(ub)){if(rows.some(r=>r[1]===v))continue; const u=ua.reduce((bst,x)=>sim(x,v)>sim(bst,v)?x:bst,ua[0]); rows.push([u,v,sim(u,v)]);}
+    rows.sort((p,q)=>q[2]-p[2]);
+    const cell=(u,k,f)=>f?f(u.v[k]):Math.round(u.v[k]), two=(u,v,k,f)=>`<td class="num"><span class="sideA">${cell(u,k,f)}</span> / <span class="sideB">${cell(v,k,f)}</span></td>`;
+    const yn=x=>x>0?"有":"无";
+    return `<table><tr><th><span class="sideA">${esc(C[a].zh)}</span></th><th><span class="sideB">${esc(C[b].zh)}</span></th><th class="num">做的事有多像</th><th class="num">伤害</th><th class="num">硬控（秒）</th><th class="num">其中范围硬控</th><th class="num">自己冲进去</th><th class="num">起手距离</th></tr>`+
+      rows.map(([u,v,s_])=>`<tr><td><b class="sideA">${lab(u)}</b></td><td><b class="sideB">${lab(v)}</b></td><td class="num"><b>${s_.toFixed(2)}</b></td>${two(u,v,"dmg6")}${two(u,v,"hard_cc",x=>x.toFixed(1))}${two(u,v,"hard_cc_area",x=>x.toFixed(1))}${two(u,v,"dashes",yn)}${two(u,v,"reach")}</tr>`).join("")+`</table>
+      <p class="cap">每行左边是一方的小连招，右边是对面最像的一招；斜线前后分别是两边的数。相似度 1 表示做的事完全一样。</p>`;
+  }
   function renderCompare(){
     const a=simCur,b=cmpB, row=simRow(a), sim=row[CIX[b]]/100, rank=row.filter((v,i)=>i!==CIX[a]&&v>row[CIX[b]]).length+1, val=k=>(CMP[k][CIX[a]][CIX[b]]/100).toFixed(2);
     $("cmpTitle").innerHTML=`<span class="sideA">${esc(C[a].zh)}</span> 对 <span class="sideB">${esc(C[b].zh)}</span>：综合相似度 ${val("all")} <span class="sub" style="font-weight:400">技能构造 ${val("sim")} · 连招结果 ${val("combo")} · 打法 ${val("play")}</span>`;
     $("cmpSub").textContent=a===b?"同一个英雄。":`${C[a].zh} 走${lanes(a)}，${C[b].zh} 走${lanes(b)}。按${MODE[radMode]}，在全部 ${ids.length-1} 个其他英雄里，${C[b].zh} 是第 ${rank} 像 ${C[a].zh} 的，比 ${Math.round((1-rank/(ids.length-1))*100)}% 的英雄更像（相似度的绝对值普遍不高，每个英雄最像的那一个通常也只有 0.65 到 0.76，所以看名次比看数值更准）。按${MODE[radMode]}和 ${C[a].zh} 最像的（点一下设为 B）：`;
     $("cnn").innerHTML=CMP.champs.filter(k=>k!==a&&C[k]).sort((p,q)=>row[CIX[q]]-row[CIX[p]]).slice(0,8).map(k=>`<button type="button" data-b="${k}" aria-pressed="${k===b}">${esc(C[k].zh)} ${(row[CIX[k]]/100).toFixed(2)}</button>`).join("");
-    $("cmpCombo").innerHTML=comboChart(a,b);
+    $("cmpCombo").innerHTML=miniTable(a,b);
     $("cmpFinger").innerHTML=fingerChart(a,b);
     const nameOf=(ch,k)=>(A.find(r=>r.champion===ch&&r.slot===k)||{}).name_zh||(MODELS[ch].abilities[k]||{}).name||k;
     const side=(ch,k,color,cls)=>`<div><span><span class="slot">${k}</span> <span class="${cls}">${esc(nameOf(ch,k))}</span></span>${MODELS[ch]&&MODELS[ch].abilities[k]?shape(ch,k,MODELS[ch].abilities[k],color):""}</div>`;
@@ -760,6 +774,7 @@ async function main(){
         const pick={};
         for(const sl of "RQWEP"){let best=null,bv=-1e9; const cur=Object.values(pick); for(const i of fits[sl]){if(cur.some(k=>pool[k].c===pool[i].c))continue; const v=score([...cur,i]); if(v>bv+1e-9){best=i;bv=v;}} pick[sl]=best;}
         for(let pass=0;pass<6;pass++){let ch=false; for(const sl of "RQWEP"){const others=Object.entries(pick).filter(e=>e[0]!==sl).map(e=>e[1]); let best=pick[sl],bv=score(Object.values(pick)); for(const i of fits[sl]){if(i===pick[sl]||others.some(k=>pool[k].c===pool[i].c))continue; const v=score([...others,i]); if(v>bv+1e-9){best=i;bv=v;}} if(best!==pick[sl]){pick[sl]=best;ch=true;}} if(!ch)break;}
+        {const trio=["Q","W","E"].map(k=>pick[k]); let bp=[0,1,2],bn=-1; for(const pm of [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]]){const home=pm.reduce((s_,t,k)=>s_+(pool[trio[t]].s==="QWE"[k]),0); if(home>bn){bp=pm;bn=home;}} bp.forEach((t,k)=>{pick["QWE"[k]]=trio[t];});}
         ds.kit=[..."PQWER"].map(sl=>pool[pick[sl]]).filter(Boolean);
         const got=new Set(ds.kit.flatMap(a=>a.caps)), miss=DS.caps.filter((k,j)=>w[j]&&!got.has(j)), extra=DS.caps.filter((k,j)=>!w[j]&&got.has(j));
         $("dsKit").innerHTML=`<tr><th>键</th><th>像谁的哪个技能</th><th>它带来的能力</th><th>形状</th></tr>`+[..."PQWER"].map(sl=>{const a=pool[pick[sl]]; if(!a) return ""; const ab=MODELS[a.c]&&MODELS[a.c].abilities[a.s];

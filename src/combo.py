@@ -150,7 +150,7 @@ def best_case(model, order, known=False):
     return best
 
 
-def profile(model, patch_range=None, known=None):
+def profile(model, patch_range=None, known=None, only=None):
     slots = [s for s in "QWER" if s in model["abilities"]]
     best, best_d = None, -1
     if known and all(a == "A" or a in model["abilities"] for a in known):
@@ -193,7 +193,7 @@ def profile(model, patch_range=None, known=None):
         return min(total, WINDOW)
     # how far away the combo can start: the longest reach among abilities that move the champion or control an enemy
     ranges = []
-    for s in slots:
+    for s in [x for x in slots if only is None or x in only]:  # a small combo reaches as far as the abilities in it
         ab = model["abilities"][s]
         kinds = {ef["type"] for ev in ab.get("events", []) for ef in ev.get("do", [])}
         r = reach(ab.get("cast", {}).get("range")) or (patch_range or {}).get(s)
@@ -243,10 +243,58 @@ def similarity(profiles, champs):
     return (1 + Z @ Z.T) / 2
 
 
+UNIT_DIMS = ["dmg6", "area_dmg", "magic", "hard_cc", "hard_cc_area", "soft_cc", "dashes", "reach", "sustain", "ally", "stealth", "immune"]
+
+
+def unit_similarity(profiles, champs, mode="all", vectors=False):
+    """Champion x champion from the small combos players actually use.
+
+    Every champion has a set of units: each of Q W E R on its own, and each small combo (Jarvan's E-Q, Amumu's Q into R,
+    Caitlyn's E-Q-attack) played through the simulator as if it were one ability. A unit is described by what it does:
+    damage, how much of it is area, hard and soft control, whether it carries the champion in, from how far, and so on.
+    Two champions are alike when the things one of them does have a counterpart among the things the other does,
+    whether that counterpart is one button or three: Malphite's R next to Amumu's Q-R.
+      mode "mini"  what is looked up are a champion's small combos (its single abilities if it has none)
+      mode "all"   every unit is looked up
+    A unit that does a lot (a long-range engage with area control) counts for more than one that does little
+    (a poke and an attack): each is weighted by how far it stands from the average unit."""
+    U, owner, is_mini = [], [], []
+    for i, c in enumerate(champs):
+        for u in profiles[c].get("units", []):
+            U.append([u["v"][d] for d in UNIT_DIMS]); owner.append(i); is_mini.append(u["mini"])
+    M = np.array(U, float)
+    owner, is_mini = np.array(owner), np.array(is_mini)
+    for j, d in enumerate(UNIT_DIMS):
+        if d in ("dmg6", "sustain"):
+            M[:, j] = np.log1p(M[:, j])
+        if d == "reach":
+            M[:, j] = np.minimum(M[:, j], 1500)
+        if d in ("hard_cc", "hard_cc_area", "soft_cc", "dashes", "ally", "immune"):
+            M[:, j] = np.sqrt(M[:, j])
+    Z = np.clip((M - M.mean(0)) / (M.std(0) + 1e-9), -2.5, 2.5)
+    wt = np.linalg.norm(Z, axis=1)
+    Z /= np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12
+    S = (1 + Z @ Z.T) / 2
+    n = len(champs)
+    idx = [np.nonzero(owner == i)[0] for i in range(n)]
+    ask = [(ix[is_mini[ix]] if mode == "mini" and is_mini[ix].any() else ix) for ix in idx]
+    D = np.zeros((n, n))
+    for a in range(n):
+        if not len(ask[a]):
+            continue
+        for b in range(n):
+            if len(idx[b]):
+                D[a, b] = (wt[ask[a]] * S[np.ix_(ask[a], idx[b])].max(1)).sum() / (wt[ask[a]].sum() + 1e-9)
+    out = (D + D.T) / 2
+    np.fill_diagonal(out, 1)
+    return (out, S, owner, Z) if vectors else (out, S, owner)
+
+
 if __name__ == "__main__":
     MODELS, OUT = Path(sys.argv[1]), Path(sys.argv[2])
     kf = MODELS.parent / "data" / "combos.json"
     KNOWN = json.load(open(kf, encoding="utf-8"))["combos"] if kf.exists() else {}
+    MINI = json.load(open(kf, encoding="utf-8")).get("mini", {}) if kf.exists() else {}
     out, failed = {}, []
     AB = json.load(open(OUT / "abilities.json", encoding="utf-8"))["abilities"]
     PR = {}
@@ -258,8 +306,27 @@ if __name__ == "__main__":
         if p is None:
             failed.append(f.stem)
         else:
+            # units: each ability on its own, then each small combo as if it were one ability
+            units = []
+            for seq, mini in [([k], False) for k in "QWER" if k in m["abilities"]] + [(q, True) for q in MINI.get(m["champion"], [])]:
+                if not all(a == "A" or a in m["abilities"] for a in seq):
+                    continue
+                try:
+                    u = profile(m, PR.get(m["champion"]), list(seq), only=set(seq))
+                except Exception:
+                    u = None
+                if u and u["source"] == "known":
+                    units.append({"seq": list(seq), "mini": mini, "v": u["v"]})
+            p["units"] = units
             out[m["champion"]] = p
-    json.dump({"dims": DIMS, "dims_zh": DIMS_ZH, "window": WINDOW, "target": TARGET, "champions": out},
+    # each unit's place among all units, ready for the page to compare two of them: similarity = (1 + dot) / 2
+    _, _, _, ZN = unit_similarity(out, sorted(out), vectors=True)
+    k = 0
+    for c in sorted(out):
+        for u in out[c]["units"]:
+            u["z"] = [round(float(x), 3) for x in ZN[k]]
+            k += 1
+    json.dump({"unit_dims": UNIT_DIMS, "dims": DIMS, "dims_zh": DIMS_ZH, "window": WINDOW, "target": TARGET, "champions": out},
               open(OUT / "combo.json", "w", encoding="utf-8"), ensure_ascii=False)
     print(f"{len(out)} 个英雄跑出了连招（其中 {sum(p['source'] == 'known' for p in out.values())} 个用的是整理好的常用连招）；失败 {failed}")
     for c in ("Malphite", "Amumu", "Zed", "Soraka", "Blitzcrank", "Thresh", "Jhin"):
