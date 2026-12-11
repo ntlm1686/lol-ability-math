@@ -140,7 +140,7 @@ button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px 
   </div>
   <div class="card">
     <h3>实战小连招对照</h3>
-    <p class="sub">实战里会连着放的小连招（皇子 E→Q、阿木木 Q→R、女警 E→Q→普攻），每个当成一个整体技能，在模拟器里打同一个假人，记下它做了什么：多少伤害、硬控几秒、有没有把自己带进去、从多远起手。然后给每个小连招在对面找最像的一招，对面可以是一个键，也可以是另一个小连招。小连招是手工整理的通用打法，假定全部命中。</p>
+    <p class="sub">只收代表性的小连招，也就是招牌动作：前一个技能给后一个创造条件（皇子 E→Q、阿木木 Q→R、女警 E→Q→普攻）。只为多打点伤害的顺序、放完大招再按别的键，都不算；没有招牌连招的英雄就用单个技能来比。每个小连招当成一个整体技能，在模拟器里打同一个假人，记下它做了什么：多少伤害、硬控几秒、有没有把自己带进去、从多远起手。然后给每个小连招在对面找最像的一招，对面可以是一个键，也可以是另一个小连招。小连招是手工整理的通用打法，假定全部命中。</p>
     <div class="scroll"><div id="cmpCombo" style="min-width:600px"></div></div>
   </div>
   <div class="card">
@@ -636,7 +636,7 @@ async function main(){
   function miniTable(a,b){
     const P=CB.champions, ua=(P[a]||{}).units||[], ub=(P[b]||{}).units||[]; if(!ua.length||!ub.length) return '<span class="cap">这两个英雄里有一个没有连招数据</span>';
     const sim=(u,v)=>(1+u.z.reduce((s,x,i)=>s+x*v.z[i],0))/2, lab=u=>u.seq.map(k=>k==="A"?"普攻":k).join(" → ");
-    const pickU=us=>{const m=us.filter(u=>u.mini); return m.length?m:us;};
+    const pickU=us=>{const m=us.filter(u=>u.mini); return m.length?m:us.filter(u=>u.v.dmg6>0||u.v.hard_cc>0||u.v.dashes>0);};
     const rows=[];
     for(const u of pickU(ua)){const v=ub.reduce((bst,x)=>sim(u,x)>sim(u,bst)?x:bst,ub[0]); rows.push([u,v,sim(u,v)]);}
     for(const v of pickU(ub)){if(rows.some(r=>r[1]===v))continue; const u=ua.reduce((bst,x)=>sim(x,v)>sim(bst,v)?x:bst,ua[0]); rows.push([u,v,sim(u,v)]);}
@@ -645,7 +645,7 @@ async function main(){
     const yn=x=>x>0?"有":"无";
     return `<table><tr><th><span class="sideA">${esc(C[a].zh)}</span></th><th><span class="sideB">${esc(C[b].zh)}</span></th><th class="num">做的事有多像</th><th class="num">伤害</th><th class="num">硬控（秒）</th><th class="num">其中范围硬控</th><th class="num">自己冲进去</th><th class="num">起手距离</th></tr>`+
       rows.map(([u,v,s_])=>`<tr><td><b class="sideA">${lab(u)}</b></td><td><b class="sideB">${lab(v)}</b></td><td class="num"><b>${s_.toFixed(2)}</b></td>${two(u,v,"dmg6")}${two(u,v,"hard_cc",x=>x.toFixed(1))}${two(u,v,"hard_cc_area",x=>x.toFixed(1))}${two(u,v,"dashes",yn)}${two(u,v,"reach")}</tr>`).join("")+`</table>
-      <p class="cap">每行左边是一方的小连招，右边是对面最像的一招；斜线前后分别是两边的数。相似度 1 表示做的事完全一样。</p>`;
+      <p class="cap">${[a,b].filter(c=>!ua.concat(ub).some(u=>u.mini&&P[c].units.includes(u))).map(c=>esc(C[c].zh)+" 没有整理出小连招，用它的单个技能来比。").join("")}每行左边是一方的小连招，右边是对面最像的一招；斜线前后分别是两边的数。相似度 1 表示做的事完全一样。</p>`;
   }
   function renderCompare(){
     const a=simCur,b=cmpB, row=simRow(a), sim=row[CIX[b]]/100, rank=row.filter((v,i)=>i!==CIX[a]&&v>row[CIX[b]]).length+1, val=k=>(CMP[k][CIX[a]][CIX[b]]/100).toFixed(2);
