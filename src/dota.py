@@ -8,7 +8,7 @@ features than the other.
 
 Run:  python src/dota.py out
 Writes out/dota.json (Dota heroes, abilities, similarity, tests) and out/cross.json (Dota <-> League)."""
-import json
+import json, os
 import re
 import sys
 from pathlib import Path
@@ -35,8 +35,76 @@ CROSS_PAIRS = [("pudge", "Blitzcrank"), ("pudge", "Thresh"), ("axe", "Darius"), 
                ("phantom_assassin", "Tryndamere"), ("bloodseeker", "Warwick"), ("juggernaut", "MasterYi"), ("omniknight", "Kayle"),
                ("spirit_breaker", "Hecarim"), ("lion", "Veigar"), ("shadow_shaman", "Heimerdinger"), ("broodmother", "Elise"),
                ("treant", "Maokai"), ("kunkka", "Gangplank"), ("undying", "Yorick"), ("techies", "Teemo")]
+# Held-out checks, written 2026-12-11 before the Dota audit began and before seeing any score for them. The audit tunes only
+# against the sets above; these are scored once at the end (their totals are printed, never pair by pair while tuning).
+DOTA_FRESH = [("dark_seer", "magnataur"), ("legion_commander", "axe"), ("tusk", "earth_spirit"), ("windrunner", "mirana"),
+              ("shadow_demon", "obsidian_destroyer"), ("leshrac", "lina"), ("arc_warden", "meepo"), ("treant", "furion"),
+              ("lone_druid", "lycan"), ("silencer", "skywrath_mage"), ("kunkka", "tidehunter"), ("nyx_assassin", "riki"),
+              ("clinkz", "riki"), ("lich", "ancient_apparition"), ("sven", "dragon_knight"), ("slardar", "spirit_breaker"),
+              ("huskar", "bloodseeker"), ("razor", "viper"), ("templar_assassin", "phantom_assassin"), ("bane", "shadow_demon")]
+CROSS_FRESH = [("spectre", "Nocturne"), ("rattletrap", "Blitzcrank"), ("necrolyte", "Urgot"), ("axe", "Garen"), ("abaddon", "Kayle"),
+               ("dazzle", "Taric"), ("oracle", "Zilean"), ("phantom_lancer", "Shaco"), ("venomancer", "Singed"), ("lycan", "Warwick"),
+               ("tidehunter", "Malphite"), ("clinkz", "Twitch"), ("magnataur", "Orianna"), ("enigma", "Amumu"), ("ursa", "Volibear")]
+# A third held-out set, written after the first one had been looked at (for diagnosis only) and before any score for
+# these pairs was seen; the configuration was fixed before it was scored.
+DOTA_FRESH2 = [("bristleback", "centaur"), ("pugna", "obsidian_destroyer"), ("gyrocopter", "medusa"), ("jakiro", "lina"),
+               ("techies", "templar_assassin"), ("earthshaker", "elder_titan"), ("mars", "legion_commander"), ("dark_willow", "puck"),
+               ("slark", "weaver"), ("zuus", "skywrath_mage"), ("marci", "tusk"), ("pangolier", "earth_spirit"),
+               ("primal_beast", "spirit_breaker"), ("hoodwink", "windrunner"), ("warlock", "undying"), ("abaddon", "oracle"),
+               ("rubick", "morphling"), ("snapfire", "jakiro"), ("disruptor", "dark_seer"), ("night_stalker", "bloodseeker")]
+CROSS_FRESH2 = [("bane", "Malzahar"), ("faceless_void", "Bard"), ("centaur", "Hecarim"), ("marci", "LeeSin"), ("pangolier", "Rammus"),
+                ("zuus", "Xerath"), ("lina", "Annie"), ("winter_wyvern", "Anivia"), ("tinker", "Heimerdinger"), ("mars", "Pantheon"),
+                ("doom_bringer", "Malzahar"), ("templar_assassin", "Akali"), ("huskar", "DrMundo"), ("windrunner", "Ashe"), ("sniper", "Jhin")]
+ULT_W = float(os.environ.get("DOTA_ULT", "0.2"))  # the ultimate is a hero's signature: 20% of the kit score (audit 2026-12-11)
+USE_KEYS = os.environ.get("DOTA_KEYS", "1") == "1"
 ROLE_TO_CLASS = {"Carry": "Marksman", "Support": "Support", "Nuker": "Mage", "Disabler": "Tank", "Initiator": "Tank",
                  "Durable": "Tank", "Escape": "Assassin", "Pusher": "Fighter", "Jungler": "Fighter"}
+
+
+# buttons that only steer another ability (pick a remnant, spring the nearest trap, spit out the eaten unit...): not
+# abilities of their own. Found by listing every hero with more than five abilities (audit 2026-12-11).
+SUB_BUTTONS = {"ember_spirit_activate_fire_remnant", "templar_assassin_trap", "shadow_demon_shadow_poison_release",
+               "phoenix_sun_ray_toggle_move", "snapfire_spit_creep", "dazzle_through_the_realm", "rattletrap_jetpack_toggle"}
+
+
+# Dota abilities also list their numbers under stable key names (stun_duration, slow, illusion_duration...). These are
+# more reliable than reading the description, so a key with a non-zero value adds the matching feature.
+KEY_ATOMS = [(r"(^|_)(mini)?stun|max_stun|stone_duration", ["cc:stun"]), (r"root_duration|entangle", ["cc:root"]),
+             (r"silence", ["cc:silence"]), (r"fear_duration", ["cc:fear"]), (r"disarm", ["cc:disarm"]),
+             (r"^(?!.*resist)(.*_)?slow(_|$|_pct)|movespeed_slow|attackspeed_slow|movement_speed_debuff", ["cc:slow"]),
+             (r"knockback_(distance|duration)|push_length", ["cc:knockback"]), (r"^pull_(duration|speed|distance)", ["cc:pull"]),
+             (r"^(base_)?heal(_|$)|lifesteal|hp_regen|health_regen|heal_per_second", ["heal"]), (r"^illusion_duration|^images_count|^illusion_count", ["clone"]),
+             (r"^bonus_armor|armor_per_stack|^damage_reduction|^bonus_magic_resist", ["tough"]), (r"armor_reduction", ["debuff:armor"]),
+             (r"bonus_attack_speed|attack_speed_bonus", ["buff:AS"]), (r"bonus_attack_damage|attack_damage_bonus", ["buff:AD"]),
+             (r"bonus_move(ment)?_?speed|movespeed_bonus|^speed_bonus|bonus_ms", ["buff:MS"]), (r"crit_(mult|chance)", ["crit"]),
+             (r"^evasion", ["evasion"]), (r"abilitycharges|^max_charges", ["charges"]), (r"abilitychanneltime|^channel_time", ["channel"]),
+             (r"invuln", ["immune"]), (r"barrier|shield", ["shield"]),
+             (r"damage_per_second|burn_damage|^damage_interval|damage_tick", ["damage:dot"]), (r"pct_health_damage", ["damage:pct_hp"])]
+if os.environ.get("DOTA_RADIUS", "1") == "1":
+    KEY_ATOMS.append((r"(^|_)radius$|^area_of_effect$|^aoe$", ["aoe"]))
+BEH_ATOMS = {"Channeled": "channel", "Attack Modifier": "on_attack", "AOE": "aoe"}
+
+
+# keys about the caster's own drawback, an upgrade (Scepter / Shard) or a summoned unit's stats say nothing about the hero
+KEY_SKIP = re.compile(r"self_|scepter|shard|golem|familiar|ward_|bear_|zombie|creep|spiderling|treant_|eidolon|tombstone")
+
+
+def key_atoms(a, b):
+    out = {BEH_ATOMS[x] for x in b if x in BEH_ATOMS}
+    for x in a.get("attrib", []):
+        if KEY_SKIP.search(x["key"].lower()):
+            continue
+        v = x.get("value")
+        vs = v if isinstance(v, list) else [v]
+        try:
+            if not any(float(str(y).strip("%")) != 0 for y in vs):
+                continue
+        except ValueError:
+            pass
+        for rx, at in KEY_ATOMS:
+            if re.search(rx, x["key"]):
+                out.update(at)
+    return out
 
 
 def _beh(a):
@@ -63,8 +131,10 @@ def dota_rows():
         for i, n in enumerate(HA[h["name"]]["abilities"]):
             a = A.get(n, {})
             b = _beh(a)
-            if n == "generic_hidden" or "_empty" in n or not a.get("dname") or not a.get("desc"):
+            if n == "generic_hidden" or "_empty" in n or not a.get("dname") or n in SUB_BUTTONS:
                 continue
+            if not a.get("desc") and not [x for x in a.get("attrib", []) if x.get("header")]:
+                continue  # nothing to read at all
             if "Hidden" in b and not ("Passive" in b or hk == "invoker"):
                 continue
             keep.append((i, n, a, b))
@@ -72,23 +142,42 @@ def dota_rows():
         def levels(a):
             vals = [a.get("cd"), a.get("mc"), a.get("dmg")] + [x.get("value") for x in a.get("attrib", [])]
             return max([len(v) for v in vals if isinstance(v, list)] + [0])
-        ults = {n for i, n, a, b in keep if levels(a) == 3 and "Passive" not in b}
+        ults = {n for i, n, a, b in keep if levels(a) == 3}
         if not ults:
             ults = {n for i, n, a, b in keep if i == 5}
         heroes[hk] = {"name": h["localized_name"], "zh": zh.get(hk, h["localized_name"]), "roles": h.get("roles", []),
                       "attack": h.get("attack_type"), "attr": h.get("primary_attr"), "range": h.get("attack_range"),
                       "hp": h.get("base_health", 0) + 22 * (h.get("base_str") or 0), "armor": (h.get("base_armor") or 0) + (h.get("base_agi") or 0) / 6,
                       "ms": h.get("move_speed"), "id": h.get("id")}
+        # one row per ability: the three Shadowraze buttons, Visage's two Stone Form buttons and pairs such as
+        # "Attribute Shift (Agility Gain)" / "(Strength Gain)" are one ability with several buttons
+        base = lambda a: re.sub(r"\s*\(.*\)$", "", a["dname"]).strip()
+        groups = {}
+        for i, n, a, b in keep:
+            groups.setdefault(base(a), []).append((i, n, a, b))
+        merged = []
+        for name, g in groups.items():
+            i, n, a, b = g[0]
+            if len(g) > 1:
+                a = dict(a, dname=name, desc=" ".join(dict.fromkeys(x[2].get("desc") or "" for x in g)).strip(),
+                         attrib=[x for y in g for x in y[2].get("attrib", [])])
+                b = sorted({x for y in g for x in y[3]})
+                if any(y[1] in ults for y in g):
+                    ults.add(n)
+            merged.append((i, n, a, b))
+        keep = merged
         for i, n, a, b in keep:
             rng = max([st.last(x["value"]) or 0 for x in a.get("attrib", []) if x["key"] == "abilitycastrange"] + [0]) or None
             dt = {"Magical": "magic", "Physical": "physical", "Pure": "true"}.get(_str(a.get("dmg_type")))
             tt = _str(a.get("target_team"))
             tgt = "ally" if tt in ("Friendly", "Both") else "unit" if "Unit Target" in b else "point" if "Point Target" in b else "self"
-            text = a["desc"] + " " + " ".join(x.get("header", "") for x in a.get("attrib", []) if not x.get("generated"))
+            heads = " ".join(x.get("header", "").strip(" :").lower() for x in a.get("attrib", []) if x.get("header") and not x.get("generated"))
+            text = a["dname"] + ". " + (a.get("desc") or "") + " " + heads  # the name itself often says it (Hex, Black Hole)
             dm = a.get("dmg")
             deals = bool(dt) or (st.last(dm) or 0) > 0
-            at = st.atoms(text, passive="Passive" in b, ult=n in ults, rng=rng, cd=st.first(a.get("cd")), dtype=dt, target=tgt, deals=deals)
-            rows.append({"hero": hk, "id": n, "name": a["dname"], "desc": a["desc"], "ult": n in ults, "passive": "Passive" in b,
+            at = st.atoms(text, passive="Passive" in b, ult=n in ults, rng=rng, cd=st.first(a.get("cd")), dtype=dt, target=tgt, deals=deals,
+                          extra=key_atoms(a, b) if USE_KEYS else None)
+            rows.append({"hero": hk, "id": n, "name": a["dname"], "desc": a.get("desc") or ("（数据里没有说明，按数值项读：" + heads + "）"), "ult": n in ults, "passive": "Passive" in b,
                          "range": rng, "cd": st.first(a.get("cd")), "atoms": sorted(at)})
     return rows, heroes
 
@@ -105,7 +194,7 @@ def lol_rows():
             tg = "ally"
         dt = {"magic": "magic", "physical": "physical", "true": "true", "mixed": "magic"}.get(str(r.get("damage_type")).lower())
         deals = bool(r.get("dmg")) or bool(r.get("dmg_formula"))
-        at = st.atoms(r.get("text"), passive=r["slot"] == "P", ult=r["slot"] == "R", rng=rng, cd=st.first(r.get("cd")), dtype=dt, target=tg, deals=deals)
+        at = st.atoms((r.get("name_en") or "") + ". " + (r.get("text") or ""), passive=r["slot"] == "P", ult=r["slot"] == "R", rng=rng, cd=st.first(r.get("cd")), dtype=dt, target=tg, deals=deals)
         rows.append({"hero": r["champion"], "id": f'{r["champion"]}/{r["slot"]}', "name": r.get("name_en"), "slot": r["slot"],
                      "ult": r["slot"] == "R", "passive": r["slot"] == "P", "range": rng, "cd": st.first(r.get("cd")), "atoms": sorted(at)})
     return rows
@@ -158,6 +247,7 @@ def similarity(rows, W, owners_a, owners_b, traits, cap_z=None):
     Z = (C - C.mean(0)) / (C.std(0) + 1e-9)
     Z = Z / (np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12)
     zi = {o: Z[k] for k, o in enumerate(owners)}
+    ult = {o: [i for i in idx[o] if rows[i].get("ult")] for o in owners}
     S = np.zeros((len(owners_a), len(owners_b)))
     for x, a in enumerate(owners_a):
         for y, b in enumerate(owners_b):
@@ -165,6 +255,8 @@ def similarity(rows, W, owners_a, owners_b, traits, cap_z=None):
                 S[x, y] = 1.0
                 continue
             kit = 0.3 * soft_match(W, idx[a], idx[b]) + 0.3 * float(bag[a] @ bag[b]) + 0.4 * (1 + float(zi[a] @ zi[b])) / 2
+            if ULT_W and ult[a] and ult[b]:
+                kit = (1 - ULT_W) * kit + ULT_W * float((W[ult[a]] @ W[ult[b]].T).max())
             S[x, y] = 0.75 * kit + 0.25 * traits(a, b)
     return S
 
@@ -207,6 +299,15 @@ def main():
     both = dp + [(b, a) for a, b in dp]
     test = {"pairs": [[a, b, *ranks(S, hk, hk, [(a, b)], True), *ranks(S, hk, hk, [(b, a)], True)] for a, b in dp],
             "kit": summary(ranks(S, hk, hk, both, True), len(hk) - 1), "traits_only": summary(ranks(T, hk, hk, both, True), len(hk) - 1)}
+    df = [p for p in DOTA_FRESH + DOTA_FRESH2 if p[0] in heroes and p[1] in heroes]
+    assert len(df) == len(DOTA_FRESH + DOTA_FRESH2), set(DOTA_FRESH + DOTA_FRESH2) - set(df)
+    test["fresh"] = summary(ranks(S, hk, hk, df + [(b, a) for a, b in df], True), len(hk) - 1)
+    test["fresh_pairs"] = [[a, b, *ranks(S, hk, hk, [(a, b)], True), *ranks(S, hk, hk, [(b, a)], True)] for a, b in df]
+    test["fresh_traits"] = summary(ranks(T, hk, hk, df + [(b, a) for a, b in df], True), len(hk) - 1)
+    d2 = [p for p in df if p in DOTA_FRESH2]
+    test["fresh2"] = summary(ranks(S, hk, hk, d2 + [(b, a) for a, b in d2], True), len(hk) - 1)
+    if os.environ.get("SHOW_FRESH"):
+        print("Dota 新题（两套合计）：", test["fresh"], "| 第三套单独：", test["fresh2"], "| 只看定位属性：", test["fresh_traits"])
     print("Dota 内部：", len(drows), "个技能", len(hk), "个英雄 | 技能组", test["kit"], "| 只看定位和属性", test["traits_only"])
 
     # ---- Dota <-> League, both described by the same text rules
@@ -237,6 +338,18 @@ def main():
                   "dota_to_lol": summary(r_d, len(champs)), "lol_to_dota": summary(r_l, len(hk)),
                   "traits_only": {"dota_to_lol": summary(ranks(XT, hk, champs, cp), len(champs)),
                                   "lol_to_dota": summary(ranks(XT.T, champs, hk, [(b, a) for a, b in cp]), len(hk))}}
+    cf = [p for p in CROSS_FRESH + CROSS_FRESH2 if p[0] in heroes and p[1] in champs]
+    assert len(cf) == len(CROSS_FRESH + CROSS_FRESH2), set(CROSS_FRESH + CROSS_FRESH2) - set(cf)
+    f_d, f_l = ranks(X, hk, champs, cf), ranks(X.T, champs, hk, [(b, a) for a, b in cf])
+    cross_test["fresh"] = {"dota_to_lol": summary(f_d, len(champs)), "lol_to_dota": summary(f_l, len(hk))}
+    cross_test["fresh_pairs"] = [[a, b, x, y] for (a, b), x, y in zip(cf, f_d, f_l)]
+    XT_ = np.array([[xtraits(a, b) for b in champs] for a in hk])
+    cross_test["fresh_traits"] = {"dota_to_lol": summary(ranks(XT_, hk, champs, cf), len(champs)),
+                                  "lol_to_dota": summary(ranks(XT_.T, champs, hk, [(b, a) for a, b in cf]), len(hk))}
+    c2 = [k for k, p in enumerate(cf) if p in CROSS_FRESH2]
+    cross_test["fresh2"] = {"dota_to_lol": summary([f_d[k] for k in c2], len(champs)), "lol_to_dota": summary([f_l[k] for k in c2], len(hk))}
+    if os.environ.get("SHOW_FRESH"):
+        print("跨游戏新题（两套合计）：", cross_test["fresh"], "| 只看近战远程定位：", cross_test["fresh_traits"])
     print("跨游戏：Dota 英雄在 LoL 榜上找搭档", cross_test["dota_to_lol"], "| LoL 英雄在 Dota 榜上找", cross_test["lol_to_dota"])
     print("   只看近战远程、射程、定位：", cross_test["traits_only"])
 
