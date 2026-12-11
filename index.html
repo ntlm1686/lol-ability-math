@@ -341,7 +341,8 @@ a.acc i{font-style:normal;display:inline-block;width:7px;height:7px;border-radiu
 
 <section>
   <h2>Dota 2 的数据怎么来的</h2>
-  <p>Dota 2 的数据来自 OpenDota 整理的游戏数据（dotaconstants），共 128 个英雄、666 个技能（含先天被动和祈求者祈唤出的技能，不含天赋和“落地”“释放”这类子按钮）。Dota 2 这边没有手写技能模型，也就没有模拟器和连招结果：每个技能的特征由一套规则读它的英文说明，再加上射程、冷却、伤害类型、是否被动、是否大招、能否对队友放。比较两款游戏时，英雄联盟的技能也用同一套规则读它的官方说明，免得一边特征比另一边细。</p>
+  <p>Dota 2 的数据来自 OpenDota 整理的游戏数据（dotaconstants），共 128 个英雄。每个英雄的技能清单包括先天被动和祈求者祈唤出的技能；天赋、“激活残焰”“释放暗影剧毒”这类只操控别的技能的子按钮不算，三个毁灭阴影这类同名按钮合成一个。Dota 2 这边没有手写技能模型，也就没有模拟器和连招结果。每个技能的特征来自三处：一套规则读技能名和英文说明；数据里成套的数值项名称（如眩晕时间、减速、幻象持续时间、充能次数）；射程、冷却、伤害类型、是否被动、是否大招、能否对队友放。大招按“有 3 个等级”认。比较两款游戏时，英雄联盟的技能也用同一套规则读技能名和官方说明。</p>
+  <p class="note">倒查记录（2026-12-11）：修掉了几类数据错误。30 个没有英文说明的技能原先被整个丢掉，包括马格纳斯的大招两极反转、琼英碧灵和 Bex 的全部技能，现在改按数值项名称读。食人魔魔法师的被动大招“多重施法”原先没被认成大招。规则也有误判：“生命值”（health）被当成回复，“dragon”被当成拉拽，“减速抗性”被当成减速，顺带提到“幻象”就算会造幻象。修完以后，调参用的那套题成绩没有提高。另外两套写好后才评分、没调过的新题，成绩明显低于调参题，见下面的检验。</p>
 </section>
 
 <section>
@@ -446,7 +447,7 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <li>“延迟生效”“召唤/放置物”“显形”这几个标签的判定规则是我们自己定的（例如延迟 0.5 秒以上才算），口径不同数量会差很多。</li>
     <li>空间大小只数标签组合；标签分得越细这个数越大，所以它是一个量级估计。</li>
     <li>参考属性只用于把不同公式放到同一把尺子上比较，不是实战伤害。</li>
-    <li>Dota 2 数据来自 OpenDota 的 dotaconstants（MIT 许可），英雄中文名是手写的，没有逐个核对。Dota 2 的技能特征全靠读英文说明的规则，比英雄联盟的手写模型粗；用同样的规则读英雄联盟的说明，相似英雄的检验成绩会明显下降（见 Dota 2 一节），跨游戏的结果要按这个精度来看。两套检验题都是凭常识写的，有几对更多是题材像（如育母蜘蛛和伊莉丝）。</li>
+    <li>Dota 2 数据来自 OpenDota 的 dotaconstants（MIT 许可），英雄中文名是手写的，没有逐个核对。Dota 2 的技能特征来自读英文说明的规则和数据里的数值项名称，比英雄联盟的手写模型粗。在没调过的题上，Dota 2 内部的相似英雄只有约三分之一排进前 10，跨游戏更低，只能当粗略参考。琼英碧灵和 Bex 的技能在数据里没有说明，只能按数值项名称读，最不可靠。检验题都是凭常识写的，有几对更多是题材像（如育母蜘蛛和伊莉丝）。</li>
   </ul>
 </section>
 </div>
@@ -486,9 +487,10 @@ function renderDota(DO,XC){
   const dotaAb=h=>`<tr><th>技能</th><th>说明</th><th>读出的特征</th></tr>`+DO.abilities.filter(r=>r.hero===h).map(r=>`<tr><td><b>${esc(r.name)}</b>${r.ult?' <span class="sub">大招</span>':""}${r.passive?' <span class="sub">被动</span>':""}</td><td class="sub">${esc(r.desc.slice(0,180))}${r.desc.length>180?"…":""}</td><td>${r.atoms.filter(a=>!skipAtom(a)).map(fz).join("、")}</td></tr>`).join("");
   const T=DO.test, pc=v=>Math.round(v*100)+"%";
   const row=(n,t)=>`<tr><td>${n}</td><td class="num">${pc(t.top5)}</td><td class="num">${pc(t.top10)}</td><td class="num">${t.median}</td><td class="num">${t.mean}</td></tr>`;
-  $("dtTestNote").textContent=`${T.pairs.length} 对公认相似的 Dota 2 英雄（凭常识写下，写之前没算过相似度，规则也没按它们调），两个方向各算一次，看对方在 ${T.kit.of} 个英雄里排第几。随机排的话名次中位数约 ${T.kit.random_median}。`;
-  $("dtTest").innerHTML=`<tr><th></th><th class="num">排进前 5</th><th class="num">排进前 10</th><th class="num">名次中位数</th><th class="num">平均名次</th></tr>`+row("技能组（本页用的）",T.kit)+row("只看近战远程、定位、主属性",T.traits_only);
-  $("dtPairs").innerHTML=`<tr><th>英雄对</th><th class="num">B 在 A 的榜上</th><th class="num">A 在 B 的榜上</th></tr>`+T.pairs.map(([a,b,x,y])=>`<tr><td>${esc(hz(a))} – ${esc(hz(b))}</td><td class="num${x>10?" sideB":""}">${x}</td><td class="num${y>10?" sideB":""}">${y}</td></tr>`).join("");
+  $("dtTestNote").textContent=`三套公认相似的 Dota 2 英雄对，都是凭常识写下的，两个方向各算一次，看对方在 ${T.kit.of} 个英雄里排第几；随机排的话名次中位数约 ${T.kit.random_median}。第一套 ${T.pairs.length} 对，规则是对着它修的，成绩偏高；后两套共 ${T.fresh_pairs.length} 对，规则改完才评分，这个数才代表在没见过的英雄上有多准。`;
+  $("dtTest").innerHTML=`<tr><th></th><th class="num">排进前 5</th><th class="num">排进前 10</th><th class="num">名次中位数</th><th class="num">平均名次</th></tr>`+row("没调过的新题：技能组（本页用的）",T.fresh)+row("没调过的新题：只看近战远程、定位、主属性",T.fresh_traits)+row("调参用的第一套：技能组",T.kit)+row("调参用的第一套：只看定位属性",T.traits_only);
+  const prow=([a,b,x,y])=>`<tr><td>${esc(hz(a))} – ${esc(hz(b))}</td><td class="num${x>10?" sideB":""}">${x}</td><td class="num${y>10?" sideB":""}">${y}</td></tr>`;
+  $("dtPairs").innerHTML=`<tr><th>没调过的新题</th><th class="num">B 在 A 的榜上</th><th class="num">A 在 B 的榜上</th></tr>`+T.fresh_pairs.map(prow).join("")+`<tr><th>调参用的第一套</th><th></th><th></th></tr>`+T.pairs.map(prow).join("")+`<tr><td colspan="3" class="sub">橙色是排在 10 名以外的。</td></tr>`;
   const out={hz,dotaAb,fz};
   if(!XC) return out;
   const L=XC.lol, lz=c=>(XC.lol_zh||{})[c]||c, LA=XC.lol_atoms||{}, DI=Object.fromEntries(XC.dota.map((k,i)=>[k,i])), LI=Object.fromEntries(L.map((c,i)=>[c,i]));
@@ -507,10 +509,11 @@ function renderDota(DO,XC){
   out.setX=(h,c)=>{ if(h&&DI[h]!==undefined) $("xDota").value=h; if(c&&LI[c]!==undefined) $("xLol").value=c; showX(); };
   out.share=share; out.dset=dset; out.lset=lset; out.lz=lz;
   const X=XC.test, LC=XC.lol_check;
-  $("xTestNote").textContent=`${X.pairs.length} 对玩家常拿来类比的组合（凭常识写下，写之前没算过）。Dota 2 英雄去英雄联盟 ${X.dota_to_lol.of} 个英雄里找对方，随机的名次中位数约 ${X.dota_to_lol.random_median}；反过来在 Dota 2 ${X.lol_to_dota.of} 个英雄里找，随机约 ${X.lol_to_dota.random_median}。读说明文字的规则比手写模型粗多少：同一套英雄联盟检验题（${LC.models.n} 个方向），用手写模型时名次中位数 ${LC.models.median}、前 10 占 ${pc(LC.models.top10)}；只用说明文字规则时中位数 ${LC.text_rules.median}、前 10 占 ${pc(LC.text_rules.top10)}。`;
+  $("xTestNote").textContent=`玩家常拿来类比的跨游戏组合，凭常识写下。调参用的一套 ${X.pairs.length} 对；没调过的新题两套共 ${X.fresh_pairs.length} 对。Dota 2 英雄去英雄联盟 ${X.dota_to_lol.of} 个英雄里找对方，随机的名次中位数约 ${X.dota_to_lol.random_median}；反过来在 Dota 2 ${X.lol_to_dota.of} 个英雄里找，随机约 ${X.lol_to_dota.random_median}。读说明文字的规则比手写模型粗多少：同一套英雄联盟检验题（${LC.models.n} 个方向），用手写模型时名次中位数 ${LC.models.median}、前 10 占 ${pc(LC.models.top10)}；只用说明文字规则时中位数 ${LC.text_rules.median}、前 10 占 ${pc(LC.text_rules.top10)}。`;
   const row2=(n,a,b)=>`<tr><td>${n}</td><td class="num">${pc(a.top5)} / ${pc(b.top5)}</td><td class="num">${pc(a.top10)} / ${pc(b.top10)}</td><td class="num">${a.median} / ${b.median}</td></tr>`;
-  $("xTest").innerHTML=`<tr><th>斜线前：Dota 找英雄联盟；斜线后：英雄联盟找 Dota</th><th class="num">排进前 5</th><th class="num">排进前 10</th><th class="num">名次中位数</th></tr>`+row2("技能组（本页用的）",X.dota_to_lol,X.lol_to_dota)+row2("只看近战远程、射程、定位",X.traits_only.dota_to_lol,X.traits_only.lol_to_dota);
-  $("xPairs").innerHTML=`<tr><th>组合</th><th class="num">英雄联盟英雄在 Dota 英雄榜上</th><th class="num">Dota 英雄在英雄联盟英雄榜上</th></tr>`+X.pairs.map(([a,b,x,y])=>`<tr><td>${esc(hz(a))} – ${esc(lz(b))}</td><td class="num${x>10?" sideB":""}">${x}</td><td class="num${y>10?" sideB":""}">${y}</td></tr>`).join("")+`<tr><td colspan="3" class="sub">橙色是排在 10 名以外的。</td></tr>`;
+  $("xTest").innerHTML=`<tr><th>斜线前：Dota 找英雄联盟；斜线后：英雄联盟找 Dota</th><th class="num">排进前 5</th><th class="num">排进前 10</th><th class="num">名次中位数</th></tr>`+row2("没调过的新题：技能组（本页用的）",X.fresh.dota_to_lol,X.fresh.lol_to_dota)+row2("没调过的新题：只看近战远程、射程、定位",X.fresh_traits.dota_to_lol,X.fresh_traits.lol_to_dota)+row2("调参用的一套：技能组",X.dota_to_lol,X.lol_to_dota)+row2("调参用的一套：只看近战远程、射程、定位",X.traits_only.dota_to_lol,X.traits_only.lol_to_dota);
+  const xrow=([a,b,x,y])=>`<tr><td>${esc(hz(a))} – ${esc(lz(b))}</td><td class="num${x>10?" sideB":""}">${x}</td><td class="num${y>10?" sideB":""}">${y}</td></tr>`;
+  $("xPairs").innerHTML=`<tr><th>没调过的新题</th><th class="num">英雄联盟英雄在 Dota 英雄榜上</th><th class="num">Dota 英雄在英雄联盟英雄榜上</th></tr>`+X.fresh_pairs.map(xrow).join("")+`<tr><th>调参用的一套</th><th></th><th></th></tr>`+X.pairs.map(xrow).join("")+`<tr><td colspan="3" class="sub">橙色是排在 10 名以外的。</td></tr>`;
   return out;
 }
 const CAT={control:"控制",aoe_damage:"范围伤害",single_damage:"单体伤害",empowered_attack:"强化普攻",mobility:"位移",sustain:"回复/护盾",defense:"防御/隐匿",buff:"增益",summon:"召唤",utility:"功能/其他"};
@@ -877,7 +880,7 @@ async function main(){
    const gb=g=>g==="lol"?'<span class="gb lol">英雄联盟</span>':'<span class="gb dota">Dota 2</span>';
    const fresh=((((MS.benchmark||{}).detail||{}).three||{}).all||{}).fresh;
    if(fresh) $("accRad").innerHTML=accMark(fresh.top10,"#m-bench","英雄联盟 30 对新题");
-   if(XC) $("accX").innerHTML=accMark(XC.test.dota_to_lol.top10,"#m-cross","Dota 2 英雄在英雄联盟里找对方");
+   if(XC) $("accX").innerHTML=accMark(XC.test.fresh.dota_to_lol.top10,"#m-cross","没调过的题：Dota 2 英雄在英雄联盟里找对方");
    $("accDs").innerHTML=`<a class="acc" href="#m-role" title="按时间检验的结果"><i style="background:var(--k2)"></i>按时间检验过 · 看结果</a>`;
    $("herolist").innerHTML=ids.map(k=>`<option value="${esc(C[k].zh)}">英雄联盟 · ${esc(C[k].title)} ${k}</option>`).join("")+DK_.map(k=>`<option value="${esc(dz(k))}">Dota 2 · ${esc(DO.heroes[k].name)}</option>`).join("");
    function findHero(q){ q=q.trim(); if(!q) return null; const ql=q.toLowerCase();
@@ -898,7 +901,7 @@ async function main(){
        $("hSameAcc").innerHTML=fresh?accMark(fresh.top10,"#m-bench","英雄联盟 30 对新题")+" 综合技能构造、连招结果、打法":"";
        $("hOtherT").textContent="Dota 2 里最像的";
        $("hOther").innerHTML=XC&&XC.near_dota[k]?tbl("dota",XC.near_dota[k],DH&&DH.share?(d=>DH.share(DH.lset(k),DH.dset(d))):null):'<tr><td class="sub">没有数据</td></tr>';
-       $("hOtherAcc").innerHTML=XC?accMark(XC.test.lol_to_dota.top10,"#m-cross","英雄联盟英雄在 Dota 2 里找对方")+" 只用说明文字，比左边粗":"";
+       $("hOtherAcc").innerHTML=XC?accMark(XC.test.fresh.lol_to_dota.top10,"#m-cross","没调过的题：英雄联盟英雄在 Dota 2 里找对方")+" 只用说明文字，比左边粗":"";
        const us=((CB.champions[k]||{}).units||[]).filter(u=>u.mini), lab=u=>u.seq.map(x=>x==="A"?"普攻":x).join(" → ");
        $("hComboT").innerHTML=us.length?`<tr><th>连招</th><th class="num">伤害</th><th class="num">硬控（秒）</th><th class="num">其中范围</th><th class="num">自己冲进去</th><th class="num">起手距离</th></tr>`+us.map(u=>`<tr><td><b>${lab(u)}</b></td><td class="num">${Math.round(u.v.dmg6)}</td><td class="num">${u.v.hard_cc.toFixed(1)}</td><td class="num">${u.v.hard_cc_area.toFixed(1)}</td><td class="num">${u.v.dashes>0?"是":"否"}</td><td class="num">${Math.round(u.v.reach)}</td></tr>`).join(""):'<tr><td class="sub">没有整理出有代表性的小连招。</td></tr>';
        if(MODELS[k]){ modelCur=k; renderModel(); } else $("modelView").hidden=true;
@@ -908,10 +911,10 @@ async function main(){
        $("hName").innerHTML=`${gb("dota")} ${esc(h.zh)} <span class="sub">${esc(h.name)}</span>`;
        $("hMeta").textContent=`${h.attack==="Melee"?"近战":"远程"} · ${AZ[h.attr]||h.attr} · ${h.roles.map(r=>RZ[r]||r).join("、")}`;
        $("hSameT").textContent="Dota 2 里最像的"; $("hSame").innerHTML=tbl("dota",same);
-       $("hSameAcc").innerHTML=accMark(DO.test.kit.top10,"#m-dota","21 对公认相似的 Dota 2 英雄")+" 只用说明文字规则";
+       $("hSameAcc").innerHTML=accMark(DO.test.fresh.top10,"#m-dota","40 对没调过的 Dota 2 英雄对")+" 只用说明文字规则";
        $("hOtherT").textContent="英雄联盟里最像的";
        $("hOther").innerHTML=XC?tbl("lol",XC.near_lol[k],DH&&DH.share?(c=>DH.share(DH.dset(k),DH.lset(c))):null):'<tr><td class="sub">没有数据</td></tr>';
-       $("hOtherAcc").innerHTML=XC?accMark(XC.test.dota_to_lol.top10,"#m-cross","Dota 2 英雄在英雄联盟里找对方")+" 只用说明文字，比左边粗":"";
+       $("hOtherAcc").innerHTML=XC?accMark(XC.test.fresh.dota_to_lol.top10,"#m-cross","没调过的题：Dota 2 英雄在英雄联盟里找对方")+" 只用说明文字，比左边粗":"";
        $("dtAb").innerHTML=DH?DH.dotaAb(k):"";
        $("hGo").innerHTML=XC?`<button type="button" class="plain" data-go="x" data-d="${k}" data-l="${XC.near_lol[k][0][0]}">和 ${esc(LZ(XC.near_lol[k][0][0]))} 做跨游戏对比</button>`:"";
      }
