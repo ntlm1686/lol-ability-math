@@ -275,6 +275,66 @@ def design(D, year):
             "champions": {c: {"x": [round(float(v), 2) for v in X[i]], "y": [int(v) for v in Y[i]], "year": year[c]} for i, c in enumerate(ch)}}
 
 
+def predict_role(D, year):
+    """A new kit arrives: what will it be? Class, lanes and Riot's five ratings predicted from the kit alone (how many
+    abilities carry each capability, what its abilities and small combos do in the simulator, base stats), learned from
+    kits that existed before a cut-off year and tested on the ones after. Baselines guess the most common answer."""
+    from sklearn.linear_model import LogisticRegression, Ridge
+    from sklearn.metrics import roc_auc_score
+    rows, ch, DD, PI = D["rows"], D["champs"], D["DD"], D["play"][1]
+    cp = json.load(open(OUT / "combo.json", encoding="utf-8"))["champions"]
+    kit = {c: [r for r in rows if r["champion"] == c and len(r["key"]) == 1] for c in ch}
+
+    def feats(c):
+        st, v = DD[c]["stats"], cp[c]["v"]
+        return ([sum(any(re.search(p_, a) for a in r["atoms"]) for r in kit[c]) for p_ in CAPS.values()] +
+                [math.log1p(v["dmg6"]), v["area_dmg"], v["magic"], v["from_attacks"], math.sqrt(v["hard_cc"]), math.sqrt(v["soft_cc"]),
+                 v["dashes"], min(v["reach"], 1500) / 1500, math.log1p(v["sustain"]), v["ally"]] +
+                [min(st["attackrange"], 650) / 650, float(st["attackrange"] < 300), st["hp"] / 700, st["armor"] / 40, st["movespeed"] / 350,
+                 st["attackdamage"] / 70, float(DD[c]["partype"] == "Mana")])
+    X = np.array([feats(c) for c in ch])
+    yr = np.array([year[c] for c in ch])
+    classes = sorted({DD[c]["tags"][0] for c in ch})
+    yc = np.array([classes.index(DD[c]["tags"][0]) for c in ch])
+    yl = np.array([[float(l in PI[c]["positions"]) for l in LANES] for c in ch])
+    yt = np.array([PI[c]["ratings"] for c in ch], float)
+    lr = lambda: LogisticRegression(C=0.1, max_iter=3000)
+    tests, held = {}, {}
+    for split in (2016, 2019):
+        tr, te = yr < split, yr >= split
+        mu, sd = X[tr].mean(0), X[tr].std(0) + 1e-9
+        Z = (X - mu) / sd
+        m = lr().fit(Z[tr], yc[tr])
+        pc = m.predict_proba(Z[te])
+        PL = np.array([lr().fit(Z[tr], yl[tr, j]).predict_proba(Z[te])[:, 1] for j in range(len(LANES))]).T
+        # a rating of 0 means the source has none (Zeri's and Yunara's utility): left out of training and scoring
+        R = np.zeros((int(te.sum()), yt.shape[1]))
+        base_r = np.zeros(yt.shape[1])
+        for j in range(yt.shape[1]):
+            ok = tr & (yt[:, j] > 0)
+            R[:, j] = np.clip(np.round(Ridge(alpha=10).fit(Z[ok], yt[ok, j]).predict(Z[te])), 1, 3)
+            base_r[j] = np.round(yt[ok, j].mean())
+        has = yt[te] > 0
+        hit, bhit = (R == yt[te]) & has, (base_r == yt[te]) & has
+        n = int(te.sum())
+        tests[str(split)] = {
+            "train": int(tr.sum()), "test": n,
+            "class": round(float((m.classes_[pc.argmax(1)] == yc[te]).mean()), 3),
+            "class_top2": round(float(np.mean([yc[te][i] in m.classes_[np.argsort(-pc[i])[:2]] for i in range(n)])), 3),
+            "class_base": round(float((yc[te] == np.bincount(yc[tr]).argmax()).mean()), 3),
+            "lane": round(float(np.mean([yl[te][i, PL[i].argmax()] == 1 for i in range(n)])), 3),
+            "lane_base": round(float(np.mean([yl[te][i, yl[tr].sum(0).argmax()] == 1 for i in range(n)])), 3),
+            "lane_auc": round(float(np.mean([roc_auc_score(yl[te, j], PL[:, j]) for j in range(len(LANES)) if 0 < yl[te, j].sum() < n])), 3),
+            "rating": round(float(hit.sum() / has.sum()), 3), "rating_base": round(float(bhit.sum() / has.sum()), 3),
+            "rating_each": [round(float(v), 2) for v in hit.sum(0) / has.sum(0)], "rating_each_base": [round(float(v), 2) for v in bhit.sum(0) / has.sum(0)]}
+        if split == 2019:
+            for k, c in enumerate(np.array(ch)[te]):
+                held[str(c)] = {"year": year[c], "class": [[classes[m.classes_[i]], round(float(pc[k, i]), 2)] for i in np.argsort(-pc[k])[:2]],
+                                "true_class": DD[c]["tags"][0], "lanes": [[LANES[j], round(float(PL[k, j]), 2)] for j in np.argsort(-PL[k])[:2]],
+                                "true_lanes": [l for l in LANES if l in PI[c]["positions"]], "rating": [int(v) for v in R[k]], "true_rating": [int(v) for v in yt[te][k]]}
+    return {"classes": classes, "lanes": LANES, "tests": tests, "held": held}
+
+
 def desk_distance(x, y, X, Y):
     """how far a designed kit (brief x, capabilities y) is from existing ones: capabilities count double.
     The page computes the same thing in JavaScript."""
@@ -295,7 +355,10 @@ if __name__ == "__main__":
                  "novel": round(float(np.mean([1 - nov[c]["sim_fixed"] for c in cs if c in nov] or [0])), 3)} for e, cs in sorted(eras.items())}
     comp = {str(s): completion(D, year, s) for s in (2016, 2019, 2022)}
     des = design(D, year)
-    res = {"design": des, "zh": zh, "year": year, "complexity": cx, "novelty": nov, "trend": trend, "completion": comp, "gaps": gaps(D, year),
+    role = predict_role(D, year)
+    for k_, t_ in role["tests"].items():
+        print("从技能组预测", k_, t_)
+    res = {"role": role, "design": des, "zh": zh, "year": year, "complexity": cx, "novelty": nov, "trend": trend, "completion": comp, "gaps": gaps(D, year),
            "reworks": len(REWORK_YEAR)}
     json.dump(res, open(OUT / "newchamp.json", "w", encoding="utf-8"), ensure_ascii=False)
     print("按年代：", json.dumps(trend, ensure_ascii=False))
