@@ -5,7 +5,8 @@
   "maledict": {"kind": "mark", "on": "target", "duration": 12, "desc": "诅咒：每秒伤害，每 4 秒按施加后损失的生命爆发一次"},
   "gris_held": {"kind": "flag", "on": "self", "duration": null, "desc": "巫医持有巫毒护符（使用前一直为真）"},
   "gris_gris": {"kind": "accumulator", "on": "self", "duration": null, "desc": "巫毒护符里存着的金钱"},
-  "death_ward": {"kind": "entity", "on": "self", "duration": 8, "desc": "死亡守卫，持续施法时存在"}
+  "death_ward": {"kind": "entity", "on": "self", "duration": 8, "desc": "死亡守卫，持续施法时存在"},
+  "maledict_lost": {"kind": "accumulator", "on": "target", "duration": null, "desc": "诅咒施加后目标损失的生命（按巫医造成的伤害累计）"}
  },
  "abilities": {
   "Q": {
@@ -51,24 +52,29 @@
   },
   "E": {
    "name": "Maledict", "kind": "active", "max_rank": 4,
-   "inputs": {"maledict_dps": "诅咒每秒造成的固定伤害（资料没有给出数值）", "hp_lost_since": "诅咒施加后目标损失的生命"},
+   "inputs": {"maledict_dps": "诅咒每秒造成的固定伤害（资料没有给出数值）"},
    "cast": {"targeting": "location", "range": 600, "radius": 200, "speed": 1200, "cast_time": 0.35,
             "cost": {"resource": "mana", "amount": "[105, 110, 115, 120]"}, "cooldown": "[30, 26, 22, 18]"},
    "events": [
-    {"when": "hit", "t": 0.35, "do": [{"type": "state", "op": "set", "name": "maledict", "amount": 12}]},
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "state", "op": "set", "name": "maledict", "amount": 12},
+      {"type": "state", "op": "set", "name": "maledict_lost", "amount": "0", "duration": 12}
+    ]},
     {"when": "tick", "state": "maledict", "every": 1, "do": [
       {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "maledict_dps"}
     ]},
     {"when": "tick", "state": "maledict", "every": "12 / 3", "do": [
-      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[16, 24, 32, 40] * hp_lost_since / 100"}
-    ]}
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[16, 24, 32, 40] * maledict_lost / 100"}
+    ]},
+    {"when": "damage_dealt", "if": "maledict", "do": [{"type": "state", "op": "accumulate", "name": "maledict_lost", "amount": "dmg"}]}
    ],
    "assumptions": [
     "不穿透技能免疫；不能被驱散",
     "只作用于敌方英雄和玩家控制的单位",
     "资料说每秒造成固定伤害，但数据里没有这个数值，用输入 maledict_dps 代替",
     "持续 12 秒，每 4 秒（共 3 次）爆发一次：施加后每损失 100 点生命，爆发造成 16/24/32/40 伤害",
-    "spread_speed = 1200 理解为诅咒效果从施法点扩散的速度，写在 cast.speed"
+    "spread_speed = 1200 理解为诅咒效果从施法点扩散的速度，写在 cast.speed",
+    "施加后损失的生命用状态 maledict_lost 累计：诅咒期间巫医每造成一次伤害就加上这次伤害（按减免前的数值，模拟器的 dmg 变量；其他队友造成的伤害没有计入）"
    ]
   },
   "D": {
@@ -95,7 +101,7 @@
   },
   "R": {
    "name": "Death Ward", "kind": "channel", "max_rank": 3,
-   "inputs": {"ward_attack_interval": "死亡守卫的攻击间隔（资料没有给出）"},
+   "inputs": {"ward_attacks_per_second": "死亡守卫每秒攻击次数（资料没有给出攻击间隔）"},
    "cast": {"targeting": "location", "range": 500, "cast_time": 0.35, "channel": 8,
             "cost": {"resource": "mana", "amount": "[200, 250, 300]"}, "cooldown": "[100, 90, 80]"},
    "events": [
@@ -106,14 +112,14 @@
       {"type": "buff", "stat": "attack_range", "to": "death_ward", "amount": "[0, 25, 50]"},
       {"type": "buff", "stat": "accuracy", "to": "death_ward", "amount": "0.50"}
     ]},
-    {"when": "tick", "state": "death_ward", "every": "ward_attack_interval", "do": [
-      {"type": "damage", "dtype": "true", "to": "target", "amount": "[60, 90, 120]"}
+    {"when": "tick", "state": "death_ward", "every": 1, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[60, 90, 120] * ward_attacks_per_second"}
     ]}
    ],
    "assumptions": [
     "纯粹伤害；穿透技能免疫",
     "持续施法最多 8 秒；守卫攻击攻击范围内的敌方英雄，每次纯粹伤害 60/90/120，攻击距离额外 +0/25/50，50% 额外命中率",
-    "守卫的基础攻击距离和攻击间隔资料没有给出，攻击间隔用输入 ward_attack_interval",
+    "守卫的基础攻击距离和攻击间隔资料没有给出，攻击速度用输入 ward_attacks_per_second（每秒攻击次数）表示，按每秒结算一次 = 单次伤害 × 每秒攻击次数",
     "initial_target_count = 1 理解为守卫一开始只攻击 1 个目标，资料没有说明"
    ]
   }

@@ -27,6 +27,7 @@ python src/benchmark.py out                   # 和玩家共识对照（之后�
 python src/newchamp.py models out             # 为新英雄做准备：设计台的模型和回测、复杂度趋势、新颖度、技能补全预测、少见组合
 python src/design_kit.py models out           # 按定位和能力清单拼出完整技能组草稿，并用近年英雄回测
 python src/check_dota_models.py                 # 校验 Dota 2 手写模型（models_dota/，写法见 models_dota/FORMAT.md；资料用 src/dota_source.py <英雄> 导出）
+python src/combo_dota.py models_dota out          # Dota 2 连招（data/combos_dota_parts/）打假人 -> out/combo_dota.json；只展示，不进相似度（DOTA_COMBO=0，调参题上没帮助）
 python src/dota.py out                          # Dota 2 英雄（data/raw/dota，来自 OpenDota dotaconstants）：Dota 内部相似度，以及和英雄联盟的对照（两边都用手写模型 + shared_text.py 读说明文字，另算每分钟控制时长）
 python src/make_site.py out site
 ```

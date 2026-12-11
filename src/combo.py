@@ -151,7 +151,8 @@ def best_case(model, order, known=False):
 
 
 def profile(model, patch_range=None, known=None, only=None):
-    slots = [s for s in "QWER" if s in model["abilities"]]
+    # League: Q W E R; Dota: also D F G H and Invoker's X1... (never passives P or a League ability's second form Q2)
+    slots = [s for s in model["abilities"] if s[0] in "QWERDFGH" and len(s) == 1 or s[0] == "X"]
     best, best_d = None, -1
     if known and all(a == "A" or a in model["abilities"] for a in known):
         try:

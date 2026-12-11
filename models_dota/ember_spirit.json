@@ -93,7 +93,7 @@
    "kind": "active",
    "max_rank": 4,
    "inputs": {
-    "n_targets": "目标区域内被攻击的敌方单位数"
+    "n_targets": "目标区域内被攻击的敌方单位数（不算主目标；0 表示只有这一个目标）"
    },
    "cast": {
     "targeting": "location",
@@ -114,13 +114,13 @@
        "type": "state",
        "op": "set",
        "name": "sleight",
-       "duration": "0.25 * n_targets"
+       "duration": "0.25 * (1 + n_targets)"
       },
       {
        "type": "status",
        "kind": "invulnerable",
        "to": "self",
-       "duration": "0.25 * n_targets"
+       "duration": "0.25 * (1 + n_targets)"
       }
      ]
     },
@@ -142,7 +142,8 @@
        "amount": "AD + [40, 80, 120, 160]",
        "item_potency": 0.8
       }
-     ]
+     ],
+     "limit": "once_per_target"
     },
     {
      "when": "expire",
@@ -162,7 +163,8 @@
     "每 0.25 秒冲向区域内一个敌人攻击一次，每个敌人只攻击一次，结束后回到起点；冲刺期间写成无敌，资料只说“冲来冲去”",
     "对英雄额外造成 40/80/120/160 伤害（对非英雄没有，未区分）",
     "ITEM POTENCY 80% 理解为攻击附带的物品效果按 80% 生效，记在 item_potency 字段，攻击力本身按 100% 计算",
-    "数据里充能恢复时间 13/11/9/7 与冷却相同，资料没有给出充能次数，写成普通冷却"
+    "数据里充能恢复时间 13/11/9/7 与冷却相同，资料没有给出充能次数，写成普通冷却",
+    "模拟只有一个目标：无影拳对它只攻击一次、冲向它一次（tick 加 limit once_per_target），持续时间 = 0.25 × (1 + 其他被攻击单位数)，结束时回到起点"
    ]
   },
   "E": {
@@ -277,9 +279,6 @@
    "name": "Fire Remnant",
    "kind": "active",
    "max_rank": 3,
-   "inputs": {
-    "n_remnants": "激活时场上的残影数量"
-   },
    "cast": {
     "targeting": "location",
     "range": 1400,
@@ -322,7 +321,7 @@
        "dtype": "magic",
        "to": "enemies_in_area",
        "radius": 450,
-       "amount": "[100, 185, 270] * n_remnants"
+       "amount": "[100, 185, 270] * remnants"
       },
       {
        "type": "state",
@@ -336,7 +335,7 @@
     "不穿透技能免疫",
     "残影以余烬之灵移动速度的 250% 跑到目标点，存在 45 秒；最多 3 次充能，每 35 秒恢复一次，两次施放间隔 0.5 秒",
     "激活残影（Activate Fire Remnant）写成 recast：依次冲到所有残影处，摧毁残影并在每处 450 半径内造成 100/185/270 伤害，最后停在离目标点最近的残影处",
-    "伤害写成每个残影一次乘以残影数量，假设敌人位于所有残影的范围内；实际取决于位置",
+    "伤害写成每个残影一次乘以场上残影数（状态 remnants，每施放一次加 1），假设敌人位于所有残影的范围内；实际取决于位置",
     "数据没有给出激活残影的魔法消耗，未写消耗"
    ]
   }

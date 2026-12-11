@@ -404,6 +404,51 @@ def similarity(rows, W, owners_a, owners_b, traits, cap_z=None):
     return S
 
 
+COMBO_W = float(os.environ.get("DOTA_COMBO", "0"))  # weight of what the combos do: 0, because on the tuned pairs 0.1-0.3 did not help (README)
+
+
+def unit_vectors(profiles, keys):
+    """every unit (one ability, or one small combo, played through the simulator) of these heroes, on League's unit
+    measures (combo.UNIT_DIMS), transformed as combo.unit_similarity does, standardised within this set of heroes"""
+    import combo
+    U, owner, mini = [], [], []
+    for i, k in enumerate(keys):
+        for u in (profiles.get(k) or {}).get("units", []):
+            U.append([u["v"][d] for d in combo.UNIT_DIMS]); owner.append(i); mini.append(u["mini"])
+    M = np.array(U, float)
+    for j, d in enumerate(combo.UNIT_DIMS):
+        if d in ("dmg6", "sustain"):
+            M[:, j] = np.log1p(M[:, j])
+        if d == "reach":
+            M[:, j] = np.minimum(M[:, j], 1500)
+        if d in ("hard_cc", "hard_cc_area", "soft_cc", "dashes", "ally", "immune"):
+            M[:, j] = np.sqrt(M[:, j])
+    Z = np.clip((M - M.mean(0)) / (M.std(0) + 1e-9), -2.5, 2.5)
+    wt = np.linalg.norm(Z, axis=1)
+    Z /= np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12
+    return Z, wt, np.array(owner), np.array(mini)
+
+
+def combo_sim(PA, ka, PB, kb):
+    """hero x hero from their units, as combo.unit_similarity: each thing a does (weighted by how much it does) looks for
+    its closest counterpart among the things b does; averaged both ways. Each side is standardised within its own game,
+    so that a Dota stun of 2 seconds and a League stun of 1.5 seconds both count as "a long stun" for their game."""
+    same = ka is kb
+    Za, wa, oa, _ = unit_vectors(PA, ka)
+    Zb, wb, ob, _ = (Za, wa, oa, None) if same else unit_vectors(PB, kb)
+    S = (1 + Za @ Zb.T) / 2
+    ia = [np.nonzero(oa == i)[0] for i in range(len(ka))]
+    ib = [np.nonzero(ob == j)[0] for j in range(len(kb))]
+    D1, D2 = np.full((len(ka), len(kb)), 0.5), np.full((len(ka), len(kb)), 0.5)
+    for i, x in enumerate(ia):
+        for j, y in enumerate(ib):
+            if len(x) and len(y):
+                g = S[np.ix_(x, y)]
+                D1[i, j] = (wa[x] * g.max(1)).sum() / (wa[x].sum() + 1e-9)
+                D2[i, j] = (wb[y] * g.max(0)).sum() / (wb[y].sum() + 1e-9)
+    return (D1 + D2) / 2
+
+
 def ranks(S, keys_a, keys_b, pairs, same=False):
     """rank of b in a's list (1 = most similar), skipping a itself when both sides are the same set; ties share the
     average rank (a coarse score that puts thirty candidates level with the answer does not get credit for rank 1)"""
@@ -474,6 +519,9 @@ def main():
         return (0.3 * float(A_["attack"] == B_["attack"]) + 0.15 * (1 - min(abs(ra - rb), 400) / 400)
                 + 0.3 * (len(set(A_["roles"]) & set(B_["roles"])) / len(ro) if ro else 0) + 0.25 * float(A_["attr"] == B_["attr"]))
     S = similarity(drows, W, hk, hk, dtraits)
+    CPD = json.load(open(out / "combo_dota.json", encoding="utf-8"))["heroes"] if COMBO_W and (out / "combo_dota.json").exists() else None
+    if CPD:
+        S = (1 - COMBO_W) * S + COMBO_W * combo_sim(CPD, hk, CPD, hk)
     T = np.array([[dtraits(a, b) if a != b else 1 for b in hk] for a in hk])
     dp = [p for p in DOTA_PAIRS if p[0] in heroes and p[1] in heroes]
     both = dp + [(b, a) for a, b in dp]
@@ -509,6 +557,9 @@ def main():
         cls = {ROLE_TO_CLASS[r] for r in A_["roles"][:2] if r in ROLE_TO_CLASS}
         return 0.45 * float(mel_a == mel_b) + 0.25 * (1 - min(abs(ra - rb), 400) / 400) + 0.3 * float(bool(cls & set(DD[b]["tags"])))
     X = similarity(allrows, W2, hk, champs, xtraits)
+    CPL = json.load(open(out / "combo.json", encoding="utf-8"))["champions"] if CPD else None
+    if CPD and CPL:
+        X = (1 - COMBO_W) * X + COMBO_W * combo_sim(CPD, hk, CPL, champs)
     cp = [p for p in CROSS_PAIRS if p[0] in heroes and p[1] in champs]
     r_d = ranks(X, hk, champs, cp)                                  # League partner's rank among 171 for the Dota hero
     r_l = ranks(X.T, champs, hk, [(b, a) for a, b in cp])          # Dota partner's rank among 128 for the champion
@@ -554,6 +605,20 @@ def main():
             return st.ZH.get(a[2:], a[2:])
         return ms.zh_atom(a) if SRC != "text" else st.ZH.get(a, a)
     atoms_zh = {a: z for a in F2 for z in [zh(a)] if z}
+    # what the page needs to draw each ability from above: how it is cast, how far, how wide, and whether the hero moves
+    for r in drows:
+        mf = ROOT / "models_dota" / (r["hero"] + ".json")
+        ab = json.load(open(mf, encoding="utf-8"))["abilities"].get(r["key"], {}) if mf.exists() else {}
+        c = ab.get("cast") or {}
+        toplvl = lambda v: (json.loads(v)[-1] if isinstance(v, str) and re.fullmatch(r"\[[\d.,\s]+\]", v) else v)  # a rank list: its top level
+        r["cast"] = {k: toplvl(c[k]) for k in ("targeting", "range", "radius", "width", "angle") if c.get(k) is not None}
+        r["dash"] = any(ef.get("type") == "move" and ef.get("who") == "self" for ev in ab.get("events", []) for ef in ev.get("do", []))
+    # each hero's signature small combos as the simulator plays them, for the page (not in the score: COMBO_W)
+    if (out / "combo_dota.json").exists():
+        for h, p in json.load(open(out / "combo_dota.json", encoding="utf-8"))["heroes"].items():
+            if h in heroes:
+                heroes[h]["combo"] = {"full": p["order"], "v": p["v"], "mini": [{"seq": u["seq"], "v": u["v"]} for u in p["units"] if u["mini"]]}
+    atoms_zh.update({a: z for r in lrows for a in r["atoms"] if a not in atoms_zh for z in [zh(a)] if z})
     json.dump({"heroes": heroes, "abilities": drows, "keys": hk, "sim": np.round(S, 3).tolist(), "test": test, "features_zh": atoms_zh,
                "near": {h: top(S[i], hk, 10, h) for i, h in enumerate(hk)}},
               open(out / "dota.json", "w", encoding="utf-8"), ensure_ascii=False)

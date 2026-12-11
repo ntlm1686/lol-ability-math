@@ -4,7 +4,8 @@
   "tethered": {"kind": "flag", "on": "target", "duration": null, "desc": "羁绊连接中的友方单位"},
   "spirits": {"kind": "entity", "on": "self", "duration": 15, "desc": "绕着艾欧转的 5 个幽魂"},
   "overcharge": {"kind": "buff", "on": "self", "duration": 7, "desc": "过载"},
-  "relocated": {"kind": "timer", "on": "self", "duration": 12, "desc": "降临后等待返回原地"}
+  "relocated": {"kind": "timer", "on": "self", "duration": 12, "desc": "降临后等待返回原地"},
+  "spirits_left": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "还没爆炸的幽魂个数"}
  },
  "abilities": {
   "Q": {
@@ -49,18 +50,20 @@
    "events": [
     {"when": "cast", "do": [
       {"type": "state", "op": "set", "name": "spirits", "amount": 15},
-      {"type": "spawn", "entity": "幽魂", "at": "self", "count": 5, "t": 1}
+      {"type": "spawn", "entity": "幽魂", "at": "self", "count": 5, "t": 1},
+      {"type": "state", "op": "set", "name": "spirits_left", "amount": "5"}
     ]},
     {"when": "tick", "state": "spirits", "every": 5, "do": [
       {"type": "special", "desc": "幽魂绕艾欧转完一圈"}
     ]},
-    {"when": "custom", "desc": "一个幽魂碰到敌方英雄", "if": "spirits", "do": [
-      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 50, 70, 90]", "radius": 360}
+    {"when": "tick", "state": "spirits", "every": "5 / 5", "if": "spirits_left >= 1", "desc": "一个幽魂碰到敌方英雄：5 个幽魂均匀分布、5 秒转一圈，站在幽魂环上的目标每 5 / 5 = 1 秒被一个幽魂扫到", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 50, 70, 90]", "radius": 360},
+      {"type": "state", "op": "add", "name": "spirits_left", "amount": "-1"}
     ]},
     {"when": "custom", "desc": "幽魂碰到小兵", "if": "spirits", "do": [
       {"type": "damage", "dtype": "magic", "to": "creep", "amount": "[12, 18, 24, 30]"}
     ]},
-    {"when": "expire", "state": "spirits", "do": [
+    {"when": "expire", "state": "spirits", "if": "spirits_left >= 1", "do": [
       {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 50, 70, 90]", "radius": 360}
     ]}
    ],
@@ -69,7 +72,8 @@
     "5 个幽魂在 1 秒内展开，绕艾欧每 5 秒转一圈，持续 15 秒",
     "幽魂环半径默认 425，可在 200 到 650 之间以每秒 250 的速度收放（游戏里是两个子技能按钮，合在这个技能里）",
     "碰到敌方英雄（判定半径 110）时爆炸，对 360 半径内敌人造成伤害；小兵碰到（判定半径 150）只受少量伤害、不引爆",
-    "持续时间结束时剩下的幽魂全部爆炸；没写剩余个数，按一次爆炸写"
+    "持续时间结束时剩下的幽魂全部爆炸；没写剩余个数，按一次爆炸写",
+    "单目标模拟：目标站在幽魂环上，5 个幽魂均匀分布、每 5 秒转一圈，所以每 5 / 5 = 1 秒有一个幽魂碰到目标并爆炸（第一次在幽魂展开的 1 秒后），最多 5 次；用状态 spirits_left 记还剩几个，持续时间结束时还有剩余才爆炸"
    ]
   },
   "E": {
