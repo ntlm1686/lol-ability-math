@@ -25,5 +25,6 @@ python src/combo.py models out                # 每个英雄跑一套连招（�
 python src/model_similarity.py models out     # 相似度（技能构造、连招结果、打法、综合）
 python src/benchmark.py out                   # 和玩家共识对照（之后再跑一次 model_similarity.py 把结果写进页面数据）
 python src/newchamp.py models out             # 为新英雄做准备：设计台的模型和回测、复杂度趋势、新颖度、技能补全预测、少见组合
+python src/design_kit.py models out           # 按定位和能力清单拼出完整技能组草稿，并用近年英雄回测
 python src/make_site.py out site
 ```
