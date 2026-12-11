@@ -16,6 +16,7 @@ from pathlib import Path
 import numpy as np
 
 import shared_text as st
+import summons
 
 ROOT = Path(__file__).resolve().parent.parent
 RAW = ROOT / "data" / "raw" / "dota"
@@ -74,6 +75,7 @@ CROSS_CONSENSUS = [("gyrocopter", "Corki"), ("naga_siren", "Nami"), ("medusa", "
 CROSS_FRESH2 = [("bane", "Malzahar"), ("faceless_void", "Bard"), ("centaur", "Hecarim"), ("marci", "LeeSin"), ("pangolier", "Rammus"),
                 ("zuus", "Xerath"), ("lina", "Annie"), ("winter_wyvern", "Anivia"), ("tinker", "Heimerdinger"), ("mars", "Pantheon"),
                 ("doom_bringer", "Malzahar"), ("templar_assassin", "Akali"), ("huskar", "DrMundo"), ("windrunner", "Ashe"), ("sniper", "Jhin")]
+SUMMON_W = os.environ.get("DOTA_SUMMON", "1") == "1"  # "creates a unit that fights on its own" (src/summons.py)
 UPTIME_W = float(os.environ.get("DOTA_UPTIME", "2"))  # weight of the control-per-minute capabilities
 ULT_W = float(os.environ.get("DOTA_ULT", "0.2"))  # the ultimate is a hero's signature: 20% of the kit score (audit 2026-12-11)
 USE_KEYS = os.environ.get("DOTA_KEYS", "1") == "1"
@@ -250,8 +252,11 @@ def model_rows(models_dir, owner_field):
         talk = json.dumps([{a: b for a, b in ab.items() if a not in ("assumptions", "derived")} for ab in m["abilities"].values()],
                           ensure_ascii=False).lower()
         forms = sum(len(k) > 1 and k[1:].isdigit() for k in m["abilities"]) if re.search(r"\bforms?\b|形态|transform|变身|变形", talk) and not re.search(r"evol|进化", talk) else 0
+        fight = summons.fighters(m) if SUMMON_W else set()
         for key, ab in m["abilities"].items():
             A, nums = ms.atoms_and_numbers(key, ab, m.get("state", {}), True, forms, None)
+            if key in fight:
+                A.add("summon:fights", 1)
             c = ab.get("cast", {}) or {}
             cd = _at_max(c.get("cooldown"), ab, ctx) if c.get("cooldown") not in (None, "", 0, "0") else None
             hard = soft = 0.0
@@ -390,6 +395,8 @@ def game_rows(game, text_rows):
     global MODEL_CAPS
     import model_similarity as ms
     MODEL_CAPS = {"m:" + k: v for k, v in ms.PROFILE.items()}
+    if SUMMON_W:
+        MODEL_CAPS["m:summon_fights"] = r"^summon:fights$"
     mr = model_rows(ROOT / ("models_dota" if game == "dota" else "models"), "hero" if game == "dota" else "champion")
     if SRC == "both":
         if game == "dota":

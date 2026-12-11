@@ -495,7 +495,7 @@ ZH_WORDS = {
               "move:swap@self": "换位", "move:to_unit": "冲向目标", "move:far": "远距离位移", "move@ally": "移动队友",
               "displace@enemy": "强制移动敌人", "displace:pull": "拉拽", "displace:knockback": "击退", "heal@self": "回复自己",
               "heal@ally": "治疗队友", "shield@self": "给自己护盾", "shield@ally": "给队友护盾", "helps_ally": "帮助队友",
-              "use:engage": "冲进去控人", "use:catch": "远程抓单", "cooldown:refund": "返还冷却", "spawn": "召唤 / 放置物", "attack_reset": "重置普攻", "form_switch": "切换形态",
+              "summon:fights": "召唤物会自己打人", "use:engage": "冲进去控人", "use:catch": "远程抓单", "cooldown:refund": "返还冷却", "spawn": "召唤 / 放置物", "attack_reset": "重置普攻", "form_switch": "切换形态",
               "self_cc": "施放时自己受限", "slot:ultimate": "大招"},
 }
 
