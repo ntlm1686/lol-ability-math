@@ -86,6 +86,14 @@ ul{margin:0;padding-left:20px}li{margin:2px 0}
 .trig{display:flex;flex-direction:column;gap:3px;font-size:13px}
 .trig b{font-weight:600}
 #champMap circle{cursor:pointer}
+.cmp{display:grid;grid-template-columns:minmax(200px,1fr) minmax(190px,1fr) minmax(200px,1fr);gap:0;min-width:660px}
+.cmp>div{padding:10px 8px;border-bottom:1px solid var(--line);min-width:0;display:flex;flex-direction:column;gap:4px}
+.cmp>div.mid{align-items:center;text-align:center;border-left:1px solid var(--line);border-right:1px solid var(--line)}
+.cmp .big{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.cmp .only{font-size:12px;color:var(--ink2)}
+.sideA{color:var(--accent);font-weight:700}.sideB{color:var(--s2);font-weight:700}
+button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--axis);border-radius:8px;padding:6px 12px;cursor:pointer}
+.chips button[aria-pressed="true"]{border-color:var(--s2);box-shadow:inset 0 0 0 1px var(--s2)}
 #err{color:#dc3c3d}
 </style>
 </head>
@@ -98,6 +106,51 @@ ul{margin:0;padding-left:20px}li{margin:2px 0}
 </header>
 
 <div class="tiles" id="tiles"></div>
+
+<section>
+  <h2>英雄对比</h2>
+  <p>技能两两比较模型里的结构，用玩家的说法归类：硬控还是软控、作用于自己、队友还是敌人、单体还是范围、射程档位（近身到全图）、是不是大招、有没有造地形或复活这类特殊机制。英雄之间综合三样：技能的最优一一配对、整套技能的“能力画像”（几个位移、几个硬控、能不能帮队友、基础属性等），以及近战或远程、定位和伤害构成。1 表示完全相同。</p>
+  <div class="controls">
+    <input type="search" id="ca" placeholder="英雄 A，例如 烬" aria-label="对比的第一个英雄" list="champlist">
+    <button type="button" id="cswap" class="plain" aria-label="交换两个英雄">⇄</button>
+    <input type="search" id="cb" placeholder="英雄 B，例如 女警" aria-label="对比的第二个英雄" list="champlist">
+    <datalist id="champlist"></datalist>
+  </div>
+  <div class="chips" id="cpairs"></div>
+  <div class="card">
+    <h3 id="cmpTitle">对比</h3>
+    <p class="sub" id="cmpSub"></p>
+    <div class="chips" id="cnn"></div>
+    <div class="scroll"><div id="cmpFinger" style="min-width:560px"></div></div>
+    <p class="sub">每行是一项能力，条越长越强；条长按全体英雄的高位水平封顶。“个技能”指 Q W E R 和被动里有几个具备这项能力。</p>
+  </div>
+  <div class="card">
+    <h3>技能逐个对上</h3>
+    <p class="sub">Q W E R 按最像的方式一一配对，被动对被动。图是技能的俯视形状，按同一比例画：圆点是英雄，虚线圈是普攻距离，色块是技能覆盖的范围。中间是这一对技能的相似度、共同点和各自独有的特点。</p>
+    <div class="scroll"><div id="cmpMatch" class="cmp"></div></div>
+  </div>
+  <div class="card">
+    <h3>英雄空间地图</h3>
+    <p class="sub">每个点是一个英雄，技能组越像的英雄离得越近（把两两相似度压到平面上，距离只是近似）。颜色是官方定位。点一个英雄把它设为 A，连线指向和它最像的 8 个；橙色圈出的是当前的 B。</p>
+    <div class="legend" id="mapLegend"></div>
+    <div class="scroll"><div id="champMap" style="min-width:640px"></div></div>
+  </div>
+  <div class="card">
+    <h3>和玩家共识对照</h3>
+    <p class="sub">我们按游戏常识写了一套题：18 组公认同类的技能（钩子、全图大招、团控大招……）、13 组公认同类的英雄（射手、开团坦克、形态切换……）和 22 对公认相似的英雄，看工具能不能把同组的排在前面。分数是平均精度：1 表示同组成员全排在最前，随机乱排约为 0.01–0.05。</p>
+    <div class="scroll"><table id="benchSum"></table></div>
+    <p class="sub" id="benchPairs"></p>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>各组技能找得多准</h3><div class="rows" id="benchAb"></div></div>
+    <div class="card"><h3>各组英雄找得多准</h3><div class="rows" id="benchCh"></div></div>
+  </div>
+  <p class="note">这套题暴露了第一版的问题：射程和“全图”没算进去、不分敌我、眩晕和击飞被当成两种东西、大招和小技能不区分、形态切换不是特征。修完后分数提高了，但仍然不高。“钩子/抓人辅助”这类按打法划分的定位，光看技能结构基本分不出来；权重是对着这套题调的，题目本身也是我们写的，所以它只能说明方向，不是客观评分。“形态切换”一组得满分，是因为这个特征就是针对它加的。</p>
+  <div class="grid2">
+    <div class="card"><h3>全联盟最像的几对</h3><div class="scroll"><table id="simTop"></table></div></div>
+    <div class="card"><h3>最难找到相似者的英雄</h3><p class="sub">右边是和它最像的英雄及相似度。</p><div class="scroll"><table id="simUnique"></table></div></div>
+  </div>
+</section>
 
 <section>
   <h2>一个技能怎么写成数学对象</h2>
@@ -133,39 +186,6 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
   <div class="card"><div class="sub" id="count"></div><div class="scroll"><table id="browser"></table></div></div>
 </section>
 
-<section>
-  <h2>相似英雄</h2>
-  <p>技能两两比较模型里的结构，用玩家的说法归类：硬控还是软控、作用于自己、队友还是敌人、单体还是范围、射程档位（近身到全图）、是不是大招、有没有造地形或复活这类特殊机制。英雄之间综合三样：技能的最优一一配对、整套技能的“能力画像”（几个位移、几个硬控、能不能帮队友、基础属性等），以及近战或远程、定位和伤害构成。1 表示完全相同。</p>
-  <div class="controls">
-    <input type="search" id="sq" placeholder="输入英雄，例如 亚索、Zed、盖伦" aria-label="查找相似英雄" list="champlist">
-    <datalist id="champlist"></datalist>
-  </div>
-  <div class="card">
-    <h3>英雄空间地图</h3>
-    <p class="sub">每个点是一个英雄，技能组越像的英雄离得越近（把两两相似度压到平面上，距离只是近似）。颜色是官方定位。点一个英雄，连线指向和它最像的 8 个。</p>
-    <div class="legend" id="mapLegend"></div>
-    <div class="scroll"><div id="champMap" style="min-width:640px"></div></div>
-  </div>
-  <div class="grid2">
-    <div class="card"><h3 id="simTitle">最相似的英雄</h3><div class="rows" id="simList"></div></div>
-    <div class="card"><h3 id="matchTitle">技能怎么对上的</h3><p class="sub">点左边的英雄切换。分数是这一对技能的相似度。</p><div class="scroll"><table id="simMatch"></table></div></div>
-  </div>
-  <div class="card">
-    <h3>和玩家共识对照</h3>
-    <p class="sub">我们按游戏常识写了一套题：18 组公认同类的技能（钩子、全图大招、团控大招……）、13 组公认同类的英雄（射手、开团坦克、形态切换……）和 22 对公认相似的英雄，看工具能不能把同组的排在前面。分数是平均精度：1 表示同组成员全排在最前，随机乱排约为 0.01–0.05。</p>
-    <div class="scroll"><table id="benchSum"></table></div>
-    <p class="sub" id="benchPairs"></p>
-  </div>
-  <div class="grid2">
-    <div class="card"><h3>各组技能找得多准</h3><div class="rows" id="benchAb"></div></div>
-    <div class="card"><h3>各组英雄找得多准</h3><div class="rows" id="benchCh"></div></div>
-  </div>
-  <p class="note">这套题暴露了第一版的问题：射程和“全图”没算进去、不分敌我、眩晕和击飞被当成两种东西、大招和小技能不区分、形态切换不是特征。修完后分数提高了，但仍然不高。“钩子/抓人辅助”这类按打法划分的定位，光看技能结构基本分不出来；权重是对着这套题调的，题目本身也是我们写的，所以它只能说明方向，不是客观评分。“形态切换”一组得满分，是因为这个特征就是针对它加的。</p>
-  <div class="grid2">
-    <div class="card"><h3>全联盟最像的几对</h3><div class="scroll"><table id="simTop"></table></div></div>
-    <div class="card"><h3>最难找到相似者的英雄</h3><p class="sub">右边是和它最像的英雄及相似度。</p><div class="scroll"><table id="simUnique"></table></div></div>
-  </div>
-</section>
 
 <section>
   <h2>英雄空间有多大</h2>
@@ -288,7 +308,7 @@ function cdPanel(slot,d,ymax,w){
 }
 
 async function main(){
-  const [A,S,SIM,MD,MS]=await Promise.all(["abilities.json","stats.json","similar.json","models.json","model_similarity.json"].map(f=>fetch(f).then(r=>r.json())));
+  const [A,S,SIM,MD,MS,CMP]=await Promise.all(["abilities.json","stats.json","similar.json","models.json","model_similarity.json","compare.json"].map(f=>fetch(f).then(r=>r.json())));
   $("lede").textContent=`把每个技能写成“类别 + 标签 + 冷却曲线 + 伤害公式”，然后做统计和预测。数据版本 ${S.patch}。`;
   $("tiles").innerHTML=[[S.counts.champions,"英雄"],[S.counts.abilities,"技能（含被动）"],[S.counts.with_formula,"有伤害公式的技能"],[Object.keys(S.tag_total).length,"种标签"]].map(t=>`<div class="tile"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
   $("example").innerHTML=HEAD(false)+A.filter(a=>a.champion==="Darius").map(a=>row(a,false)).join("");
@@ -401,6 +421,40 @@ async function main(){
     const r=v.R&&v.R.cd?`R 冷却 ${v.R.cd.map(fmt).join(" / ")} 秒`:"";
     return series.length?`<div class="vizrow"><div class="rk"><span class="cap">Q / W / E 冷却随技能等级（秒）</span>${lineChart(series,"秒",340,160)}</div><div class="rk"><span class="cap">${r}</span></div></div>`:"";
   }
+  const numOf=v=>{if(typeof v==="number")return v;const m=/-?\d+(\.\d+)?/.exec(String(v==null?"":v));return m?+m[0]:null;};
+  const AA=Object.fromEntries(A.map(a=>[a.champion,a.attack_range]));
+  function geom(ch,key,ab){
+    const c=ab.cast||{}, row=A.find(a=>a.champion===ch&&a.slot===key)||{};
+    let range=/global/i.test(String(c.range))?Infinity:numOf(c.range);
+    if(range==null&&["direction","location","unit","vector"].includes(c.targeting)&&row.range) range=row.range>=20000?Infinity:row.range;
+    return {t:c.targeting||"none",range,width:numOf(c.width),radius:numOf(c.radius),angle:numOf(c.angle),aa:AA[ch]||0};
+  }
+  function shape(ch,key,ab,color){
+    // top-down picture of what the ability covers, every picture at the same scale (VIEW game units across)
+    const g=geom(ch,key,ab), W=230,H=112,ox=30,oy=H/2,VIEW=1500,k=(W-ox-14)/VIEW;
+    const far=g.range!=null&&g.range>VIEW, R=g.range==null?null:Math.min(g.range,VIEW)*k, rad=g.radius?Math.min(g.radius,VIEW)*k:0;
+    const fill=`fill="${color}" fill-opacity=".3" stroke="${color}" stroke-width="1.5"`;
+    let body="", parts=[];
+    if(g.range!=null) parts.push(isFinite(g.range)?`射程 ${fmt(g.range)}`:"射程 全图");
+    if(g.t==="direction"||g.t==="vector"){
+      const len=R!=null?R:(rad||0);
+      if(g.angle&&len){const h=g.angle*Math.PI/360,x=ox+len*Math.cos(h),dy=len*Math.sin(h);body=`<path d="M${ox},${oy} L${x},${oy-dy} A${len},${len} 0 0 1 ${x},${oy+dy} Z" ${fill}/>`;parts.push(`${fmt(g.angle)}° 扇形`);if(R==null&&g.radius)parts.push(`半径 ${fmt(g.radius)}`);}
+      else if(len){const w=Math.max(3,(g.width||60)*k);body=`<rect x="${ox}" y="${oy-w/2}" width="${len}" height="${w}" rx="1.5" ${fill}/>`;if(g.width)parts.push(`宽 ${fmt(g.width)}`);
+        if(rad&&R!=null&&g.width){body+=`<circle cx="${ox+len}" cy="${oy}" r="${rad}" ${fill}/>`;parts.push(`爆炸半径 ${fmt(g.radius)}`);}}
+    }else if(g.t==="location"){
+      if(R!=null){body=`<line x1="${ox}" y1="${oy}" x2="${ox+R}" y2="${oy}" stroke="${color}" stroke-dasharray="3 3"/><circle cx="${ox+R}" cy="${oy}" r="${Math.max(rad,4)}" ${fill}/>`;}
+      else if(rad) body=`<circle cx="${ox+Math.min(rad+40,W-ox-rad-4)}" cy="${oy}" r="${rad}" ${fill}/>`;
+      if(g.radius)parts.push(`半径 ${fmt(g.radius)}`);else if(g.width)parts.push(`宽 ${fmt(g.width)}`);
+    }else if(g.t==="unit"){
+      if(R!=null) body=`<line x1="${ox}" y1="${oy}" x2="${ox+R}" y2="${oy}" stroke="${color}" stroke-width="1.5"/>${rad?`<circle cx="${ox+R}" cy="${oy}" r="${rad}" ${fill}/>`:""}<circle cx="${ox+R}" cy="${oy}" r="4" fill="${color}"/>`;
+      parts.unshift("指定目标"); if(g.radius)parts.push(`半径 ${fmt(g.radius)}`);
+    }else if(rad){body=`<circle cx="${ox}" cy="${oy}" r="${rad}" ${fill}/>`;parts.push(`自身周围，半径 ${fmt(g.radius)}`);}
+    if(!body) return `<div class="cap">${g.t==="self"||g.t==="none"||g.t==="auto"?"作用于自身或自动生效，没有范围形状":"资料里没有这个技能的范围数据"}</div>`;
+    const ticks=[500,1000].map(u=>`<line x1="${ox+u*k}" x2="${ox+u*k}" y1="${H-14}" y2="${H-10}" stroke="var(--axis)"/><text x="${ox+u*k}" y="${H-1}" text-anchor="middle">${u}</text>`).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="${esc(parts.join("，"))}"><line x1="${ox}" x2="${W-6}" y1="${H-14}" y2="${H-14}" stroke="var(--line)"/>${ticks}
+    ${g.aa?`<circle cx="${ox}" cy="${oy}" r="${g.aa*k}" fill="none" stroke="var(--axis)" stroke-dasharray="2 3"><title>普攻距离 ${g.aa}</title></circle>`:""}${body}
+    ${far?`<path d="M${W-12},${oy-6} L${W-4},${oy} L${W-12},${oy+6}" fill="none" stroke="${color}" stroke-width="2"/>`:""}<circle cx="${ox}" cy="${oy}" r="3.5" fill="var(--ink)"/></svg><div class="cap">${parts.join(" · ")}</div>`;
+  }
   function abilityCard(ch,key,ab){
     const c=ab.cast||{}, cost=c.cost||{};
     const meta=[c.targeting&&`施放：${esc(c.targeting)}`,c.range&&`射程 ${esc(c.range)}`,c.radius&&`半径 ${esc(c.radius)}`,c.cast_time&&`前摇 ${esc(c.cast_time)} 秒`].filter(Boolean).join(" · ");
@@ -409,7 +463,7 @@ async function main(){
     const ins=Object.entries(ab.inputs||{});
     return `<div class="card"><h3><span class="slot">${key}</span> ${esc(zh||ab.name)} <span class="sub">${esc(ab.name)} · ${esc(ab.kind||"")}${ab.max_rank?" · "+ab.max_rank+" 级":""}</span></h3>
     <dl class="ab">${meta?`<dt>施放</dt><dd>${meta}</dd>`:""}${c.cooldown?`<dt>冷却</dt><dd>${modelExpr(c.cooldown)} 秒</dd>`:""}${cost.amount?`<dt>消耗</dt><dd>${modelExpr(cost.amount)} ${esc(cost.resource||"")}</dd>`:""}${ins.length?`<dt>情境输入</dt><dd>${ins.map(([k,v])=>`<span class="expr">${esc(k)}</span> ${esc(v)}`).join("；")}</dd>`:""}</dl>
-    ${(v=>v?`<div class="vizrow">${timeline(v)?`<div class="tl"><span class="cap">施放后的时间线（满级）：圆点是瞬时效果，色条是持续效果</span><div class="scroll">${timeline(v)}</div></div>`:""}${rankChart(v)}</div>`:"")((VIZ[ch]||{})[key])}
+    ${(v=>v?`<div class="vizrow">${timeline(v)?`<div class="tl"><span class="cap">施放后的时间线（满级）：圆点是瞬时效果，色条是持续效果</span><div class="scroll">${timeline(v)}</div></div>`:""}${rankChart(v)}<div class="rk"><span class="cap">覆盖范围（俯视，虚线圈是普攻距离）</span>${shape(ch,key,ab,"var(--accent)")}</div></div>`:"")((VIZ[ch]||{})[key])}
     ${triggers(ab)}
     <details><summary>${(ab.events||[]).length} 个事件的文字明细和公式</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${(ab.events||[]).map(e=>`<div class="ev"><span class="when">${evHead(e)}</span>${e.if?`<span class="cond">条件：${modelExpr(e.if)}</span>`:""}<ul>${(e.do||[]).map(f=>`<li>${effect(f)}</li>`).join("")}</ul></div>`).join("")}</div></details>
     ${nn.length?`<p class="sub">最像的技能：${nn.slice(0,3).map(n=>`${esc(n[0])}（${n[1].toFixed(2)}）`).join("，")}</p>`:""}
@@ -450,22 +504,58 @@ async function main(){
     const ks=Object.keys(MAP);
     $("champMap").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="英雄空间地图，当前选中 ${esc(C[simCur].zh)}">
     ${nn.map(k=>`<line x1="${px(simCur)}" y1="${py(simCur)}" x2="${px(k)}" y2="${py(k)}" stroke="var(--axis)" stroke-width="1.5"/>`).join("")}
-    ${ks.filter(k=>!hot.has(k)).map(dot).join("")}${nn.map(dot).join("")}${dot(simCur)}${nn.map(lab).join("")}${lab(simCur)}</svg>`;
+    ${ks.filter(k=>!hot.has(k)).map(dot).join("")}${nn.map(dot).join("")}${dot(simCur)}${MAP[cmpB]&&cmpB!==simCur?`<circle cx="${px(cmpB)}" cy="${py(cmpB)}" r="10" fill="none" stroke="var(--s2)" stroke-width="2.5"/>`:""}${nn.map(lab).join("")}${lab(simCur)}${MAP[cmpB]&&!hot.has(cmpB)?(ly[cmpB]=py(cmpB),lab(cmpB)):""}</svg>`;
   }
-  $("champMap").addEventListener("click",e=>{const c=e.target.closest("circle");if(c&&C[c.dataset.c]){simCur=c.dataset.c;simSel=0;$("sq").value="";renderSim();}});
-  let simCur="Yasuo", simSel=0;
-  function renderSim(){
-    if(MAP[simCur]) renderMap();
-    const c=C[simCur], nb=c.nn[simSel];
-    $("simTitle").textContent=`和 ${c.zh}（${c.title}）最相似的英雄`;
-    $("simList").innerHTML=c.nn.map((n,i)=>`<button type="button" class="simbtn" data-i="${i}" aria-pressed="${i===simSel}">${esc(n.zh)}</button><div class="track" title="相似度 ${n.sim}"><i style="left:0;width:${n.sim*100}%"></i></div><b class="mono">${n.sim.toFixed(2)}</b>`).join("");
-    $("matchTitle").textContent=`${c.zh} 和 ${nb.zh} 的技能怎么对上的`;
-    $("simMatch").innerHTML=`<tr><th>${esc(c.zh)}</th><th>${esc(nb.zh)}</th><th class="num">相似度</th></tr>`+nb.match.map(m=>`<tr><td><span class="slot">${m[0]}</span> ${esc(m[1])}</td><td><span class="slot">${m[2]}</span> ${esc(m[3])}</td><td class="num">${m[4].toFixed(2)}</td></tr>`).join("");
+  // compare two champions: fingerprints, and abilities matched one to one
+  const FE=CMP.features, CAB=CMP.abilities, CIX=Object.fromEntries(CMP.champs.map((c,i)=>[c,i])), FD=CMP.finger;
+  let simCur="Jhin", cmpB="Caitlyn";
+  const uniq=a=>{const u=[...new Set(a)];return u.filter(t=>!(t.startsWith("大招：")&&u.includes(t.slice(3))));};
+  function abSim(a,b){
+    const x=CAB[a],y=CAB[b]; if(!x||!y) return null;
+    const m=new Map(x.w), ys=new Set(y.w.map(e=>e[0])); let dot=0,nd=0; const shared=[];
+    for(const [j,w] of y.w){const v=m.get(j); if(v){dot+=v*w; if(FE[j]) shared.push([v*w,FE[j]]);}}
+    for(let i=0;i<x.n.length;i++) nd+=Math.abs(x.n[i]-y.n[i]);
+    const top=(arr,other)=>uniq(arr.filter(e=>!other.has(e[0])&&FE[e[0]]).sort((p,q)=>q[1]-p[1]).map(e=>FE[e[0]])).slice(0,3);
+    return {s:CMP.weights[0]*dot+CMP.weights[1]*(1-nd/x.n.length),shared:uniq(shared.sort((p,q)=>q[0]-p[0]).map(e=>e[1])).slice(0,4),onlyA:top(x.w,ys),onlyB:top(y.w,new Set(m.keys()))};
   }
-  $("simList").addEventListener("click",e=>{const b=e.target.closest("button");if(b){simSel=+b.dataset.i;renderSim();}});
-  $("sq").addEventListener("input",()=>{const k=findChamp($("sq").value);if(k&&k!==simCur){simCur=k;simSel=0;renderSim();}});
+  function matchKits(a,b){
+    const sl=["Q","W","E","R"], perms=[]; (function rec(p,rest){if(!rest.length)perms.push(p);rest.forEach((r,i)=>rec([...p,r],rest.filter((_,j)=>j!==i)));})([],sl);
+    let best=null,bs=-1; for(const p of perms){const t=sl.reduce((acc,k,i)=>acc+((abSim(a+"/"+k,b+"/"+p[i])||{}).s||0),0); if(t>bs){bs=t;best=p;}}
+    return [["P","P"],...sl.map((k,i)=>[k,best[i]])].sort((u,v)=>((abSim(b+"/"+v[1],a+"/"+v[0])||{}).s||0)-((abSim(a+"/"+u[0],b+"/"+u[1])||{}).s||0));
+  }
+  function fingerChart(a,b){
+    const D=FD.dims, va=FD.values[a], vb=FD.values[b], W=720,mid=200,rh=24,T=26,H=T+D.length*rh+4,cx=W/2,maxL=(W-mid)/2-58;
+    const rows=D.map((d,i)=>{const y=T+i*rh+rh/2, la=Math.min(va[i]/d[2],1)*maxL, lb=Math.min(vb[i]/d[2],1)*maxL, unit=d[1]==="个技能"?"":"";
+      return `<text x="${cx}" y="${y+4}" text-anchor="middle" class="v">${d[0]}</text>
+      <rect x="${cx-mid/2-la}" y="${y-7}" width="${la}" height="14" rx="3" fill="var(--accent)"><title>${esc(C[a].zh)}：${va[i]} ${d[1]}</title></rect><text x="${cx-mid/2-la-6}" y="${y+4}" text-anchor="end">${va[i].toLocaleString()}${unit}</text>
+      <rect x="${cx+mid/2}" y="${y-7}" width="${lb}" height="14" rx="3" fill="var(--s2)"><title>${esc(C[b].zh)}：${vb[i]} ${d[1]}</title></rect><text x="${cx+mid/2+lb+6}" y="${y+4}">${vb[i].toLocaleString()}${unit}</text>`;}).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="${esc(C[a].zh)} 和 ${esc(C[b].zh)} 的能力对比"><text x="${cx-mid/2}" y="14" text-anchor="end" class="v" style="fill:var(--accent);font-size:13px">${esc(C[a].zh)}</text><text x="${cx+mid/2}" y="14" class="v" style="fill:var(--s2);font-size:13px">${esc(C[b].zh)}</text>
+    <line x1="${cx-mid/2}" x2="${cx-mid/2}" y1="${T}" y2="${H-4}" stroke="var(--axis)"/><line x1="${cx+mid/2}" x2="${cx+mid/2}" y1="${T}" y2="${H-4}" stroke="var(--axis)"/>${rows}</svg>`;
+  }
+  function renderCompare(){
+    const a=simCur,b=cmpB, row=CMP.sim[CIX[a]], sim=row[CIX[b]]/100, rank=row.filter((v,i)=>i!==CIX[a]&&v>row[CIX[b]]).length+1;
+    $("cmpTitle").innerHTML=`<span class="sideA">${esc(C[a].zh)}</span> 对 <span class="sideB">${esc(C[b].zh)}</span>：相似度 ${sim.toFixed(2)}`;
+    $("cmpSub").textContent=a===b?"同一个英雄。":`在全部 ${ids.length-1} 个其他英雄里，${C[b].zh} 是第 ${rank} 像 ${C[a].zh} 的。和 ${C[a].zh} 最像的（点一下设为 B）：`;
+    $("cnn").innerHTML=C[a].nn.map(n=>`<button type="button" data-b="${n.id}" aria-pressed="${n.id===b}">${esc(n.zh)} ${n.sim.toFixed(2)}</button>`).join("");
+    $("cmpFinger").innerHTML=fingerChart(a,b);
+    const nameOf=(ch,k)=>(A.find(r=>r.champion===ch&&r.slot===k)||{}).name_zh||(MODELS[ch].abilities[k]||{}).name||k;
+    const side=(ch,k,color,cls)=>`<div><span><span class="slot">${k}</span> <span class="${cls}">${esc(nameOf(ch,k))}</span></span>${MODELS[ch]&&MODELS[ch].abilities[k]?shape(ch,k,MODELS[ch].abilities[k],color):""}</div>`;
+    $("cmpMatch").innerHTML=matchKits(a,b).map(([ka,kb])=>{const r=abSim(a+"/"+ka,b+"/"+kb)||{s:0,shared:[],onlyA:[],onlyB:[]};
+      return side(a,ka,"var(--accent)","sideA")+`<div class="mid"><span class="big">${r.s.toFixed(2)}</span><div class="track" style="width:100%"><i style="left:0;width:${Math.max(0,r.s)*100}%;background:var(--ink2)"></i></div>
+      <div>${r.shared.length?r.shared.map(t=>`<span class="tag">${esc(t)}</span>`).join(""):'<span class="only">没有共同特点</span>'}</div>
+      ${r.onlyA.length?`<span class="only"><span class="sideA">只有 ${ka}</span>：${r.onlyA.map(esc).join("、")}</span>`:""}${r.onlyB.length?`<span class="only"><span class="sideB">只有 ${kb}</span>：${r.onlyB.map(esc).join("、")}</span>`:""}</div>`+side(b,kb,"var(--s2)","sideB");}).join("");
+  }
+  function renderSim(){ if(MAP[simCur]) renderMap(); renderCompare(); }
+  function setPair(a,b){ if(a&&C[a]&&CIX[a]!==undefined) simCur=a; if(b&&C[b]&&CIX[b]!==undefined) cmpB=b; $("ca").value=C[simCur].zh; $("cb").value=C[cmpB].zh; renderSim(); }
+  $("champMap").addEventListener("click",e=>{const c=e.target.closest("circle");if(c&&C[c.dataset.c]) setPair(c.dataset.c,null);});
+  $("cnn").addEventListener("click",e=>{const x=e.target.closest("button");if(x) setPair(null,x.dataset.b);});
+  $("cpairs").innerHTML=[["Jhin","Caitlyn"],["Jayce","Nidalee"],["Yasuo","Yone"],["Blitzcrank","Thresh"],["Teemo","Twitch"],["Malphite","Amumu"],["Zed","Talon"]].map(p=>`<button type="button" data-a="${p[0]}" data-b="${p[1]}">${esc(C[p[0]].zh)} 对 ${esc(C[p[1]].zh)}</button>`).join("");
+  $("cpairs").addEventListener("click",e=>{const x=e.target.closest("button");if(x) setPair(x.dataset.a,x.dataset.b);});
+  $("cswap").addEventListener("click",()=>setPair(cmpB,simCur));
+  $("ca").addEventListener("change",()=>{const k=findChamp($("ca").value);if(k) setPair(k,null);});
+  $("cb").addEventListener("change",()=>{const k=findChamp($("cb").value);if(k) setPair(null,k);});
   $("mq").addEventListener("input",()=>{const k=findChamp($("mq").value);if(k&&MODELS[k]&&k!==modelCur){modelCur=k;renderModel();}});
-  renderSim();
+  setPair("Jhin","Caitlyn");
   const SM=MS.summary, SP=SIM.summary.space;
   if(MS.benchmark){const B=MS.benchmark, b0=B.before, d=B.detail;
     const line=(n,a,b,inv)=>`<tr><td>${n}</td><td class="num">${a}</td><td class="num"><b>${b}</b></td></tr>`;
