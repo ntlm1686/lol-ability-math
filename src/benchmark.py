@@ -95,6 +95,21 @@ def report(D, verbose=True):
         by[name] = {"groups": {g: round(v[0], 2) for g, v in g_.items()}, "map": round(float(np.mean([v[0] for v in g_.values()])), 3),
                     "pairs": pr, "top5": round(float(np.mean([r <= 5 for r in pr])), 3),
                     "top10": round(float(np.mean([r <= 10 for r in pr])), 3), "median": float(np.median(pr))}
+    if "all" in by:
+        # The overall score's weights were chosen on these same pairs. An honest figure: for each pair, pick the weights
+        # that do best on the OTHER pairs (same grid), then see where this pair lands.
+        grid = [(u / 20, v / 20, 1 - u / 20 - v / 20) for u in range(6, 19) for v in range(0, 9) if 1 - u / 20 - v / 20 > -1e-9]
+        P_ = [(champs.index(x), champs.index(y)) for x, y in PAIRS if x in champs and y in champs]
+        def rank_of(S, i, j):
+            s_ = S[i].copy(); s_[i] = -9
+            return int((s_ > s_[j]).sum()) + 1
+        R = {w: np.array([rank_of(w[0] * D["champ"] + w[1] * D["champ_combo"] + w[2] * D["champ_play"], i, j) for i, j in P_]) for w in grid}
+        obj = lambda r: (r <= 5).mean() + (r <= 10).mean() - np.mean(np.log(r)) / 5
+        held = np.array([R[max(grid, key=lambda w: obj(np.delete(R[w], n)))][n] for n in range(len(P_))])
+        by["all"]["held"] = {"top5": round(float((held <= 5).mean()), 3), "top10": round(float((held <= 10).mean()), 3),
+                             "median": float(np.median(held)), "mean": round(float(held.mean()), 1)}
+        for v in by.values():
+            v["mean"] = round(float(np.mean(v["pairs"])), 1)
     ranks = []
     for x, y in PAIRS:
         if x in champs and y in champs:
@@ -117,7 +132,7 @@ def report(D, verbose=True):
     print("汇总", {k_: round(float(v), 3) for k_, v in res.items()})
     if verbose:
         for name, v in by.items():
-            print(name, "英雄组", v["map"], "前5", v["top5"], "中位", v["median"], v["groups"], v["pairs"])
+            print(name, "英雄组", v["map"], "前5", v["top5"], "前10", v["top10"], "中位", v["median"], "均值", v.get("mean"), "留出", v.get("held"), v["groups"], v["pairs"])
     res["detail"] = {"three": by, "abilities": {g: [round(v[0], 2), v[2]] for g, v in a.items()},
                      "champions": {g: [round(c[g][0], 2), round(k[g][0], 2), c[g][2]] for g in c}, "pairs": ranks}
     return res

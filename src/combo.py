@@ -4,9 +4,9 @@ Usage: python combo.py <models_dir> <out_dir>        (writes out/combo.json)
 
 Two kits can do the same job with the pieces in different slots: Malphite dashes in and knocks everyone up with
 one button, Amumu needs two. Comparing ability against ability misses that; comparing what the whole combo
-does to the fight does not. For every champion this runs all 24 orders of Q W E R (an attack after each spell,
-one action every 0.5 s) against one dummy, keeps the order that deals most damage in 6 seconds, and records what
-that combo amounts to: damage and when it lands, its type, how much of it is area damage, seconds of hard and
+does to the fight does not. For every champion this runs the combo players actually use (data/combos.json, kept by hand), or where none is listed searches
+all 24 orders of Q W E R for the one that deals most damage in 6 seconds, one action every 0.5 s against one dummy,
+and records what that combo amounts to: damage and when it lands, its type, how much of it is area damage, seconds of hard and
 soft control, dashes, displacement, healing and shielding, and how far away the combo can start.
 Everything that is cast is assumed to hit; numbers are at fixed reference stats, so they compare kits, not builds.
 """
@@ -78,20 +78,31 @@ class Rec(Sim):
         self._area = False
 
 
-def run(model, order):
+def run(model, order, known=False):
+    """order: for a known combo the exact action list (A = attack); for a searched one the spells, an attack after each"""
     script, t = [], 0.0
     for s in order:
-        script += [(t, s), (t + STEP, "AA")]
-        t += 2 * STEP
+        if known:
+            script.append((t, "AA" if s == "A" else s))
+            t += STEP
+        else:
+            script += [(t, s), (t + STEP, "AA")]
+            t += 2 * STEP
     sim = Rec(model, STATS, TARGET, RANKS)
     sim.run(script, until=WINDOW)
     return sim
 
 
-def profile(model, patch_range=None):
+def profile(model, patch_range=None, known=None):
     slots = [s for s in "QWER" if s in model["abilities"]]
     best, best_d = None, -1
-    for order in itertools.permutations(slots):
+    if known and all(a == "A" or a in model["abilities"] for a in known):
+        try:
+            best, best_order = run(model, known, known=True), tuple(known)
+        except Exception:
+            best = None
+    source = "known" if best is not None else "searched"
+    for order in itertools.permutations(slots) if best is None else ():
         try:
             sim = run(model, order)
         except Exception:
@@ -146,7 +157,7 @@ def profile(model, patch_range=None):
     }
     curve = [[round(r[1], 2), round(r[2]), r[3][0], r[4]] for r in sorted(dmg, key=lambda r: r[1])]
     marks = [[round(r[1], 2), r[3], round(r[2], 2), r[4]] for r in cc] + [[round(r[1], 2), "move:" + str(r[2]), 0, r[3]] for r in R if r[0] == "move"]
-    return {"order": list(best_order), "v": {k: round(float(x), 3) for k, x in v.items()}, "curve": curve, "marks": sorted(marks)[:20]}
+    return {"order": list(best_order), "source": source, "v": {k: round(float(x), 3) for k, x in v.items()}, "curve": curve, "marks": sorted(marks)[:20]}
 
 
 SIM_DIMS = ["dmg6", "half_time", "area_dmg", "from_attacks", "magic", "hard_cc", "hard_cc_area", "soft_cc", "dashes", "displace",
@@ -173,6 +184,8 @@ def similarity(profiles, champs):
 
 if __name__ == "__main__":
     MODELS, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+    kf = MODELS.parent / "data" / "combos.json"
+    KNOWN = json.load(open(kf, encoding="utf-8"))["combos"] if kf.exists() else {}
     out, failed = {}, []
     AB = json.load(open(OUT / "abilities.json", encoding="utf-8"))["abilities"]
     PR = {}
@@ -180,14 +193,14 @@ if __name__ == "__main__":
         PR.setdefault(r["champion"], {})[r["slot"]] = r.get("range")
     for f in sorted(MODELS.glob("*.json")):
         m = load(f)
-        p = profile(m, PR.get(m["champion"]))
+        p = profile(m, PR.get(m["champion"]), KNOWN.get(m["champion"]))
         if p is None:
             failed.append(f.stem)
         else:
             out[m["champion"]] = p
     json.dump({"dims": DIMS, "dims_zh": DIMS_ZH, "window": WINDOW, "target": TARGET, "champions": out},
               open(OUT / "combo.json", "w", encoding="utf-8"), ensure_ascii=False)
-    print(f"{len(out)} 个英雄跑出了连招；失败 {failed}")
+    print(f"{len(out)} 个英雄跑出了连招（其中 {sum(p['source'] == 'known' for p in out.values())} 个用的是整理好的常用连招）；失败 {failed}")
     for c in ("Malphite", "Amumu", "Zed", "Soraka", "Blitzcrank", "Thresh", "Jhin"):
         if c in out:
             print(c, "".join(out[c]["order"]), out[c]["v"])

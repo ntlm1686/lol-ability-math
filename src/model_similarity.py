@@ -290,7 +290,7 @@ PROFILE = {  # what a champion's kit can do, counted over its abilities: name ->
 
 
 PROFILE_WEIGHTING = True
-ALL_WEIGHTS = (0.6, 0.15, 0.25)  # kit structure, combo outcome, play style
+ALL_WEIGHTS = (0.6, 0.2, 0.2)  # kit structure, combo outcome, play style
 
 
 def profile_matrix(champs, idx, rows, DD):

@@ -169,6 +169,118 @@ def gaps(D, year):
     return {"rare": out[:14], "common": out[-8:][::-1], "counts": cnt}
 
 
+LANES = ["TOP", "JUNGLE", "MIDDLE", "BOTTOM", "SUPPORT"]
+CAPS = {k: v for k, v in ms.PROFILE.items() if k != "form_switcher"}
+
+
+def brief_vector(c, DD, PINFO, classes):
+    """what is known about a champion before its kit is designed: classes, melee or ranged, lanes, Riot's five ratings"""
+    return ([float(t in DD[c]["tags"]) for t in classes] + [float(DD[c]["tags"][0] == t) for t in classes]
+            + [float(DD[c]["stats"]["attackrange"] < 300)] + [float(l in PINFO[c]["positions"]) for l in LANES]
+            + [x / 3 for x in PINFO[c]["ratings"]])
+
+
+def design(D, year):
+    """Everything the page's design desk needs, and how well each piece does on kits it has not seen.
+
+    brief -> capabilities   one logistic regression per capability; tested on kits from 2016 / 2019 / 2022 on
+    where it goes           how often each capability sits on each key, overall and per class (a norm, not a prediction:
+                            on later kits the class-specific version is no better than "the usual key")
+    numbers                 10 / 50 / 90 % of cooldown, damage and range per key (the features of an ability do not
+                            predict its cooldown better than the key's own median, so the band is per key)
+    precedents              the page finds the existing kits closest to a designed one; tested by designing each
+                            2019+ kit from its own brief and capabilities and checking whether the precedents found
+                            among earlier kits are the ones the overall similarity score calls most similar"""
+    from sklearn.linear_model import LogisticRegression
+    from sklearn.metrics import roc_auc_score
+    rows, ch, DD = D["rows"], D["champs"], D["DD"]
+    PINFO = D["play"][1]
+    AB = {(r["champion"], r["slot"]): r for r in D["AB"]}
+    classes = sorted({t for c in ch for t in DD[c]["tags"]})
+    kit = {c: [r for r in rows if r["champion"] == c and len(r["key"]) == 1] for c in ch}
+    slot_has = lambda c, pat: [r["key"] for r in kit[c] if any(re.search(pat, a) for a in r["atoms"])]
+    Y = np.array([[float(bool(slot_has(c, p))) for p in CAPS.values()] for c in ch])
+    X = np.array([brief_vector(c, DD, PINFO, classes) for c in ch])
+    yr = np.array([year[c] for c in ch])
+    names = list(CAPS)
+    fit = lambda Xa, ya: LogisticRegression(C=0.5, max_iter=500).fit(Xa, ya)
+    usable = lambda y: 3 < y.sum() < len(y) - 3
+
+    tests = {}
+    for split in (2016, 2019, 2022):
+        tr, te = yr < split, yr >= split
+        base = Y[tr].mean(0)
+        P = np.array([fit(X[tr], Y[tr, j]).predict_proba(X[te])[:, 1] if usable(Y[tr, j]) else np.full(te.sum(), base[j])
+                      for j in range(len(names))]).T
+        B = np.tile(base, (te.sum(), 1))
+        auc = {names[j]: round(float(roc_auc_score(Y[te, j], P[:, j])), 2) for j in range(len(names)) if 0 < Y[te, j].sum() < te.sum() and usable(Y[tr, j])}
+        tests[str(split)] = {"train": int(tr.sum()), "test": int(te.sum()),
+                             "acc_base": round(float(((B > 0.5) == Y[te]).mean()), 3), "acc": round(float(((P > 0.5) == Y[te]).mean()), 3),
+                             "brier_base": round(float(((B - Y[te]) ** 2).mean()), 3), "brier": round(float(((P - Y[te]) ** 2).mean()), 3),
+                             "auc_mean": round(float(np.mean(list(auc.values()))), 3), "auc": auc}
+        if split == 2019:  # precedents: design each later kit from its brief and real capabilities, look only among earlier kits
+            ALL = np.load(OUT / "model_sim.npz")["champ_all"]
+            tri, tei = np.nonzero(tr)[0], np.nonzero(te)[0]
+            hit, rand = [], []
+            for i in tei:
+                d = desk_distance(X[i], Y[i], X[tri], Y[tri])
+                found = set(tri[np.argsort(d)[:5]])
+                true = set(tri[np.argsort(-ALL[i, tri])[:5]])
+                hit.append(len(found & true) / 5)
+                rand.append(5 / len(tri))
+            tests["precedents"] = {"overlap5": round(float(np.mean(hit)), 3), "chance": round(float(np.mean(rand)), 3), "n": len(tei)}
+    # the live model: all kits
+    coef, icpt = [], []
+    for j in range(len(names)):
+        if usable(Y[:, j]):
+            m = fit(X, Y[:, j])
+            coef.append([round(float(v), 3) for v in m.coef_[0]]); icpt.append(round(float(m.intercept_[0]), 3))
+        else:
+            p = Y[:, j].mean()
+            coef.append([0.0] * X.shape[1]); icpt.append(round(float(math.log((p + 1e-3) / (1 - p + 1e-3))), 3))
+    # where each capability usually sits
+    where = {}
+    for j, (k, pat) in enumerate(CAPS.items()):
+        cnt = collections.Counter(s for c in ch for s in slot_has(c, pat))
+        by = {t: collections.Counter(s for c in ch if DD[c]["tags"][0] == t for s in slot_has(c, pat)) for t in classes}
+        ex = collections.defaultdict(list)
+        for c in ch:
+            for s_ in slot_has(c, pat):
+                a = AB.get((c, s_))
+                if a and len(ex[s_]) < 60:
+                    ex[s_].append([c, a.get("name_zh") or s_, DD[c]["tags"][0]])
+        where[k] = {"all": {s_: cnt.get(s_, 0) for s_ in SLOTS}, "class": {t: {s_: by[t].get(s_, 0) for s_ in SLOTS} for t in classes}, "examples": ex}
+    # number bands per key (and per key within a class where there are enough abilities)
+    def band(vals):
+        vals = [v for v in vals if v is not None and v > 0]
+        return [round(float(np.quantile(vals, q)), 1) for q in (0.1, 0.5, 0.9)] + [len(vals)] if len(vals) >= 8 else None
+    numbers = {}
+    for s_ in "QWER":
+        recs = [(c, AB[(c, s_)]) for c in ch if (c, s_) in AB]
+        g = lambda f, sel=None: band([f(a) for c, a in recs if sel is None or DD[c]["tags"][0] == sel])
+        cd1 = lambda a: (a.get("cd") or [None])[0]
+        cdm = lambda a: (a.get("cd") or [None])[-1]
+        numbers[s_] = {"cd_first": g(cd1), "cd_last": g(cdm), "damage": g(lambda a: a.get("dmg_ref_max")), "range": g(lambda a: a.get("range") if (a.get("range") or 0) < 20000 else None),
+                       "class": {t: {"cd_first": g(cd1, t), "cd_last": g(cdm, t), "damage": g(lambda a: a.get("dmg_ref_max"), t)} for t in classes}}
+    # coverage of the 10-90 band on later kits (bands from earlier kits)
+    cov = []
+    for s_ in "QWER":
+        old = [AB[(c, s_)]["cd"][0] for c in ch if year[c] < 2019 and (c, s_) in AB and AB[(c, s_)].get("cd") and AB[(c, s_)]["cd"][0]]
+        new = [AB[(c, s_)]["cd"][0] for c in ch if year[c] >= 2019 and (c, s_) in AB and AB[(c, s_)].get("cd") and AB[(c, s_)]["cd"][0]]
+        lo, hi = np.quantile(old, 0.1), np.quantile(old, 0.9)
+        cov += [lo <= v <= hi for v in new]
+    tests["cd_band_coverage"] = round(float(np.mean(cov)), 3)
+    return {"caps": names, "classes": classes, "lanes": LANES, "coef": coef, "intercept": icpt, "tests": tests, "where": where,
+            "numbers": numbers, "base": [round(float(v), 3) for v in Y.mean(0)],
+            "champions": {c: {"x": [round(float(v), 2) for v in X[i]], "y": [int(v) for v in Y[i]], "year": year[c]} for i, c in enumerate(ch)}}
+
+
+def desk_distance(x, y, X, Y):
+    """how far a designed kit (brief x, capabilities y) is from existing ones: capabilities count double.
+    The page computes the same thing in JavaScript."""
+    return 2 * np.abs(Y - y).mean(1) + np.abs(X - x).mean(1)
+
+
 if __name__ == "__main__":
     D, year, rel, zh = load()
     cx, nov = complexity(D, year), novelty(D, year)
@@ -182,7 +294,8 @@ if __name__ == "__main__":
     trend = {e: {"n": len(cs), **{k: round(float(np.mean([cx[c][k] for c in cs])), 1) for k in ("effects", "conditions", "states", "features")},
                  "novel": round(float(np.mean([1 - nov[c]["sim_fixed"] for c in cs if c in nov] or [0])), 3)} for e, cs in sorted(eras.items())}
     comp = {str(s): completion(D, year, s) for s in (2016, 2019, 2022)}
-    res = {"zh": zh, "year": year, "complexity": cx, "novelty": nov, "trend": trend, "completion": comp, "gaps": gaps(D, year),
+    des = design(D, year)
+    res = {"design": des, "zh": zh, "year": year, "complexity": cx, "novelty": nov, "trend": trend, "completion": comp, "gaps": gaps(D, year),
            "reworks": len(REWORK_YEAR)}
     json.dump(res, open(OUT / "newchamp.json", "w", encoding="utf-8"), ensure_ascii=False)
     print("按年代：", json.dumps(trend, ensure_ascii=False))
@@ -193,6 +306,10 @@ if __name__ == "__main__":
         print(f"补全 {s_} 起为测试：训练 {r['train']} 测试 {r['test']} 特征 {r['features']} | 技能位 {r['slot']} 定位 {r['class']} 技能组 {r['kit']} | {r['slots']}")
     for e in comp["2019"]["examples"]:
         print(" ", zh[e["champion"]], "R 预测:", e["predicted"], "漏:", e["missed"])
+    for k, t in des["tests"].items():
+        print("设计台检验", k, {a: b for a, b in t.items() if a != "auc"} if isinstance(t, dict) else t)
+    print("各能力 AUC（2019 起）：", sorted(des["tests"]["2019"]["auc"].items(), key=lambda t: -t[1]))
+    print("数值区间 Q:", des["numbers"]["Q"]["cd_first"], des["numbers"]["Q"]["damage"], "R:", des["numbers"]["R"]["cd_first"], des["numbers"]["R"]["damage"])
     g = res["gaps"]
     print("少见组合：", [(x["a"], x["b"], x["expected"], x["actual"], x["who"][:3]) for x in g["rare"]])
     print("常见组合：", [(x["a"], x["b"], x["lift"]) for x in g["common"]])
