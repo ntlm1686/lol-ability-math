@@ -199,19 +199,45 @@ def scale_damage(ab, k):
                 ef["amount"] = f"({ef['amount']}) * {round(k, 3)}"
 
 
+_KEY_DMG = {}
+
+
+def key_damage(key):
+    """average damage one ability on this key adds to an attack ([ability, attack] minus [attack]), over all kits"""
+    if not _KEY_DMG:
+        acc = {}
+        for f in sorted(MODELS.glob("*.json")):
+            mod = json.load(open(f, encoding="utf-8"))
+            try:
+                base = combo.profile(mod, None, ["A"])["v"]["dmg6"]
+            except Exception:
+                continue
+            for k in "QWER":
+                if k in mod["abilities"]:
+                    try:
+                        acc.setdefault(k, []).append(combo.profile(mod, None, [k, "A"])["v"]["dmg6"] - base)
+                    except Exception:
+                        pass
+        _KEY_DMG.update({k: float(np.mean(v)) for k, v in acc.items()})
+    return _KEY_DMG[key]
+
+
 def balance_merge(m, ca, ka, cb, kb):
-    """Adding two abilities' effects roughly doubles the damage. Scale the merged ability's damage down so that
-    [ability, attack] does no more than the stronger of the two parents does in its own kit (found by bisection,
-    since the attack's share does not scale). Control, movement and the rest are left as they are.
-    -> (model, factor, target damage)"""
+    """Adding two abilities' effects roughly doubles the damage. How much damage should the new ability have? Checked
+    on abilities that first combined two features after 2016 / after 2019: their damage was predicted worst by the sum
+    of the two parents (mean log error 1.32), better by the stronger parent (1.18), best by simply the average damage
+    of earlier abilities on the same key, ignoring the parents (0.92). So the merged ability's damage is scaled, up
+    or down (factor 0 to 3), until [ability, attack] adds the key's average damage to the attack.
+    -> (model, factor, target damage of [ability, attack])"""
+    if ka[0] not in "QWER":  # a passive is not cast: nothing to compare with, left as merged
+        return m, 1.0, combo.profile(m, None, [ka, "A"])["v"]["dmg6"]
     A = json.load(open(MODELS / f"{ca}.json", encoding="utf-8"))
-    B = json.load(open(MODELS / f"{cb}.json", encoding="utf-8"))
-    target = max(combo.profile(A, None, [ka, "A"])["v"]["dmg6"], combo.profile(B, None, [kb, "A"])["v"]["dmg6"])
+    target = combo.profile(A, None, ["A"])["v"]["dmg6"] + key_damage(ka[0])
     dmg = lambda k: combo.profile(_scaled(m, ka, k), None, [ka, "A"])["v"]["dmg6"]
-    if dmg(1.0) <= target * 1.02:
-        return m, 1.0, target
-    lo, hi = 0.0, 1.0
-    for _ in range(12):
+    lo, hi = 0.0, 3.0
+    if dmg(hi) <= target:
+        return _scaled(m, ka, hi), hi, target
+    for _ in range(14):
         mid = (lo + hi) / 2
         lo, hi = (mid, hi) if dmg(mid) <= target else (lo, mid)
     return _scaled(m, ka, lo), lo, target
@@ -619,7 +645,8 @@ def main():
                            "runs": r_["sim"] is None, "fires": r_["fires"], "before": r_["before"], "after": r_["after"],
                            "factor": r_["factor"], "raw_dmg": r_["raw_dmg"], "target": r_["target"]})
     print("合成技能", len(merges), "校验通过", sum(m_["valid"] for m_ in merges), "能跑", sum(m_["runs"] for m_ in merges), "第二个技能的效果触发", sum(m_["fires"] for m_ in merges),
-          "伤害调低", sum(m_["factor"] < 1 for m_ in merges), "调后在目标 ±5% 内", sum(abs(m_["after"]["dmg6"] - m_["target"]) <= 0.05 * m_["target"] or m_["factor"] == 1 for m_ in merges))
+          "调低", sum(m_["factor"] < 0.99 for m_ in merges), "调高", sum(m_["factor"] > 1.01 for m_ in merges),
+          "调后在目标 ±5% 内", sum(abs(m_["after"]["dmg6"] - m_["target"]) <= 0.05 * m_["target"] for m_ in merges), "各键平均", {k: round(v) for k, v in _KEY_DMG.items()})
     for m_ in merges:
         if not m_["valid"] or not m_["fires"]:
             print("   ", m_["from"], m_["errors"], "触发" if m_["fires"] else "未触发")
