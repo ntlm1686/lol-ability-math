@@ -749,10 +749,17 @@ async function main(){
     $("ncGaps").innerHTML=`<tr><th>组合</th><th class="num">按比例应有</th><th class="num">实际</th><th>是谁</th></tr>`+NC.gaps.rare.slice(0,10).map(g=>`<tr><td>${cz(g.a)} + ${cz(g.b)}</td><td class="num">${g.expected}</td><td class="num"><b>${g.actual}</b></td><td class="sub">${g.who.map(zhn).map(esc).join("、")}${g.actual>g.who.length?" 等":""}</td></tr>`).join("")+
       `<tr><td class="sub" colspan="4">反过来，最常绑在一起的：${NC.gaps.common.slice(0,5).map(g=>`${cz(g.a)} + ${cz(g.b)}（${g.lift} 倍）`).join("，")}</td></tr>`;
   }
+  function mergeCell(g){
+    const m=(DK&&DK.merges||[]).find(x=>x.a===g.a&&x.b===g.b); if(!m) return "";
+    if(!m.runs) return '<span class="sideB">跑不起来</span>';
+    const L={dmg6:["伤害",0],hard_cc:["硬控",1],soft_cc:["软控",1],dashes:["位移",0],reach:["起手距离",0],sustain:["回复护盾",0],stealth:["隐身",1],immune:["免疫",1]};
+    const ch=Object.keys(L).filter(k=>Math.abs(m.after[k]-m.before[k])>1e-6).map(k=>`${L[k][0]} ${m.before[k].toFixed(L[k][1])} → <b>${m.after[k].toFixed(L[k][1])}</b>`);
+    return (m.valid?"":'<span class="sideB">校验有问题</span> ')+(ch.length?ch.join("，"):(m.fires?'<span class="sub">效果触发了，但不在这几项里</span>':'<span class="sub">第二个技能的效果没触发</span>'));
+  }
   if(NC&&NC.next){
     const NX=NC.next, zhn=k=>NC.zh[k]||k, T=NX.tests, sk=k=>k==="P"?"被动":k;
     $("nxNote").innerHTML=`两种技能特征，到现在还没有任何一个技能同时具备，按以后会不会有技能把它们合在一起来排序。依据三条：两者各自多常见；有没有英雄已经把它们放在两个不同的技能上；两者平时的搭档像不像。回测：藏起某年以后的英雄，只用之前的技能排序，排前 100 的组合里，之后真被做出来的有 ${T["2016"].top100} 个（2016 年起，随机挑约 ${Math.round(T["2016"].random100)} 个，只看“各自多常见”是 ${T["2016"].common100} 个）、${T["2019"].top100} 个（2019 年起，随机约 ${Math.round(T["2019"].random100)} 个，只看常见是 ${T["2019"].common100} 个）。排在前面的比随机挑准两倍多，但主要功劳是“两者各自多常见”这一条；另外两条在 2016 年那次多猜中几个，2019 年那次没有多猜中。所以这张表是“常见特征里还没人合过的”，可以当找灵感的起点，不是预言。右边两栏：已经把两者分在两个技能上的英雄；以及“合成”建议，即分别最典型地带着这两种特征的两个技能，合成一个新技能的起点。${NX.merge_tests?`合成也做了同样的回测：对之后才第一次被合在一起的组合，用之前的两个技能合成，和官方后来真做出的技能比，合成的在 ${Math.round(NX.merge_tests["2016"].merged_wins*100)}%（2016 年起）和 ${Math.round(NX.merge_tests["2019"].merged_wins*100)}%（2019 年起）的组合上，比两个原技能里较像的那个更像（这个对照是知道答案后挑的，偏严）；平均相似度 ${NX.merge_tests["2019"].merged} 对 ${NX.merge_tests["2019"].one_donor}，差得不多。`:""}`;
-    $("nxList").innerHTML=`<tr><th>#</th><th>组合</th><th>已经有人分在两个技能上</th><th>合成：拿这两个技能做起点</th></tr>`+NX.list.slice(0,20).map((g,i)=>`<tr><td class="num">${i+1}</td><td>${esc(g.a_zh)} + ${esc(g.b_zh)}</td><td>${g.split_on.length?g.split_on.map(w=>`${esc(zhn(w[0]))} 的 ${sk(w[1])} / ${sk(w[2])}`).join("，"):'<span class="sub">没有</span>'}</td><td>${(g.merge||[]).map(w=>`${esc(zhn(w[0]))} 的 ${sk(w[1])}`).join(" + ")}</td></tr>`).join("");
+    $("nxList").innerHTML=`<tr><th>#</th><th>组合</th><th>已经有人分在两个技能上</th><th>合成：拿这两个技能做起点</th><th>合成后在模拟器里（这个技能 + 一下普攻）</th></tr>`+NX.list.slice(0,20).map((g,i)=>`<tr><td class="num">${i+1}</td><td>${esc(g.a_zh)} + ${esc(g.b_zh)}</td><td>${g.split_on.length?g.split_on.map(w=>`${esc(zhn(w[0]))} 的 ${sk(w[1])} / ${sk(w[2])}`).join("，"):'<span class="sub">没有</span>'}</td><td>${(g.merge||[]).map(w=>`${esc(zhn(w[0]))} 的 ${sk(w[1])}`).join(" + ")}</td><td>${mergeCell(g)}</td></tr>`).join("")+(DK&&DK.merges?`<tr><td colspan="5" class="sub">合成的做法：第一个技能原样保留，把第二个技能的全部效果加上去，数值表按等级数对齐。放进第一个技能所属英雄的模型里校验并模拟：${DK.merges.length} 个里 ${DK.merges.filter(m=>m.valid).length} 个通过校验，${DK.merges.filter(m=>m.runs).length} 个能跑，${DK.merges.filter(m=>m.fires).length} 个确认第二个技能的效果触发了（没触发的要靠击杀才触发，假人打不死）。这只说明它是个能运行的技能：两个技能的数值是直接叠加的，伤害往往接近翻倍，还没有按平衡调低；强不强、好不好玩还要人来判断。</td></tr>`:"");
   }
   if(NC&&NC.role){
     const RP=NC.role, zhn=k=>NC.zh[k]||k, pc=v=>Math.round(v*100)+"%", CLZ={Fighter:"战士",Tank:"坦克",Mage:"法师",Assassin:"刺客",Marksman:"射手",Support:"辅助"}, LNZ={TOP:"上路",JUNGLE:"打野",MIDDLE:"中路",BOTTOM:"下路",SUPPORT:"辅助"}, RTZ=["伤害","坦度","控制","机动","功能"], LV=["无","低","中","高"];
