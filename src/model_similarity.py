@@ -232,7 +232,12 @@ summary = {
     "most_unique": [[ZH.get(champs[i], champs[i]), ZH.get(champs[int(off[i].argmax())]), round(float(nnmax[i]), 2)]
                     for i in np.argsort(nnmax)[:10]],
 }
-json.dump({"abilities": ab_nn, "champions": champ_nn, "summary": summary},
+# 2-D map of the champion space: t-SNE on distance = 1 - similarity
+from sklearn.manifold import TSNE
+xy = TSNE(n_components=2, metric="precomputed", init="random", perplexity=12, random_state=3).fit_transform(np.clip(1 - K, 0, None))
+xy = (xy - xy.min(0)) / (xy.max(0) - xy.min(0))
+cmap = {c: [round(float(xy[i, 0]), 4), round(float(xy[i, 1]), 4), DD[c]["tags"][0]] for i, c in enumerate(champs)}
+json.dump({"abilities": ab_nn, "champions": champ_nn, "summary": summary, "map": cmap},
           open(OUT / "model_similarity.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 print(json.dumps(summary, ensure_ascii=False))
 for k in ("Blitzcrank/Q", "Zed/R", "Yasuo/W", "Darius/E", "Ahri/E", "Zed/W", "Nidalee/Q"):
