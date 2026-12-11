@@ -146,6 +146,69 @@ def to_model(kit, name="Draft"):
     return model
 
 
+def _rerank(x, n_from, n_to):
+    """per-rank lists written for one rank count, stretched or shrunk to another (ends kept, linear in between)"""
+    def fit(v):
+        if n_from == n_to or len(v) != n_from:
+            return v
+        out = list(np.interp(np.linspace(0, n_from - 1, n_to), range(n_from), v))
+        return [round(float(u), 3) for u in out]
+    if isinstance(x, list):
+        if x and all(isinstance(u, (int, float)) and not isinstance(u, bool) for u in x):
+            return fit(x)
+        return [_rerank(u, n_from, n_to) for u in x]
+    if isinstance(x, dict):
+        return {k: _rerank(v, n_from, n_to) for k, v in x.items()}
+    if isinstance(x, str):
+        def sub(m_):
+            v = [float(u) for u in m_.group(1).split(",")]
+            return json.dumps(fit(v)) if len(v) == n_from else m_.group(0)
+        return re.sub(r"\[\s*(-?[\d.]+(?:\s*,\s*-?[\d.]+)*)\s*\]", sub, x)
+    return x
+
+
+def merge_abilities(ca, ka, cb, kb):
+    """A new ability: champion A's ability, with everything champion B's ability does added on top (B's events, inputs
+    and internal states, its per-rank numbers refitted to A's rank count, clashing state names renamed). Returned as
+    A's whole model with that one ability replaced, so it can be validated and simulated in a real kit."""
+    A = json.load(open(MODELS / f"{ca}.json", encoding="utf-8"))
+    B = json.load(open(MODELS / f"{cb}.json", encoding="utf-8"))
+    a, b = A["abilities"][ka], copy.deepcopy(B["abilities"][kb])
+    nA, nB = a.get("max_rank", 5), b.get("max_rank", 5)
+    txt = json.dumps(b, ensure_ascii=False)
+    for n_ in B.get("state", {}):
+        if re.search(r"\b" + re.escape(n_) + r"\b", txt):
+            new = n_ if n_ not in A["state"] else n_ + "_2"
+            txt = re.sub(r"\b" + re.escape(n_) + r"\b", new, txt)
+            A["state"][new] = B["state"][n_]
+    b = _rerank(json.loads(txt), nB, nA)
+    m = copy.deepcopy(a)
+    m["events"] = list(a.get("events", [])) + list(b.get("events", []))
+    m["inputs"] = {**b.get("inputs", {}), **a.get("inputs", {})}
+    m["assumptions"] = [f"合成：{ca} 的 {ka} 加上 {cb} 的 {kb} 的全部效果"] + list(a.get("assumptions", []))
+    A["abilities"][ka] = m
+    A["champion"] = f"{ca}{ka}+{cb}{kb}"
+    return A
+
+
+def try_merge(ca, ka, cb, kb):
+    """-> validator errors, simulator error, whether B's part fired (the simulator log grows), and the [ability,
+    attack] outcome before and after"""
+    m = merge_abilities(ca, ka, cb, kb)
+    errors, simerr = check(m)
+    A = json.load(open(MODELS / f"{ca}.json", encoding="utf-8"))
+    logs = []
+    for mod in (A, m):
+        sim = ml.Sim(mod, dict(STATS), dict(max_hp=3000, armor=80, MR=50), dict(P=1, Q=5, W=5, E=5, R=3))
+        sim.run([(0, ka), (1, "AA"), (2, "AA")], until=8)
+        logs.append(len(sim.log))
+    v0 = combo.profile(A, None, [ka, "A"])["v"]
+    v1 = combo.profile(m, None, [ka, "A"])["v"]
+    keys = ("dmg6", "hard_cc", "soft_cc", "dashes", "reach", "sustain", "stealth", "immune")
+    return {"errors": errors, "sim": simerr, "fires": logs[1] > logs[0],
+            "before": {k: round(float(v0[k]), 1) for k in keys}, "after": {k: round(float(v1[k]), 1) for k in keys}}
+
+
 LINK_SETTER, LINK_READER, LINK_BONUS, LINK_SECONDS = "QEW", "EQWR", 0.25, 4
 
 
@@ -512,9 +575,21 @@ def main():
     print("真假分辨：不管各键轻重时 AUC", before["auc"], before["tell"][:4], "| 现在", real_)
     ra = reads_as(pool, by_c, Yfull, DD, plain, year, norms_of)
     print("草稿读起来像什么定位", ra["tests"])
+    merges = []
+    nxp = OUT / "newchamp.json"
+    for g in (json.load(open(nxp, encoding="utf-8")).get("next", {}).get("list", []) if nxp.exists() else []):
+        if len(g.get("merge", [])) == 2:
+            (ca, ka), (cb, kb) = g["merge"]
+            r_ = try_merge(ca, ka, cb, kb)
+            merges.append({"a": g["a"], "b": g["b"], "from": g["merge"], "valid": not r_["errors"], "errors": r_["errors"][:3],
+                           "runs": r_["sim"] is None, "fires": r_["fires"], "before": r_["before"], "after": r_["after"]})
+    print("合成技能", len(merges), "校验通过", sum(m_["valid"] for m_ in merges), "能跑", sum(m_["runs"] for m_ in merges), "第二个技能的效果触发", sum(m_["fires"] for m_ in merges))
+    for m_ in merges:
+        if not m_["valid"] or not m_["fires"]:
+            print("   ", m_["from"], m_["errors"], "触发" if m_["fires"] else "未触发")
     mined = mine_links()
     print("现有技能组的跨技能联动", mined, "草稿加联动", res["2019"].get("link"))
-    out = {"reads_as": ra, "realism": real_, "shape": SHAPE, "links": {**mined, "bonus": LINK_BONUS, "seconds": LINK_SECONDS, "setter": LINK_SETTER, "reader": LINK_READER}, "plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE, "shape": W_SHAPE}, "tests": res, "examples": rows,
+    out = {"merges": merges, "reads_as": ra, "realism": real_, "shape": SHAPE, "links": {**mined, "bonus": LINK_BONUS, "seconds": LINK_SECONDS, "setter": LINK_SETTER, "reader": LINK_READER}, "plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE, "shape": W_SHAPE}, "tests": res, "examples": rows,
            "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"], "dmg": a["dmg"], "cc": a["cc"], "sus": a["sus"], "cd": a["cd"], "hit": a["hit"],
                      "name": (AB.get((a["c"], a["s"])) or {}).get("name_zh") or a["s"]} for a in pool]}
     json.dump(out, open(OUT / "designkit.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
