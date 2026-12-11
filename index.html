@@ -10,15 +10,18 @@
   /* layout: one reading column, 1040px max; summary tiles, then browser, then charts, then prediction */
   --page:#f6f7f9; --surface:#ffffff; --ink:#191c21; --ink2:#5d6470; --line:#e4e6ea; --axis:#c2c6cc;
   --accent:#257de0; --band:#cce3fd; --s2:#f47230; --s3:#00b894; --good:#006c10;
+  --k1:#f47230; --k2:#9a7b1c; --k3:#257de0; --k4:#c2379a; --k5:#00a37f; --k6:#7b61d9;
   --font:system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
   --mono:ui-monospace,"Cascadia Mono",Consolas,monospace;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
   --page:#0d0f12; --surface:#191b1f; --ink:#eef0f2; --ink2:#9ba1ab; --line:#2c3036; --axis:#474c54;
-  --accent:#338ced; --band:#12355f; --s2:#e76624; --s3:#00a888; --good:#53c556;}}
+  --accent:#338ced; --band:#12355f; --s2:#e76624; --s3:#00a888; --good:#53c556;
+  --k1:#e76624; --k2:#c9a53a; --k3:#4d9cf0; --k4:#e25bb8; --k5:#1fc49d; --k6:#9d88f0;}}
 :root[data-theme="dark"]{color-scheme:dark;
   --page:#0d0f12; --surface:#191b1f; --ink:#eef0f2; --ink2:#9ba1ab; --line:#2c3036; --axis:#474c54;
-  --accent:#338ced; --band:#12355f; --s2:#e76624; --s3:#00a888; --good:#53c556;}
+  --accent:#338ced; --band:#12355f; --s2:#e76624; --s3:#00a888; --good:#53c556;
+  --k1:#e76624; --k2:#c9a53a; --k3:#4d9cf0; --k4:#e25bb8; --k5:#1fc49d; --k6:#9d88f0;}
 *{box-sizing:border-box}
 body{margin:0;background:var(--page);color:var(--ink);font:15px/1.65 var(--font)}
 main{max-width:1040px;margin:0 auto;padding:32px 20px 64px;display:flex;flex-direction:column;gap:28px}
@@ -74,6 +77,15 @@ details summary{cursor:pointer;color:var(--ink2);font-size:13px}
 details ul{font-size:13px;color:var(--ink2)}
 .note{border-left:3px solid var(--axis);padding:2px 0 2px 12px;color:var(--ink2);font-size:13.5px}
 ul{margin:0;padding-left:20px}li{margin:2px 0}
+.vizrow{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:flex-start}
+.vizrow>div{min-width:0;display:flex;flex-direction:column;gap:4px}
+.vizrow .tl{flex:2 1 420px}.vizrow .rk{flex:1 1 240px}
+.cap{color:var(--ink2);font-size:12.5px}
+.legend{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12.5px;color:var(--ink2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+.trig{display:flex;flex-direction:column;gap:3px;font-size:13px}
+.trig b{font-weight:600}
+#champMap circle{cursor:pointer}
 #err{color:#dc3c3d}
 </style>
 </head>
@@ -127,6 +139,12 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
   <div class="controls">
     <input type="search" id="sq" placeholder="输入英雄，例如 亚索、Zed、盖伦" aria-label="查找相似英雄" list="champlist">
     <datalist id="champlist"></datalist>
+  </div>
+  <div class="card">
+    <h3>英雄空间地图</h3>
+    <p class="sub">每个点是一个英雄，技能组越像的英雄离得越近（把两两相似度压到平面上，距离只是近似）。颜色是官方定位。点一个英雄，连线指向和它最像的 8 个。</p>
+    <div class="legend" id="mapLegend"></div>
+    <div class="scroll"><div id="champMap" style="min-width:640px"></div></div>
   </div>
   <div class="grid2">
     <div class="card"><h3 id="simTitle">最相似的英雄</h3><div class="rows" id="simList"></div></div>
@@ -286,7 +304,7 @@ async function main(){
       case "move": return `${MOVEZ[f.kind]||f.kind}：${esc(f.who)}${f.to?" → "+esc(f.to):""}${f.distance?" 距离 "+modelExpr(f.distance):""}`;
       case "status": return `状态 ${esc(f.kind)} → ${esc(f.to)}${sec(f.duration)}`;
       case "buff": return `${esc(f.stat)} ${modelExpr(f.amount)} → ${esc(f.to)}${sec(f.duration)}`;
-      case "state": return `状态变量 ${esc(f.name)}：${${f.op==="set"&&f.amount===undefined?"开启":({set:"设为",add:"增加",accumulate:"累加",clear:"清除"}[f.op]||f.op)}${f.amount!==undefined?" "+modelExpr(f.amount):""}`;
+      case "state": return `状态变量 ${esc(f.name)}：${f.op==="set"&&f.amount===undefined?"开启":({set:"设为",add:"增加",accumulate:"累加",clear:"清除"}[f.op]||f.op)}${f.amount!==undefined?" "+modelExpr(f.amount):""}`;
       case "spawn": return `生成 ${esc(f.entity)}，位置：${esc(f.at)}`;
       case "cooldown": return `冷却 ${esc(f.ability)}：${{reduce:"减少",reduce_pct:"按比例减少",reset:"重置",set:"设为"}[f.op]||f.op} ${modelExpr(f.amount)}`;
       case "resource": return `${esc(f.resource)}：${{restore:"回复",refund:"返还",spend:"消耗"}[f.op]||f.op} ${modelExpr(f.amount)}`;
@@ -306,6 +324,60 @@ async function main(){
     if(e.window) w+=`，窗口 ${e.window[0]}–${e.window[1]} 秒`;
     return w;
   }
+  const VIZ=MD.viz||{};
+  const TYPEZ={damage:"伤害",heal:"回复",shield:"护盾",spawn:"生成",lock:"不能行动",vision:"视野",attack_reset:"重置普攻",special:"特殊效果",cooldown:"冷却变化",resource:"资源",buff:"增益",status:"状态",state:"标记",move:"位移",cc:"控制"};
+  const STATZ={untargetable:"不可选中",stealth:"隐身",invulnerable:"无敌",ghost:"无视碰撞",stasis:"凝滞",unstoppable:"不可阻挡",displacement_immune:"免疫位移",camouflage:"伪装",invisible:"隐形",spell_shield:"法术护盾",cc_immune:"免疫控制",revealed:"暴露"};
+  function tlLabel(e){switch(e.type){case "damage":return (DTZ[e.dtype]||"")+"伤害";case "cc":return CCZ[e.name]||e.name;case "move":return MOVEZ[e.name]||e.name;case "status":return STATZ[e.name]||e.name;case "buff":return "增益 "+e.name;case "state":return "标记 "+e.name;case "spawn":return "生成 "+e.name;default:return TYPEZ[e.type]||e.type;}}
+  function tlColor(e){if(e.type==="damage")return e.dtype==="physical"?"var(--s2)":e.dtype==="magic"?"var(--accent)":"var(--ink)";if(e.type==="cc")return "var(--k4)";if(e.type==="heal"||e.type==="shield")return "var(--s3)";return "var(--ink2)";}
+  const nice=m=>{if(m<=0)return 1;const p=10**Math.floor(Math.log10(m));return Math.ceil(m/p*2)/2*p;};
+  function timeline(v){
+    const items=v.tl.filter(e=>e.type!=="special"&&e.type!=="cooldown"&&e.type!=="resource"); if(!items.length) return "";
+    const last=Math.max(v.cast_time,...items.map(e=>e.t)), end=Math.max(v.cast_time,...items.map(e=>e.t+e.dur));
+    const tmax=Math.max(1,Math.min(Math.ceil(end*2)/2,Math.max(4,Math.ceil(last*2))));
+    const W=640,L=150,R=64,T=20,rh=20,H=T+items.length*rh+24,x=t=>L+(W-L-R)*Math.min(t,tmax)/tmax;
+    const step=tmax<=2?0.5:tmax<=8?1:2, ticks=[]; for(let t=0;t<=tmax+1e-9;t+=step) ticks.push(t);
+    const rows=items.map((e,i)=>{const y=T+i*rh+rh/2,c=tlColor(e),lab=esc(tlLabel(e));
+      let mark,note;
+      if(e.dur>0){const over=e.t+e.dur>tmax+1e-9;mark=`<rect x="${x(e.t)}" y="${y-5}" width="${Math.max(3,x(e.t+e.dur)-x(e.t))}" height="10" rx="3" fill="${c}"><title>${lab}：第 ${fmt(e.t)} 秒开始，持续 ${fmt(e.dur)} 秒</title></rect>`;note=`<text x="${x(e.t+e.dur)+6}" y="${y+4}">${over?"→ ":""}${fmt(e.dur)}秒</text>`;}
+      else{mark=`<circle cx="${x(e.t)}" cy="${y}" r="5" fill="${c}" stroke="var(--surface)" stroke-width="1.5"><title>${lab}：第 ${fmt(e.t)} 秒</title></circle>`;note=e.t>0?`<text x="${x(e.t)+9}" y="${y+4}">${fmt(e.t)}秒</text>`:"";}
+      return `<text x="${L-8}" y="${y+4}" text-anchor="end" class="v">${lab}</text><line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)"/>${mark}${note}`;}).join("");
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="施放后的时间线">
+    ${v.cast_time>0?`<rect x="${x(0)}" y="${T-4}" width="${x(v.cast_time)-x(0)}" height="${items.length*rh+4}" fill="var(--band)" opacity=".6"><title>前摇 ${fmt(v.cast_time)} 秒</title></rect><text x="${x(0)+2}" y="${T-8}">前摇 ${fmt(v.cast_time)}秒</text>`:""}
+    ${ticks.map(t=>`<line x1="${x(t)}" x2="${x(t)}" y1="${H-22}" y2="${H-18}" stroke="var(--axis)"/><text x="${x(t)}" y="${H-5}" text-anchor="middle">${fmt(t)}${t===0?" 施放":"秒"}</text>`).join("")}
+    <line x1="${L}" x2="${W-R}" y1="${H-22}" y2="${H-22}" stroke="var(--axis)"/>${rows}</svg>`;
+  }
+  const SER=["var(--accent)","var(--s2)","var(--s3)","var(--k4)"];
+  function lineChart(series,unit,W=300,H=150){
+    // series: [{label, vals}] sharing one y axis; direct value labels at the right end, pushed apart when they collide
+    const n=Math.max(...series.map(s=>s.vals.length)), ymax=nice(Math.max(...series.flatMap(s=>s.vals)));
+    const L=38,R=48,T=10,B=22,x=i=>n===1?L+(W-L-R)/2:L+i*(W-L-R)/(n-1),y=v=>T+(H-T-B)*(1-v/ymax);
+    const ends=series.map((s,i)=>({i,y:y(s.vals[s.vals.length-1]),v:s.vals[s.vals.length-1]})).sort((a,b)=>a.y-b.y);
+    for(let k=1;k<ends.length;k++) if(ends[k].y-ends[k-1].y<12) ends[k].y=ends[k-1].y+12;
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="${series.map(s=>s.label+" "+s.vals.map(fmt).join("/")).join("；")}">
+    ${[0,ymax/2,ymax].map(t=>`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="var(--line)"/><text x="${L-5}" y="${y(t)+4}" text-anchor="end">${fmt(t)}</text>`).join("")}
+    ${Array.from({length:n},(_,i)=>`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${i+1}级</text>`).join("")}
+    ${series.map((s,i)=>`<polyline fill="none" stroke="${SER[i%4]}" stroke-width="2" stroke-linejoin="round" points="${s.vals.map((v,j)=>x(j)+","+y(v)).join(" ")}"/>${s.vals.map((v,j)=>`<circle cx="${x(j)}" cy="${y(v)}" r="3.5" fill="${SER[i%4]}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(s.label)}，${j+1} 级：${fmt(v)}${unit}</title></circle>`).join("")}`).join("")}
+    ${ends.map(e=>`<text x="${W-R+7}" y="${e.y+4}" class="v">${series[e.i].short?series[e.i].short+" ":""}${fmt(+e.v.toFixed(1))}</text>`).join("")}</svg>`;
+  }
+  const legend=series=>`<div class="legend">${series.map((s,i)=>`<span><i style="background:${SER[i%4]}"></i>${esc(s.label)}</span>`).join("")}</div>`;
+  function rankChart(v){
+    if(!v.series.length) return "";
+    const TOZ={target:"目标",first_hit:"第一个命中的",enemies_hit:"命中的敌人",enemies_in_area:"范围内敌人",enemies_in_cone:"扇形内敌人",enemies_in_ring:"外圈敌人",self:"自己",ally:"友军",allies_in_area:"范围内友军"};
+    const series=v.series.map(s=>({label:`${WHEN[s.when]||s.when} · ${s.type==="damage"?(DTZ[s.dtype]||"")+"伤害":TYPEZ[s.type]}${s.to?" → "+(TOZ[s.to]||s.to):""}${s.cond?"（有条件）":""}`,vals:s.vals}));
+    if(series[0].vals.length<2) return `<div class="rk"><span class="cap">参考面板下的数值</span><div class="legend">${series.map((s,i)=>`<span><i style="background:${SER[i%4]}"></i>${esc(s.label)} <b class="mono">${fmt(+s.vals[0].toFixed(1))}</b></span>`).join("")}</div></div>`;
+    return `<div class="rk"><span class="cap">数值随技能等级（参考面板，无层数）</span>${lineChart(series,"")}${legend(series)}</div>`;
+  }
+  function triggers(ab){
+    const rows=(ab.events||[]).filter(e=>!["cast","after","hit"].includes(e.when)).map(e=>{
+      const fx=[...new Set((e.do||[]).map(f=>tlLabel({type:f.type,dtype:f.dtype,name:f.kind||f.stat||f.name||f.entity})))];
+      return `<span><b>${evHead(e)}</b> → ${fx.map(esc).join("、")}</span>`;});
+    return rows.length?`<div class="trig"><span class="cap">不在时间线上的触发</span>${rows.slice(0,8).join("")}${rows.length>8?`<span class="cap">还有 ${rows.length-8} 个，见文字明细</span>`:""}</div>`:"";
+  }
+  function kitCd(ch){
+    const v=VIZ[ch]||{}, series=["Q","W","E"].filter(k=>v[k]&&v[k].cd&&v[k].cd.length>1).map(k=>({label:k,short:k,vals:v[k].cd}));
+    const r=v.R&&v.R.cd?`R 冷却 ${v.R.cd.map(fmt).join(" / ")} 秒`:"";
+    return series.length?`<div class="vizrow"><div class="rk"><span class="cap">Q / W / E 冷却随技能等级（秒）</span>${lineChart(series,"秒",340,160)}</div><div class="rk"><span class="cap">${r}</span></div></div>`:"";
+  }
   function abilityCard(ch,key,ab){
     const c=ab.cast||{}, cost=c.cost||{};
     const meta=[c.targeting&&`施放：${esc(c.targeting)}`,c.range&&`射程 ${esc(c.range)}`,c.radius&&`半径 ${esc(c.radius)}`,c.cast_time&&`前摇 ${esc(c.cast_time)} 秒`].filter(Boolean).join(" · ");
@@ -314,7 +386,9 @@ async function main(){
     const ins=Object.entries(ab.inputs||{});
     return `<div class="card"><h3><span class="slot">${key}</span> ${esc(zh||ab.name)} <span class="sub">${esc(ab.name)} · ${esc(ab.kind||"")}${ab.max_rank?" · "+ab.max_rank+" 级":""}</span></h3>
     <dl class="ab">${meta?`<dt>施放</dt><dd>${meta}</dd>`:""}${c.cooldown?`<dt>冷却</dt><dd>${modelExpr(c.cooldown)} 秒</dd>`:""}${cost.amount?`<dt>消耗</dt><dd>${modelExpr(cost.amount)} ${esc(cost.resource||"")}</dd>`:""}${ins.length?`<dt>情境输入</dt><dd>${ins.map(([k,v])=>`<span class="expr">${esc(k)}</span> ${esc(v)}`).join("；")}</dd>`:""}</dl>
-    ${(ab.events||[]).map(e=>`<div class="ev"><span class="when">${evHead(e)}</span>${e.if?`<span class="cond">条件：${modelExpr(e.if)}</span>`:""}<ul>${(e.do||[]).map(f=>`<li>${effect(f)}</li>`).join("")}</ul></div>`).join("")}
+    ${(v=>v?`<div class="vizrow">${timeline(v)?`<div class="tl"><span class="cap">施放后的时间线（满级）：圆点是瞬时效果，色条是持续效果</span><div class="scroll">${timeline(v)}</div></div>`:""}${rankChart(v)}</div>`:"")((VIZ[ch]||{})[key])}
+    ${triggers(ab)}
+    <details><summary>${(ab.events||[]).length} 个事件的文字明细和公式</summary><div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">${(ab.events||[]).map(e=>`<div class="ev"><span class="when">${evHead(e)}</span>${e.if?`<span class="cond">条件：${modelExpr(e.if)}</span>`:""}<ul>${(e.do||[]).map(f=>`<li>${effect(f)}</li>`).join("")}</ul></div>`).join("")}</div></details>
     ${nn.length?`<p class="sub">最像的技能：${nn.slice(0,3).map(n=>`${esc(n[0])}（${n[1].toFixed(2)}）`).join("，")}</p>`:""}
     ${(ab.assumptions||[]).length||Object.keys(ab.derived||{}).length?`<details><summary>${(ab.assumptions||[]).length} 条假设，${Object.keys(ab.derived||{}).length} 组推导数值</summary><ul>${(ab.assumptions||[]).map(x=>`<li>假设：${esc(x)}</li>`).join("")}${Object.entries(ab.derived||{}).map(([k,v])=>`<li>推导 ${esc(k)}：${esc(v)}</li>`).join("")}</ul></details>`:""}
     </div>`;
@@ -325,7 +399,7 @@ async function main(){
     const st=Object.entries(m.state||{});
     $("modelView").innerHTML=`<div class="card"><h3>${esc(zh.champion_zh||modelCur)}（${esc(zh.title_zh||"")}）</h3>
       <p class="sub">核对结果：资料里 ${ck.numbers} 组数字，${ck.numbers_matched} 组直接出现在模型里，${ck.numbers_derived} 组由模型数字推导，缺失 ${ck.missing}，错误 ${ck.errors}。</p>
-      ${st.length?`<dl class="ab"><dt>状态</dt><dd>${st.map(([k,v])=>`<span class="expr">${esc(k)}</span> ${esc(v.desc||v.kind)}${v.max?`，上限 ${v.max}`:""}${v.duration?`，${v.duration} 秒`:""}`).join("<br>")}</dd></dl>`:""}</div>`
+      ${st.length?`<dl class="ab"><dt>状态</dt><dd>${st.map(([k,v])=>`<span class="expr">${esc(k)}</span> ${esc(v.desc||v.kind)}${v.max?`，上限 ${v.max}`:""}${v.duration?`，${v.duration} 秒`:""}`).join("<br>")}</dd></dl>`:""}${kitCd(modelCur)}</div>`
       +Object.entries(m.abilities).map(([k,ab])=>abilityCard(modelCur,k,ab)).join("");
   }
   const mids=Object.keys(MODELS);
@@ -342,8 +416,23 @@ async function main(){
   $("champlist").innerHTML=ids.map(k=>`<option value="${esc(C[k].zh)}">${esc(C[k].title)} ${k}</option>`).join("");
   function findChamp(q){q=q.trim().toLowerCase(); if(!q) return null; const al=(alias[q]||"").toLowerCase();
     return ids.find(k=>k.toLowerCase()===al||k.toLowerCase()===q||C[k].zh===q||C[k].title===q)||ids.find(k=>k.toLowerCase().startsWith(q)||C[k].zh.includes(q)||C[k].title.includes(q));}
+  const MAP=MS.map||{}, KCOL={Fighter:"var(--k1)",Tank:"var(--k2)",Mage:"var(--k3)",Assassin:"var(--k4)",Marksman:"var(--k5)",Support:"var(--k6)"};
+  $("mapLegend").innerHTML=Object.entries(KCOL).map(([k,c])=>`<span><i style="background:${c}"></i>${CLS[k]}</span>`).join("");
+  function renderMap(){
+    const W=1000,H=540,P=34,px=k=>P+MAP[k][0]*(W-2*P),py=k=>P+MAP[k][1]*(H-2*P);
+    const nn=C[simCur].nn.map(n=>n.id).filter(k=>MAP[k]), hot=new Set([simCur,...nn]);
+    const dot=k=>{const cur=k===simCur,h=hot.has(k);return `<circle data-c="${k}" cx="${px(k)}" cy="${py(k)}" r="${cur?8:h?6:4.5}" fill="${KCOL[MAP[k][2]]||"var(--ink2)"}" opacity="${h?1:.55}" stroke="${cur?"var(--ink)":"var(--surface)"}" stroke-width="${cur?2.5:1}"><title>${esc(C[k].zh)}（${esc(C[k].title)}）· ${CLS[MAP[k][2]]||""}</title></circle>`;};
+    const ly={}; [simCur,...nn].sort((a,b)=>py(a)-py(b)).forEach((k,i,arr)=>{let y=py(k);for(const o of arr.slice(0,i)) if(Math.abs(px(o)-px(k))<110&&y-ly[o]<14) y=ly[o]+14; ly[k]=y;});
+    const lab=k=>{const right=px(k)<W-110;return `<text x="${px(k)+(right?10:-10)}" y="${ly[k]+4}" text-anchor="${right?"start":"end"}" class="v" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px;${k===simCur?"font-size:13.5px":""}">${esc(C[k].zh)}</text>`;};
+    const ks=Object.keys(MAP);
+    $("champMap").innerHTML=`<svg viewBox="0 0 ${W} ${H}" width="${W}" role="img" aria-label="英雄空间地图，当前选中 ${esc(C[simCur].zh)}">
+    ${nn.map(k=>`<line x1="${px(simCur)}" y1="${py(simCur)}" x2="${px(k)}" y2="${py(k)}" stroke="var(--axis)" stroke-width="1.5"/>`).join("")}
+    ${ks.filter(k=>!hot.has(k)).map(dot).join("")}${nn.map(dot).join("")}${dot(simCur)}${nn.map(lab).join("")}${lab(simCur)}</svg>`;
+  }
+  $("champMap").addEventListener("click",e=>{const c=e.target.closest("circle");if(c&&C[c.dataset.c]){simCur=c.dataset.c;simSel=0;$("sq").value="";renderSim();}});
   let simCur="Yasuo", simSel=0;
   function renderSim(){
+    if(MAP[simCur]) renderMap();
     const c=C[simCur], nb=c.nn[simSel];
     $("simTitle").textContent=`和 ${c.zh}（${c.title}）最相似的英雄`;
     $("simList").innerHTML=c.nn.map((n,i)=>`<button type="button" class="simbtn" data-i="${i}" aria-pressed="${i===simSel}">${esc(n.zh)}</button><div class="track" title="相似度 ${n.sim}"><i style="left:0;width:${n.sim*100}%"></i></div><b class="mono">${n.sim.toFixed(2)}</b>`).join("");
