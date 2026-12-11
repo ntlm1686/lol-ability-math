@@ -122,6 +122,8 @@ button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px 
   <div class="card">
     <h3 id="radTitle">谁最像</h3>
     <p class="sub">圆心是英雄 A，其他每个英雄是一个点。<b>离圆心越近越像</b>，距离就是算出来的相似度，没有经过压缩；圆环标的是相似度。方向只用来按官方定位分区，同一区里的左右位置没有含义。点一个英雄把它设为 B。</p>
+    <div class="chips" id="radMode"><button type="button" data-m="build" aria-pressed="true">按技能构造</button><button type="button" data-m="play" aria-pressed="false">按打法</button><button type="button" data-m="both" aria-pressed="false">两者平均</button></div>
+    <p class="sub"><b>技能构造</b>：技能逐个看长得像不像（本项目算出来的）。<b>打法</b>：走哪条路，以及官方给的伤害、坦度、控制、机动、功能五项评分像不像。打法数据是官方的人工评定，不是对局统计。两者经常不一致：机器人和锤石打法几乎一样，技能构造却差得远。</p>
     <p id="radNote" class="warn" hidden></p>
     <div class="legend" id="mapLegend"></div>
     <div class="scroll"><div id="radial" style="min-width:600px"></div></div>
@@ -131,7 +133,7 @@ button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px 
     <p class="sub" id="cmpSub"></p>
     <div class="chips" id="cnn"></div>
     <div class="scroll"><div id="cmpFinger" style="min-width:560px"></div></div>
-    <p class="sub">每行是一项能力，条越长越强；条长按全体英雄的高位水平封顶。“个技能”指 Q W E R 和被动里有几个具备这项能力。</p>
+    <p class="sub">每行是一项能力，条越长越强；条长按全体英雄的高位水平封顶。“个技能”指 Q W E R 和被动里有几个具备这项能力。最后五行是官方的人工评分，其余都是从技能模型里数出来的。</p>
   </div>
   <div class="card">
     <h3>技能逐个对上</h3>
@@ -148,6 +150,10 @@ button.plain{font:inherit;color:var(--ink);background:var(--surface);border:1px 
     <p class="sub">我们按游戏常识写了一套题：18 组公认同类的技能（钩子、全图大招、团控大招……）、13 组公认同类的英雄（射手、开团坦克、形态切换……）和 22 对公认相似的英雄，看工具能不能把同组的排在前面。分数是平均精度：1 表示同组成员全排在最前，随机乱排约为 0.01–0.05。</p>
     <div class="scroll"><table id="benchSum"></table></div>
     <p class="sub" id="benchPairs"></p>
+    <h3>同一套题，三种算法各答得怎么样</h3>
+    <p class="sub">英雄分组用的是官方的细分定位，本质上是按打法归的类；所以“按打法”在钩子辅助、射手这类组上更准，而形态切换、决斗剑客这类靠技能长相认的组，“按技能构造”更准。两种算法回答的是两个不同的问题，平均之后总分并没有更高。打法算法没有用官方细分定位本身，否则等于拿答案对答案。</p>
+    <div class="scroll"><table id="benchThree"></table></div>
+    <div class="scroll"><table id="benchThreePairs"></table></div>
   </div>
   <div class="grid2">
     <div class="card"><h3>各组技能找得多准</h3><div class="rows" id="benchAb"></div></div>
@@ -550,8 +556,8 @@ async function main(){
   }
   function renderCompare(){
     const a=simCur,b=cmpB, row=CMP.sim[CIX[a]], sim=row[CIX[b]]/100, rank=row.filter((v,i)=>i!==CIX[a]&&v>row[CIX[b]]).length+1;
-    $("cmpTitle").innerHTML=`<span class="sideA">${esc(C[a].zh)}</span> 对 <span class="sideB">${esc(C[b].zh)}</span>：相似度 ${sim.toFixed(2)}`;
-    $("cmpSub").textContent=a===b?"同一个英雄。":`在全部 ${ids.length-1} 个其他英雄里，${C[b].zh} 是第 ${rank} 像 ${C[a].zh} 的。和 ${C[a].zh} 最像的（点一下设为 B）：`;
+    $("cmpTitle").innerHTML=`<span class="sideA">${esc(C[a].zh)}</span> 对 <span class="sideB">${esc(C[b].zh)}</span>：技能构造相似度 ${sim.toFixed(2)}，打法相似度 ${(CMP.play[CIX[a]][CIX[b]]/100).toFixed(2)}`;
+    $("cmpSub").textContent=a===b?"同一个英雄。":`${C[a].zh} 走${lanes(a)}，${C[b].zh} 走${lanes(b)}。按技能构造，在全部 ${ids.length-1} 个其他英雄里，${C[b].zh} 是第 ${rank} 像 ${C[a].zh} 的。按技能构造和 ${C[a].zh} 最像的（点一下设为 B）：`;
     $("cnn").innerHTML=C[a].nn.map(n=>`<button type="button" data-b="${n.id}" aria-pressed="${n.id===b}">${esc(n.zh)} ${n.sim.toFixed(2)}</button>`).join("");
     $("cmpFinger").innerHTML=fingerChart(a,b);
     const nameOf=(ch,k)=>(A.find(r=>r.champion===ch&&r.slot===k)||{}).name_zh||(MODELS[ch].abilities[k]||{}).name||k;
@@ -564,12 +570,16 @@ async function main(){
   // the best match each champion has, to tell when a champion simply has no close counterpart
   const BEST=CMP.sim.map((r,i)=>Math.max(...r.filter((_,j)=>j!==i))/100), BMED=[...BEST].sort((x,y)=>x-y)[BEST.length>>1], LONE=0.6;
   const KORD=Object.keys(KCOL), SECT={}; KORD.forEach(k=>SECT[k]=CMP.champs.filter(c=>MAP[c]&&MAP[c][2]===k).sort());
+  let radMode="build";
+  const simRow=a=>{const b=CMP.sim[CIX[a]], p=CMP.play[CIX[a]]; return radMode==="build"?b:radMode==="play"?p:b.map((v,i)=>(v+p[i])/2);};
+  $("radMode").addEventListener("click",e=>{const x=e.target.closest("button");if(!x)return;radMode=x.dataset.m;[...$("radMode").children].forEach(b=>b.setAttribute("aria-pressed",b===x));renderRadial();});
+  const LANE={TOP:"上路",JUNGLE:"打野",MIDDLE:"中路",BOTTOM:"下路",SUPPORT:"辅助"}, lanes=k=>((CMP.play_info[k]||[[]])[0].map(x=>LANE[x]||x).join("、"))||"未知";
   function renderRadial(){
-    const a=simCur, row=CMP.sim[CIX[a]], W=760,H=620,cx=W/2,cy=H/2,R=275, S0=0.85,S1=0.15, rad=v=>R*Math.min(1,Math.max(0.04,(S0-v)/(S0-S1)));
+    const a=simCur, row=simRow(a), W=760,H=620,cx=W/2,cy=H/2,R=275, S0=radMode==="build"?0.85:1.02,S1=0.15, rad=v=>R*Math.min(1,Math.max(0.04,(S0-v)/(S0-S1)));
     const pos={}; KORD.forEach((kc,si)=>{const list=SECT[kc].filter(c=>c!==a), a0=si*Math.PI/3-Math.PI/2, pad=0.07;
       list.forEach((c,i)=>{const th=a0+pad+(Math.PI/3-2*pad)*(i+.5)/list.length, r=rad(row[CIX[c]]/100); pos[c]=[cx+r*Math.cos(th),cy+r*Math.sin(th)];});});
-    const top=C[a].nn.map(n=>n.id).filter(k=>pos[k]), hot=new Set(top); if(pos[cmpB]) hot.add(cmpB);
-    const rings=[0.7,0.6,0.5,0.4,0.3,0.2].map(v=>`<circle cx="${cx}" cy="${cy}" r="${rad(v)}" fill="none" stroke="var(--line)"/><text x="${cx+3}" y="${cy-rad(v)-3}" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px">${v.toFixed(1)}</text>`).join("");
+    const top=Object.keys(pos).sort((p,q)=>row[CIX[q]]-row[CIX[p]]).slice(0,8), hot=new Set(top); if(pos[cmpB]) hot.add(cmpB);
+    const rings=[0.9,0.8,0.7,0.6,0.5,0.4,0.3,0.2].filter(v=>v<S0-0.1).map(v=>`<circle cx="${cx}" cy="${cy}" r="${rad(v)}" fill="none" stroke="var(--line)"/><text x="${cx+3}" y="${cy-rad(v)-3}" style="paint-order:stroke;stroke:var(--surface);stroke-width:3px">${v.toFixed(1)}</text>`).join("");
     const spokes=KORD.map((kc,si)=>{const t=si*Math.PI/3-Math.PI/2, m=t+Math.PI/6;
       return `<line x1="${cx}" y1="${cy}" x2="${cx+(R+8)*Math.cos(t)}" y2="${cy+(R+8)*Math.sin(t)}" stroke="var(--line)"/><text x="${cx+(R+20)*Math.cos(m)}" y="${cy+(R+20)*Math.sin(m)+4}" text-anchor="middle" class="v" style="fill:${KCOL[kc]}">${CLS[kc]}</text>`;}).join("");
     const dot=k=>{const h=hot.has(k), b=k===cmpB; return `<circle data-c="${k}" cx="${pos[k][0].toFixed(1)}" cy="${pos[k][1].toFixed(1)}" r="${b?7:h?6:4}" fill="${KCOL[MAP[k][2]]||"var(--ink2)"}" opacity="${h?1:.5}" stroke="${b?"var(--s2)":"var(--surface)"}" stroke-width="${b?3:1}"><title>${esc(C[k].zh)}（${esc(C[k].title)}）· 相似度 ${(row[CIX[k]]/100).toFixed(2)}</title></circle>`;};
@@ -579,7 +589,7 @@ async function main(){
     ${Object.keys(pos).filter(k=>!hot.has(k)).map(dot).join("")}${[...hot].map(dot).join("")}${[...hot].map(lab).join("")}
     <circle cx="${cx}" cy="${cy}" r="9" fill="${KCOL[(MAP[a]||[])[2]]||"var(--ink2)"}" stroke="var(--ink)" stroke-width="2.5"/><text x="${cx}" y="${cy+24}" text-anchor="middle" class="v" style="font-size:13.5px;paint-order:stroke;stroke:var(--surface);stroke-width:3px">${esc(C[a].zh)}</text></svg>`;
     $("radTitle").textContent=`谁最像 ${C[a].zh}（${C[a].title}）`;
-    const best=BEST[CIX[a]], n=$("radNote"); n.hidden=best>=LONE;
+    const best=BEST[CIX[a]], n=$("radNote"); n.hidden=best>=LONE||radMode!=="build";
     n.textContent=`${C[a].zh} 没有特别像的英雄：和它最像的也只有 ${best.toFixed(2)}（一般英雄的这个数在 ${BMED.toFixed(2)} 左右）。下面的“最像的 8 个”只是矮子里拔高个，不要当真。`;
   }
   $("radial").addEventListener("click",e=>{const c=e.target.closest("circle[data-c]");if(c) setPair(null,c.dataset.c);});
@@ -598,6 +608,10 @@ async function main(){
   if(MS.benchmark){const B=MS.benchmark, b0=B.before, d=B.detail;
     const line=(n,a,b,inv)=>`<tr><td>${n}</td><td class="num">${a}</td><td class="num"><b>${b}</b></td></tr>`;
     $("benchSum").innerHTML="<tr><th>指标</th><th class='num'>第一版</th><th class='num'>现在</th></tr>"+line("同类技能的平均精度",b0.ability_map.toFixed(2),B.ability_map.toFixed(2))+line("同类技能排进前 10 的比例",Math.round(b0.ability_r10*100)+"%",Math.round(B.ability_r10*100)+"%")+line("同类英雄的平均精度",b0.champ_map.toFixed(2),B.champ_map.toFixed(2))+line("同类英雄的平均精度（只看技能，不看定位）",b0.champ_kit_map.toFixed(2),B.champ_kit_map.toFixed(2))+line("公认相似的英雄对，在对方榜上的名次中位数",b0.pairs_median_rank,B.pairs_median_rank);
+    if(d.three&&d.three.play){const T=d.three, cols=["build","play","both"], hd="<th class='num'>按技能构造</th><th class='num'>按打法</th><th class='num'>两者平均</th>";
+      const cell=(vals,i,lowBetter)=>{const best=lowBetter?Math.min(...vals):Math.max(...vals);return `<td class="num">${vals[i]===best?"<b>"+vals[i]+"</b>":vals[i]}</td>`;};
+      $("benchThree").innerHTML=`<tr><th>英雄组（平均精度）</th>${hd}</tr>`+Object.keys(T.build.groups).map(g=>{const v=cols.map(c=>T[c].groups[g]);return `<tr><td>${esc(g)}</td>${v.map((_,i)=>cell(v,i)).join("")}</tr>`;}).join("")+`<tr><td><b>全部组平均</b></td>${cols.map((c,i,a)=>cell(a.map(x=>+T[x].map.toFixed(2)),i)).join("")}</tr>`;
+      $("benchThreePairs").innerHTML=`<tr><th>公认相似的英雄对（在对方榜上排第几）</th>${hd}</tr>`+d.pairs.map((p,k)=>{const v=cols.map(c=>T[c].pairs[k]);return `<tr><td>${esc(C[p[0]]?C[p[0]].zh:p[0])} – ${esc(C[p[1]]?C[p[1]].zh:p[1])}</td>${v.map((_,i)=>cell(v,i,true)).join("")}</tr>`;}).join("")+`<tr><td><b>名次中位数</b></td>${cols.map((c,i,a)=>cell(a.map(x=>T[x].median),i,true)).join("")}</tr>`;}
     const good=d.pairs.filter(p=>p[2]<=5), bad=d.pairs.filter(p=>p[2]>20), nm=k=>C[k]?C[k].zh:k;
     $("benchPairs").textContent=`${d.pairs.length} 对里有 ${good.length} 对互相排进前 5（如 ${good.slice(0,4).map(p=>nm(p[0])+"–"+nm(p[1])).join("、")}）；${bad.length} 对仍排在 20 名以外：${bad.map(p=>`${nm(p[0])}–${nm(p[1])}（第 ${p[2]}）`).join("、")}。第一版的数字是在加入“形态切换”一组和杰斯–豹女、烬–女警两对之前测的；这三项是看到结果后被指出来再补进去的。`;
     const bars=(o,f)=>Object.entries(o).sort((a,b)=>f(b[1])-f(a[1])).map(([k,v])=>`<span>${esc(k)} <span class="sub">${v[v.length-1]}</span></span><div class="track" title="平均精度 ${f(v)}"><i style="left:0;width:${f(v)*100}%"></i></div><b class="mono">${f(v).toFixed(2)}</b>`).join("");

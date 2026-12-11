@@ -298,6 +298,36 @@ def profile_matrix(champs, idx, rows, DD):
     return Z / (np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12)
 
 
+RATINGS = ("damage", "toughness", "control", "mobility", "utility")
+
+
+def play_matrix(champs, raw_dir):
+    """How a champion is played, as far as the data at hand says it: the lanes it is played in and Riot's own 1-3
+    ratings of what it brings (damage, toughness, control, mobility, utility), from the wiki data. This is Riot's
+    judgement, not match statistics. The wiki's subclass ("catcher", "vanguard" ...) is deliberately left out: the
+    benchmark's champion groups are those subclasses, so using them would be marking our own homework.
+    -> (similarity matrix, {champion: {"positions": [...], "ratings": [...]}})"""
+    M = json.load(open(Path(raw_dir) / "meraki_champions.json", encoding="utf-8"))
+    by = {**{v.get("key"): v for v in M.values()}, **M}
+    info = {}
+    for c in champs:
+        m = by.get(c) or {}
+        ar = m.get("attributeRatings") or {}
+        info[c] = {"positions": m.get("positions") or [], "ratings": [ar.get(k, 0) for k in RATINGS],
+                   "reliance": ar.get("abilityReliance", 50), "adaptive": m.get("adaptiveType")}
+    n = len(champs)
+    S = np.eye(n)
+    for i in range(n):
+        for j in range(i + 1, n):
+            a, b = info[champs[i]], info[champs[j]]
+            pa, pb = set(a["positions"]), set(b["positions"])
+            lanes = len(pa & pb) / len(pa | pb) if pa | pb else 0
+            rate = 1 - np.abs(np.array(a["ratings"]) - np.array(b["ratings"])).mean() / 2
+            S[i, j] = S[j, i] = (0.4 * lanes + 0.4 * rate + 0.1 * (1 - abs(a["reliance"] - b["reliance"]) / 100)
+                                 + 0.1 * float(a["adaptive"] == b["adaptive"]))
+    return S, info
+
+
 # Champions whose listed attack range is not the one they play with for most of the game.
 # Kayle is listed as melee (175) but her passive makes her ranged (525) from level 6 on.
 EFFECTIVE_ATTACK_RANGE = {"Kayle": 525}
@@ -386,7 +416,7 @@ def compute(models_dir, out_dir, cfg=CFG):
             MATCH[(i, j)] = pairs
             MATCH[(j, i)] = [(b, a, v) for a, b, v in pairs]
     return {"rows": rows, "features": F, "W": W, "idx": idx, "ability": SIM, "ability_keys": [f'{r["champion"]}/{r["key"]}' for r in rows],
-            "champs": champs, "champ": K, "champ_kit": KK, "parts": PARTS, "match": MATCH, "DD": DD, "AB": AB}
+            "champs": champs, "champ": K, "champ_kit": KK, "play": play_matrix(champs, models_dir.parent / "data" / "raw"), "parts": PARTS, "match": MATCH, "DD": DD, "AB": AB}
 
 
 ZH_WORDS = {
@@ -503,7 +533,9 @@ def main():
         "most_unique": [[ZH.get(champs[i], champs[i]), ZH.get(champs[int(off[i].argmax())]), round(float(nnmax[i]), 2)]
                         for i in np.argsort(nnmax)[:10]],
     }
+    PLAY, PINFO = D["play"]
     np.savez(OUT / "model_sim.npz", ability=SIM, ability_keys=np.array(D["ability_keys"]), champ=K, champ_kit=D["champ_kit"],
+             champ_play=PLAY, champ_both=(K + PLAY) / 2,
              champs=np.array(champs))
     # 2-D map of the champion space: t-SNE on distance = 1 - similarity
     from sklearn.manifold import TSNE
@@ -531,8 +563,14 @@ def main():
                                                       "n": [round(float(x), 3) for x in r["nums"]]}
                       for i, r in enumerate(rows) if len(r["key"]) == 1},
         "champs": champs, "sim": [[int(round(100 * K[i, j])) for j in range(n)] for i in range(n)],
+        "play": [[int(round(100 * PLAY[i, j])) for j in range(n)] for i in range(n)],
+        "play_info": {c: [PINFO[c]["positions"], PINFO[c]["ratings"]] for c in champs},
         "weights": [CFG["w_atom"], CFG["w_num"]], "finger": fingerprints(D),
     }
+    for name in ("伤害", "坦度", "控制", "机动", "功能"):
+        compare["finger"]["dims"].append([name + "（官方评分 1–3）", "", 3])
+    for c in champs:
+        compare["finger"]["values"][c] += PINFO[c]["ratings"]
     json.dump(compare, open(OUT / "compare.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     json.dump({"abilities": ab_nn, "champions": champ_nn, "summary": summary, "map": cmap, "slot_caps": slot_caps, **extra},
               open(OUT / "model_similarity.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))

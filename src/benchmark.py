@@ -79,6 +79,21 @@ def report(D, verbose=True):
     c, sk2 = score(D["champ"], list(D["champs"]), CHAMP_GROUPS)
     k, _ = score(D["champ_kit"], list(D["champs"]), CHAMP_GROUPS)
     champs = list(D["champs"])
+    # the same questions asked of three scores: how the kits are built, how the champions are played, and both
+    three = {"build": D["champ"]}
+    if "champ_play" in D:
+        three.update(play=D["champ_play"], both=D["champ_both"])
+    by = {}
+    for name, S in three.items():
+        g_, _ = score(S, champs, CHAMP_GROUPS)
+        pr = []
+        for x, y in PAIRS:
+            if x in champs and y in champs:
+                i, j = champs.index(x), champs.index(y)
+                s_ = S[i].copy(); s_[i] = -9
+                pr.append(int((s_ > s_[j]).sum()) + 1)
+        by[name] = {"groups": {g: round(v[0], 2) for g, v in g_.items()}, "map": round(float(np.mean([v[0] for v in g_.values()])), 3),
+                    "pairs": pr, "top5": round(float(np.mean([r <= 5 for r in pr])), 3), "median": float(np.median(pr))}
     ranks = []
     for x, y in PAIRS:
         if x in champs and y in champs:
@@ -99,7 +114,10 @@ def report(D, verbose=True):
         if sk or sk2:
             print("基准里有、数据里没有：", sk + sk2)
     print("汇总", {k_: round(float(v), 3) for k_, v in res.items()})
-    res["detail"] = {"abilities": {g: [round(v[0], 2), v[2]] for g, v in a.items()},
+    if verbose:
+        for name, v in by.items():
+            print(name, "英雄组", v["map"], "前5", v["top5"], "中位", v["median"], v["groups"], v["pairs"])
+    res["detail"] = {"three": by, "abilities": {g: [round(v[0], 2), v[2]] for g, v in a.items()},
                      "champions": {g: [round(c[g][0], 2), round(k[g][0], 2), c[g][2]] for g in c}, "pairs": ranks}
     return res
 
