@@ -275,10 +275,17 @@ def profile_matrix(champs, idx, rows, DD):
     return Z / (np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12)
 
 
+# Champions whose listed attack range is not the one they play with for most of the game.
+# Kayle is listed as melee (175) but her passive makes her ranged (525) from level 6 on.
+EFFECTIVE_ATTACK_RANGE = {"Kayle": 525}
+
+
 def compute(models_dir, out_dir, cfg=CFG):
     """-> dict with the ability rows, the ability similarity matrix and the champion matrices"""
     models_dir, out_dir = Path(models_dir), Path(out_dir)
     DD = json.load(open(models_dir.parent / "data" / "raw" / "ddragon_en.json", encoding="utf-8"))["data"]
+    for c, r in EFFECTIVE_ATTACK_RANGE.items():
+        DD[c]["stats"]["attackrange"] = r
     AB = json.load(open(out_dir / "abilities.json", encoding="utf-8"))["abilities"]
     TEXT = {(r["champion"], r["slot"]): r.get("text") or "" for r in AB}
     RANGE = {(r["champion"], r["slot"]): r.get("range") for r in AB}
