@@ -234,6 +234,10 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <p class="sub">条的长度是“同样定位的英雄具备这种能力”的估计概率。<span id="dsTest"></span></p>
     <div class="scroll"><table id="dsCaps"></table></div>
     <div id="dsWarn"></div>
+    <h3>拼一套技能组草稿</h3>
+    <p class="sub">按上面的定位和“要 / 不要”，从现有技能里挑五个（每个键一个，来自五个不同的英雄），让它们合起来正好具备你要的能力、不带你不要的，并尽量选同定位、同为近战或远程、不依赖原英雄其他技能的。这是一份由先例拼成的初稿，不是发明：每个形状和数值都是已经上线过的。<span id="dsKitTest"></span></p>
+    <div class="controls"><button type="button" id="dsAgain">换一套</button><span class="sub" id="dsKitNote"></span></div>
+    <div class="scroll"><table id="dsKit"></table></div>
     <div class="grid2">
       <div><h3>各键位的数值区间</h3><p class="sub">中间是中位数，括号里是十分之一到十分之九的范围。伤害是满级技能打在固定面板上的参考值。<span id="dsNumNote"></span></p><div class="scroll"><table id="dsNums"></table></div></div>
       <div><h3>最接近的现有英雄</h3><p class="sub">按定位和所选能力找。<span id="dsPreNote"></span></p><div id="dsPre"></div></div>
@@ -372,7 +376,7 @@ function cdPanel(slot,d,ymax,w){
 }
 
 async function main(){
-  const [A,S,SIM,MD,MS,CMP,CB,NC]=await Promise.all(["abilities.json","stats.json","similar.json","models.json","model_similarity.json","compare.json","combo.json","newchamp.json"].map(f=>fetch(f).then(r=>r.json())));
+  const [A,S,SIM,MD,MS,CMP,CB,NC,DK]=await Promise.all(["abilities.json","stats.json","similar.json","models.json","model_similarity.json","compare.json","combo.json","newchamp.json","designkit.json"].map(f=>fetch(f).then(r=>r.json())));
   $("lede").textContent=`把每个技能写成“类别 + 标签 + 冷却曲线 + 伤害公式”，然后做统计和预测。数据版本 ${S.patch}。`;
   $("tiles").innerHTML=[[S.counts.champions,"英雄"],[S.counts.abilities,"技能（含被动）"],[S.counts.with_formula,"有伤害公式的技能"],[Object.keys(S.tag_total).length,"种标签"]].map(t=>`<div class="tile"><b>${t[0]}</b><span>${t[1]}</span></div>`).join("");
   $("example").innerHTML=HEAD(false)+A.filter(a=>a.champion==="Darius").map(a=>row(a,false)).join("");
@@ -719,7 +723,7 @@ async function main(){
     const DS=NC.design, zhn=k=>NC.zh[k]||k, pc=v=>Math.round(v*100)+"%";
     const CLZ={Fighter:"战士",Tank:"坦克",Mage:"法师",Assassin:"刺客",Marksman:"射手",Support:"辅助"}, LNZ={TOP:"上路",JUNGLE:"打野",MIDDLE:"中路",BOTTOM:"下路",SUPPORT:"辅助"}, RTZ=["伤害","坦度","控制","机动","功能"];
     const CPZ={mobility:"自身位移",long_move:"远距离位移",hard_cc:"硬控",soft_cc:"软控",displace:"强制移动敌人",helps_ally:"帮队友",self_sustain:"自我回复 / 护盾",steroid:"自我强化",tough:"减伤 / 免疫",stealth:"隐身",on_attack:"普攻特效",aoe_damage:"范围伤害",single_damage:"单体伤害",summons:"召唤物 / 陷阱",execute:"斩杀",pct_hp:"百分比生命伤害",debuff:"削弱敌人",global:"全图技能",resets:"刷新 / 返还冷却",engage:"冲进去控人",catch:"远程抓单",aoe_cc_ult:"团控大招",melee:"近战",ranged:"远程"}, cz=k=>CPZ[k]||k;
-    const ds={p:"Fighter",s:"",melee:true,lanes:new Set(["TOP"]),rt:[2,2,1,2,1],over:{},from:""};
+    const ds={p:"Fighter",s:"",melee:true,lanes:new Set(["TOP"]),rt:[2,2,1,2,1],over:{},from:"",ban:new Set(),kit:[]};
     const X=()=>[...DS.classes.map(t=>+(t===ds.p||t===ds.s)),...DS.classes.map(t=>+(t===ds.p)),+ds.melee,...DS.lanes.map(l=>+ds.lanes.has(l)),...ds.rt.map(v=>v/3)];
     const prob=x=>DS.coef.map((c,j)=>1/(1+Math.exp(-(DS.intercept[j]+c.reduce((a,v,i)=>a+v*x[i],0)))));
     const chips=(id,opts,cur,multi)=>{$(id).innerHTML=opts.map(([v,t])=>`<button type="button" data-v="${v}" aria-pressed="${multi?cur.has(v):String(cur)===String(v)}">${t}</button>`).join("");};
@@ -744,6 +748,23 @@ async function main(){
           ${truth?`<td>${truth[j]?"有":"<span class='sub'>没有</span>"}${(P[j]>0.5)===!!truth[j]?"":" <span class='sideB'>猜错</span>"}</td>`:""}
           <td>${keys}${tot>=6?"":' <span class="sub">（不分定位）</span>'}</td><td class="sub">${pick.map(e=>`${esc(zhn(e[0]))} ${slotName(top)}「${esc(e[1])}」`).join("、")}</td><td class="sub">${relz}</td></tr>`;}).join("");
       $("dsFromNote").textContent=ds.from?`正在用 ${zhn(ds.from)}（${DS.champions[ds.from].year} 年的技能组）的定位：${DS.caps.length} 种能力里，按定位猜对 ${right} 种。注意它自己也在学习数据里，这里只是演示，真正的回测数字见下面的说明。`:"";
+      // a draft kit: the same search as src/design_kit.py assemble()
+      if(DK){
+        const pool=DK.pool, Wt=DK.weights, n=DS.caps.length, w=want.map(Number), ban=new Set([...ds.ban, ...(ds.from?[ds.from]:[])]);
+        const fits={}; for(const sl of "PQWER") fits[sl]=pool.map((a,i)=>i).filter(i=>!ban.has(pool[i].c)&&(sl==="P"||sl==="R"?pool[i].s===sl:"QWE".includes(pool[i].s)));
+        const own=pool.map(a=>Wt.cls*(a.cls===ds.p)+Wt.reach*(a.melee===+ds.melee)-Wt.coupled*a.coupled);
+        const score=pk=>{const got=new Array(n).fill(0); let v=0; for(const i of pk){v+=own[i]; for(const j of pool[i].caps) got[j]++;} for(let j=0;j<n;j++) v+=w[j]?(got[j]?1:0):-Wt.unwanted*got[j]; return v;};
+        const pick={};
+        for(const sl of "RQWEP"){let best=null,bv=-1e9; const cur=Object.values(pick); for(const i of fits[sl]){if(cur.some(k=>pool[k].c===pool[i].c))continue; const v=score([...cur,i]); if(v>bv+1e-9){best=i;bv=v;}} pick[sl]=best;}
+        for(let pass=0;pass<6;pass++){let ch=false; for(const sl of "RQWEP"){const others=Object.entries(pick).filter(e=>e[0]!==sl).map(e=>e[1]); let best=pick[sl],bv=score(Object.values(pick)); for(const i of fits[sl]){if(i===pick[sl]||others.some(k=>pool[k].c===pool[i].c))continue; const v=score([...others,i]); if(v>bv+1e-9){best=i;bv=v;}} if(best!==pick[sl]){pick[sl]=best;ch=true;}} if(!ch)break;}
+        ds.kit=[..."PQWER"].map(sl=>pool[pick[sl]]).filter(Boolean);
+        const got=new Set(ds.kit.flatMap(a=>a.caps)), miss=DS.caps.filter((k,j)=>w[j]&&!got.has(j)), extra=DS.caps.filter((k,j)=>!w[j]&&got.has(j));
+        $("dsKit").innerHTML=`<tr><th>键</th><th>像谁的哪个技能</th><th>它带来的能力</th><th>形状</th></tr>`+[..."PQWER"].map(sl=>{const a=pool[pick[sl]]; if(!a) return ""; const ab=MODELS[a.c]&&MODELS[a.c].abilities[a.s];
+          return `<tr><td><span class="slot">${sl==="P"?"被动":sl}</span></td><td><b>${esc(zhn(a.c))}</b> 的 ${a.s==="P"?"被动":a.s}「${esc(a.name)}」<div class="sub">${CLZ[a.cls]} · ${a.melee?"近战":"远程"}${a.coupled?` · 和原英雄的其他技能有 ${a.coupled} 处联动，单拿出来要改`:""}</div></td><td>${a.caps.map(j=>`<span class="tag" style="${w[j]?"":"opacity:.5;text-decoration:line-through"}">${cz(DS.caps[j])}</span>`).join("")||"<span class='sub'>—</span>"}</td><td>${ab?shape(a.c,a.s,ab,"var(--accent)"):""}</td></tr>`;}).join("");
+        $("dsKitNote").textContent=(miss.length?`没能凑齐：${miss.map(cz).join("、")}。`:"你要的能力都凑齐了。")+(extra.length?`多带了你没要的：${extra.map(cz).join("、")}（表里划掉的）。`:"")+(ds.ban.size?` 已排除 ${ds.ban.size} 个用过的英雄。`:"");
+        const tk=DK.tests["2019"];
+        $("dsKitTest").textContent=` 回测：给 2019 年以后的 ${tk.n} 个英雄各自的定位和真实能力清单，只用更早的技能来拼。${tk.valid} 套全部通过校验，${tk.runs} 套能在模拟器里跑完连招；在搜索没用到的细节特征上，草稿和本尊的相似度平均 ${tk.draft.toFixed(2)}，最接近的老英雄是 ${tk.nearest.toFixed(2)}，随机一个同定位老英雄是 ${tk.random.toFixed(2)}，事后才知道的最佳老英雄是 ${tk.oracle.toFixed(2)}。前提是能力清单给对了。`;
+      }
       // rare and common pairs among what was chosen
       const have=new Set(DS.caps.filter((k,j)=>want[j])); have.add(ds.melee?"melee":"ranged");
       const rare=NC.gaps.rare.filter(g=>have.has(g.a)&&have.has(g.b)&&g.actual/g.expected<0.5).slice(0,4);
@@ -760,12 +781,13 @@ async function main(){
       $("dsPreNote").textContent=`回测：给 2019 年以后的 ${tp.n} 个英雄各自的定位和真实能力，只在更早的英雄里找先例，找出的 5 个里平均有 ${(tp.overlap5*5).toFixed(1)} 个也在综合相似度的前 5（随机是 ${(tp.chance*5).toFixed(1)} 个）。`;
     }
     const sel=$("dsFrom"); sel.innerHTML+=Object.keys(DS.champions).sort((a,b)=>zhn(a).localeCompare(zhn(b),"zh")).map(c=>`<option value="${c}">${esc(zhn(c))}</option>`).join("");
-    sel.addEventListener("change",()=>{ds.from=sel.value; ds.over={}; if(ds.from){const v=DS.champions[ds.from].x, n=DS.classes.length; ds.p=DS.classes[v.slice(n,2*n).indexOf(1)]||ds.p; ds.s=DS.classes.find((t,i)=>v[i]&&t!==ds.p)||""; ds.melee=!!v[2*n]; ds.lanes=new Set(DS.lanes.filter((l,i)=>v[2*n+1+i])); ds.rt=v.slice(2*n+6,2*n+11).map(r=>Math.max(1,Math.min(3,Math.round(r*3))));} draw();});
-    const touch=()=>{ds.from="";sel.value="";};
+    sel.addEventListener("change",()=>{ds.from=sel.value; ds.over={}; ds.ban=new Set(); if(ds.from){const v=DS.champions[ds.from].x, n=DS.classes.length; ds.p=DS.classes[v.slice(n,2*n).indexOf(1)]||ds.p; ds.s=DS.classes.find((t,i)=>v[i]&&t!==ds.p)||""; ds.melee=!!v[2*n]; ds.lanes=new Set(DS.lanes.filter((l,i)=>v[2*n+1+i])); ds.rt=v.slice(2*n+6,2*n+11).map(r=>Math.max(1,Math.min(3,Math.round(r*3))));} draw();});
+    const touch=()=>{ds.from="";sel.value="";ds.ban=new Set();};
+    $("dsAgain").addEventListener("click",()=>{ds.kit.forEach(a=>ds.ban.add(a.c));draw();});
     const on=(id,f)=>$(id).addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;f(b.dataset.v,b);draw();});
     on("dsP",v=>{touch();ds.p=v;if(ds.s===v)ds.s="";ds.over={};}); on("dsS",v=>{touch();ds.s=v;}); on("dsM",v=>{touch();ds.melee=v==="1";});
     on("dsL",v=>{touch();ds.lanes.has(v)?ds.lanes.delete(v):ds.lanes.add(v);}); on("dsR",(v,b)=>{touch();ds.rt[+b.parentNode.dataset.r]=+v;});
-    on("dsCaps",(v,b)=>{ds.over[b.parentNode.dataset.k]=v==="1";});
+    on("dsCaps",(v,b)=>{ds.over[b.parentNode.dataset.k]=v==="1";ds.ban=new Set();});
     draw();
   }
   {const d=(MS.benchmark||{}).detail||{}, h=d.three&&d.three.all&&d.three.all.held, b=d.three&&d.three.build; if(h) $("heldNote").textContent=`更诚实的算法是留一法：每一对都用“在其余各对上表现最好的权重”来排，这样综合分排进前 5 的比例是 ${Math.round(h.top5*100)}%、前 10 是 ${Math.round(h.top10*100)}%、平均名次 ${h.mean}；只看技能构造分别是 ${Math.round(b.top5*100)}%、${Math.round(b.top10*100)}%、${b.mean}。也就是说，综合分的真实好处主要在于把差得很远的那几对拉近，而不是把更多对子送进前 5。`;}
