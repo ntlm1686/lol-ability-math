@@ -69,7 +69,9 @@ CROSS_FRESH3 = [("legion_commander", "Darius"), ("viper", "Cassiopeia"), ("death
 # to LoL champions" and its replies (ultimates called copies of each other), the "Dota 2 but League Heroes" mod.
 # Only gameplay comparisons, and only pairs that are in none of the sets above. Written before the summon-damage change
 # and before any score for them was seen; scored once, together with the fourth set.
-CROSS_CONSENSUS = [("gyrocopter", "Corki"), ("naga_siren", "Nami"), ("medusa", "Cassiopeia"), ("monkey_king", "MonkeyKing"),
+# Monkey King / Wukong and Naga Siren / Nami were in this list at first; they were taken out after scoring, because the
+# two kits share a theme and not mechanics (the user's review) - the totals with them are on the page.
+CROSS_CONSENSUS = [("gyrocopter", "Corki"), ("medusa", "Cassiopeia"),
                    ("dragon_knight", "Shyvana"), ("tidehunter", "Amumu"), ("treant", "Amumu"), ("riki", "Shaco"),
                    ("alchemist", "Singed"), ("ursa", "Warwick"), ("grimstroke", "Hwei")]
 CROSS_FRESH2 = [("bane", "Malzahar"), ("faceless_void", "Bard"), ("centaur", "Hecarim"), ("marci", "LeeSin"), ("pangolier", "Rammus"),
