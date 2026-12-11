@@ -220,6 +220,14 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
   <h2>为新英雄做准备</h2>
   <p>要预测或设计新英雄，先得知道这套工具在“没见过的英雄”上有多可靠。这里的每一项都按时间检验：只用某一年之前的技能组学规律，再拿之后出的英雄来对答案。“技能组年份”指现在这套技能是哪年定下的：发布年份，重做过的按重做年份（<span id="ncRework"></span> 个重做是凭记忆手工列的，肯定不全）。</p>
   <div class="card">
+    <h3>新英雄的技能组一公布，能猜出它是什么英雄吗</h3>
+    <p class="sub">只看技能组（每种能力有几个技能带、单个技能和招牌小连招在模拟器里做了什么、基础面板），猜它的主定位、最可能走哪条路、官方五项评分（低 / 中 / 高）。按时间检验：只用某年以前的英雄学，去猜之后出的英雄。基线是一律猜最常见的答案。</p>
+    <div class="scroll"><table id="rpTest"></table></div>
+    <h3>2019 年以后的英雄，逐个看</h3>
+    <p class="sub">都是只用 2019 年以前的英雄学出来再猜的，猜之前没见过它们。</p>
+    <div class="scroll"><table id="rpHeld"></table></div>
+  </div>
+  <div class="card">
     <h3>设计台：先定位，再看技能组该长什么样</h3>
     <p class="sub">填上新英雄的设计定位，工具按现有 171 套技能组的规律给出：这类英雄通常具备哪些能力、每种能力一般放在哪个键、各键位的冷却和伤害落在什么区间、现有英雄里谁最接近。能力可以点“要 / 不要”自己改，下面的先例和少见组合提醒会跟着变。也可以套用一个现有英雄的定位，看工具猜得准不准。</p>
     <div class="dsgrid">
@@ -734,6 +742,13 @@ async function main(){
     const CAPZ={mobility:"位移",long_move:"远距离位移",hard_cc:"硬控",soft_cc:"软控",displace:"强制移动敌人",helps_ally:"帮队友",self_sustain:"自我回复",steroid:"自我强化",tough:"减伤 / 免疫",stealth:"隐身",summons:"召唤物",execute:"斩杀",pct_hp:"百分比生命伤害",debuff:"削弱敌人",global:"全图技能",resets:"刷新 / 返还冷却",engage:"冲进去控人",catch:"远程抓单",aoe_cc_ult:"团控大招",melee:"近战",ranged:"远程"}, cz=k=>CAPZ[k]||k;
     $("ncGaps").innerHTML=`<tr><th>组合</th><th class="num">按比例应有</th><th class="num">实际</th><th>是谁</th></tr>`+NC.gaps.rare.slice(0,10).map(g=>`<tr><td>${cz(g.a)} + ${cz(g.b)}</td><td class="num">${g.expected}</td><td class="num"><b>${g.actual}</b></td><td class="sub">${g.who.map(zhn).map(esc).join("、")}${g.actual>g.who.length?" 等":""}</td></tr>`).join("")+
       `<tr><td class="sub" colspan="4">反过来，最常绑在一起的：${NC.gaps.common.slice(0,5).map(g=>`${cz(g.a)} + ${cz(g.b)}（${g.lift} 倍）`).join("，")}</td></tr>`;
+  }
+  if(NC&&NC.role){
+    const RP=NC.role, zhn=k=>NC.zh[k]||k, pc=v=>Math.round(v*100)+"%", CLZ={Fighter:"战士",Tank:"坦克",Mage:"法师",Assassin:"刺客",Marksman:"射手",Support:"辅助"}, LNZ={TOP:"上路",JUNGLE:"打野",MIDDLE:"中路",BOTTOM:"下路",SUPPORT:"辅助"}, RTZ=["伤害","坦度","控制","机动","功能"], LV=["无","低","中","高"];
+    $("rpTest").innerHTML=`<tr><th>拿哪些英雄来考</th><th class="num">学 / 考</th><th class="num">主定位猜中</th><th class="num">前两个里有</th><th class="num">最可能的路猜中</th><th class="num">五项评分逐项猜中</th></tr>`+Object.entries(RP.tests).map(([y,t])=>`<tr><td>${y} 年及以后</td><td class="num">${t.train} / ${t.test}</td><td class="num"><b>${pc(t.class)}</b> <span class="sub">基线 ${pc(t.class_base)}</span></td><td class="num">${pc(t.class_top2)}</td><td class="num"><b>${pc(t.lane)}</b> <span class="sub">基线 ${pc(t.lane_base)}</span></td><td class="num"><b>${pc(t.rating)}</b> <span class="sub">基线 ${pc(t.rating_base)}</span></td></tr>`).join("")+
+      `<tr><td class="sub" colspan="6">2019 年起各项评分：${RTZ.map((n,i)=>`${n} ${pc(RP.tests["2019"].rating_each[i])}（基线 ${pc(RP.tests["2019"].rating_each_base[i])}）`).join("，")}。机动最难猜。</td></tr>`;
+    const ok=(a,b)=>a===b?"":"sideB";
+    $("rpHeld").innerHTML=`<tr><th>英雄</th><th>猜的主定位</th><th>实际</th><th>猜的路</th><th>实际</th><th>猜的评分（${RTZ.join(" / ")}）</th><th>实际</th></tr>`+Object.entries(RP.held).sort((a,b)=>b[1].year-a[1].year).map(([c,h])=>`<tr><td>${esc(zhn(c))} <span class="sub">${h.year}</span></td><td class="${ok(h.class[0][0],h.true_class)}">${CLZ[h.class[0][0]]} <span class="sub">${pc(h.class[0][1])}</span></td><td>${CLZ[h.true_class]}</td><td class="${h.true_lanes.includes(h.lanes[0][0])?"":"sideB"}">${LNZ[h.lanes[0][0]]}</td><td>${h.true_lanes.map(l=>LNZ[l]).join("、")}</td><td class="mono">${h.rating.map((v,i)=>`<span class="${v===h.true_rating[i]||!h.true_rating[i]?"":"sideB"}">${LV[v]}</span>`).join(" ")}</td><td class="mono">${h.true_rating.map(v=>LV[v]).join(" ")}</td></tr>`).join("")+`<tr><td colspan="7" class="sub">橙色是猜错的。“无”表示资料里没有这一项评分，不计入统计。</td></tr>`;
   }
   if(NC&&NC.design){
     const DS=NC.design, zhn=k=>NC.zh[k]||k, pc=v=>Math.round(v*100)+"%";
