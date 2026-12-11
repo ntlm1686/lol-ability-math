@@ -1,0 +1,157 @@
+{
+ "champion": "Aurora",
+ "state": {
+  "abjuration": {"kind": "stack", "on": "target", "max": 3, "duration": 4, "desc": "Spirit Abjuration 层数，再次施加时刷新"},
+  "spirits": {"kind": "stack", "on": "self", "max": 4, "duration": 4, "desc": "跟随的灵体数量；再次驱灵会刷新所有灵体"},
+  "hex": {"kind": "mark", "on": "target", "duration": 3.5, "desc": "Q 的诅咒标记"},
+  "recently_damaged": {"kind": "timer", "on": "target", "duration": 3, "desc": "3 秒内对该英雄造成过伤害"},
+  "invisible": {"kind": "timer", "on": "self", "duration": null, "desc": "W 的隐身剩余时间，数值为秒（1–1.6，按技能等级）"},
+  "realm_hopper": {"kind": "buff", "on": "self", "duration": 4, "desc": "Realm Hopper：幽灵状态并获得移速（W 给 4 秒，R 给 3.5 秒）"},
+  "rift": {"kind": "entity", "duration": null, "desc": "R 留下的圆形裂隙，数值为持续秒数（1.75/2.5/3.25）"},
+  "border_slow": {"kind": "timer", "on": "target", "duration": null, "desc": "敌人撞到裂隙边界的减速剩余时间，数值为秒（1.5/1.75/2）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Spirit Abjuration", "kind": "passive",
+   "inputs": {"is_champion": "目标是否为英雄（1/0）"},
+   "events": [
+    {"when": "damage_dealt", "desc": "造成伤害的普攻和技能各叠一层", "do": [
+      {"type": "state", "op": "add", "name": "abjuration", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "abjuration", "do": [
+      {"type": "state", "op": "clear", "name": "abjuration"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(0.025 + 0.02 * AP / 100) * t_max_hp", "no_proc": true}
+    ]},
+    {"when": "state_max", "state": "abjuration", "if": "is_champion", "do": [
+      {"type": "state", "op": "add", "name": "spirits", "amount": "1"}
+    ]},
+    {"when": "tick", "state": "spirits", "every": 1, "do": [
+      {"type": "heal", "to": "self", "amount": "spirits * (lerp_level(3, 20) + 0.02 * AP)"}
+    ]}
+   ],
+   "assumptions": [
+    "3→20 按 1–18 级线性插值；资料里的“每跳最多 12–80 + 8% AP”就是 4 个灵体时的数值",
+    "对野怪伤害上限 100–270 未建模",
+    "被动伤害标记为不再叠层（否则会自己触发自己），资料没有明确说明",
+    "灵体持续时间取“与层数相同的持续时间”即 4 秒"
+   ]
+  },
+  "Q": {
+   "name": "Twofold Hex", "kind": "active", "max_rank": 5,
+   "inputs": {"extra_bolts": "除第一道之外，还有几道回收的能量穿过同一个敌人"},
+   "cast": {"targeting": "direction", "width": 210, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[9, 8.5, 8, 7.5, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[45, 70, 95, 120, 145] + 0.4 * AP"},
+      {"type": "state", "op": "set", "name": "hex"}
+    ]},
+    {"when": "recast", "if": "hex", "window": [0.1, 3.5], "desc": "从所有被标记的目标身上收回能量，每道能量对穿过的所有敌人造成伤害；标记到期时自动触发", "do": [
+      {"type": "state", "op": "clear", "name": "hex"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "(1 + 0.2 * extra_bolts) * (1 + 0.5 * (1 - t_hp_pct)) * ([45, 70, 95, 120, 145] + 0.4 * AP)"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Magic Damage": "最低伤害 × 150%（已损生命值增幅达到上限 50%）",
+    "Subsequent Bolt Minimum Magic Damage": "最低伤害 × 20%",
+    "Subsequent Bolt Maximum Magic Damage": "最低伤害 × 20% × 150%"
+   },
+   "assumptions": [
+    "0%→50% 增幅按目标已损生命值比例线性计算，在 100% 已损时达到上限；资料没给达到上限的比例",
+    "资料的两个宽度 210 / 90 和两个速度 1600 / 2000 取作第一段 / 回收能量；没给射程",
+    "对小兵 40%、对野怪 50% 伤害未建模",
+    "命中时间只算了 0.25 秒施法前摇；回收能量的飞行时间没算"
+   ]
+  },
+  "W": {
+   "name": "Across the Veil", "kind": "active", "max_rank": 5,
+   "inputs": {"is_champion": "被击杀的是否为敌方英雄（1/0）", "dash_completed": "跳跃是否完成而没有被打断（1/0）"},
+   "cast": {"targeting": "direction", "speed": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[22, 21, 20, 19, 18]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "speed": 350},
+      {"type": "lock", "what": ["Q", "W", "E", "R", "summoner_spells", "items"], "duration": null}
+    ]},
+    {"when": "custom", "if": "dash_completed", "desc": "跳跃完成时", "do": [
+      {"type": "state", "op": "set", "name": "invisible", "amount": "[1, 1.15, 1.3, 1.45, 1.6]"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": "[1, 1.15, 1.3, 1.45, 1.6]"},
+      {"type": "state", "op": "set", "name": "realm_hopper"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 4}
+    ]},
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "set", "name": "recently_damaged"}
+    ]},
+    {"when": "kill", "if": "is_champion and recently_damaged", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "W", "amount": "0"}
+    ]}
+   ],
+   "assumptions": [
+    "资料没给跳跃距离和用时（只有速度 350），所以完成时刻用 custom 触发器，锁定时长写 null",
+    "隐身时长同时写进计时状态 invisible 的数值里（校验器不读取 duration 字段）",
+    "跳跃被打断时不会获得隐身；是否仍获得 Realm Hopper 资料没说明，这里按都不获得处理",
+    "普攻在前摇结束时打破隐身，未建模"
+   ]
+  },
+  "E": {
+   "name": "The Weirding", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 175, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[15, 14, 13, 12, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 110, 150, 190, 230] + 0.7 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.8", "duration": 1, "decay": "前 0.15 秒保持，之后衰减"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "目标方向的反方向", "distance": 250, "speed": "150 + 2.0 * MS"},
+      {"type": "lock", "what": ["Q", "W", "E", "R", "summoner_spells", "items"], "duration": null}
+    ]}
+   ],
+   "assumptions": [
+    "资料没给射程；后跳期间无法使用技能，时长取决于冲刺速度（150 + 200% 移速），写 null",
+    "被禁锢或缚地时可以施放但不会后跳，未建模"
+   ]
+  },
+  "R": {
+   "name": "Between Worlds", "kind": "active", "max_rank": 3,
+   "inputs": {"hopper_ms": "Realm Hopper 的移速加成（按 W 的等级 20–40%，未学 W 时 15%）"},
+   "cast": {"targeting": "direction", "radius": 700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 120, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "duration": 0.4},
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": 0.4, "note": "免疫位移"}
+    ]},
+    {"when": "after", "t": 0.4, "do": [
+      {"type": "state", "op": "set", "name": "realm_hopper"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 3.5},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "hopper_ms", "duration": 3.5},
+      {"type": "spawn", "entity": "rift", "at": "身前 425 单位处"},
+      {"type": "state", "op": "set", "name": "rift", "amount": "[1.75, 2.5, 3.25]"}
+    ]},
+    {"when": "hit", "t": 0.4, "window": [0.4, 1.15], "desc": "冲击波在 0.75 秒内向外扩张", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[175, 275, 375] + 0.7 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 2}
+    ]},
+    {"when": "custom", "if": "rift", "desc": "敌人撞到裂隙边界（离开碰撞范围后才能再次触发）", "do": [
+      {"type": "state", "op": "set", "name": "border_slow", "amount": "[1.5, 1.75, 2]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.5", "duration": "[1.5, 1.75, 2]"}
+    ]},
+    {"when": "custom", "if": "rift", "desc": "阿萝拉自己撞到裂隙边界", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "裂隙正对面的一侧", "duration": 0.4},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.4},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 0.4}
+    ]},
+    {"when": "recast", "if": "rift", "window": [1.4, 99], "desc": "提前关闭裂隙；阿萝拉死亡、进入复活状态或离开范围时也会立刻关闭", "do": [
+      {"type": "state", "op": "clear", "name": "rift"}
+    ]}
+   ],
+   "assumptions": [
+    "裂隙持续时间和边界减速时长写在对应状态的数值里（校验器不读取 duration 字段）",
+    "裂隙持续时间从释放冲击波（0.4 秒）起算还是从冲击波扩张结束（1.15 秒）起算，资料没说明，这里按 0.4 秒",
+    "再次施放窗口 = 0.4 秒跳跃 + 冲击波释放后 1 秒 = 1.4 秒起，上限 99 只表示“裂隙存在期间”",
+    "R 给的 Realm Hopper 的移速数值来自 W，用输入 hopper_ms 传入；状态 realm_hopper 的时长写的是 W 的 4 秒，R 实际是 3.5 秒",
+    "资料没给跳跃距离；撞到边界没有对应触发器，用了两个 custom"
+   ]
+  }
+ }
+}

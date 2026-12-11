@@ -1,0 +1,123 @@
+{
+ "champion": "Rakan",
+ "state": {
+  "feather_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动护盾的冷却：1 级 40 秒，每级减 1.5 秒，18 级 14.5 秒"},
+  "quill_zone": {"kind": "entity", "duration": 3, "desc": "Q 命中英雄/史诗野怪后在 Rakan 周围出现的治疗圈"},
+  "dance_recast": {"kind": "timer", "on": "self", "duration": 5, "desc": "E 可以再次施放的时间"},
+  "quickness": {"kind": "buff", "on": "self", "duration": 4, "desc": "R 的冲刺状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Fey Feathers", "kind": "passive",
+   "inputs": {"target_is_champion": "普攻目标是敌方英雄", "champions_hit": "这次技能命中的敌方英雄数"},
+   "events": [
+    {"when": "expire", "state": "feather_cd", "desc": "冷却结束：获得护盾，护盾存在到被打破为止", "do": [
+      {"type": "shield", "to": "self", "amount": "lerp_level(30, 225) + 0.95 * AP"},
+      {"type": "state", "op": "set", "name": "feather_cd"}
+    ]},
+    {"when": "custom", "desc": "脱离战斗 5 秒：剩余的护盾补满", "do": [
+      {"type": "shield", "to": "self", "amount": "lerp_level(30, 225) + 0.95 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "target_is_champion", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "1"}
+    ]},
+    {"when": "ability_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "1 * champions_hit"}
+    ]}
+   ],
+   "assumptions": ["30→225 随等级按 1–18 级线性插值",
+                   "冷却从什么时候开始计（获得护盾时还是护盾被打破时）资料没说，这里按获得护盾时",
+                   "“情人跃”（和 Xayah 一起回城）未建模"]
+  },
+  "Q": {
+   "name": "Gleaming Quill", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_big": "命中的是敌方英雄或史诗野怪"},
+   "cast": {"targeting": "direction", "range": 900, "width": 130, "speed": 1850, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[45, 45, 45, 45, 45]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[70, 115, 160, 205, 250] + 0.7 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_big", "do": [
+      {"type": "spawn", "entity": "quill_zone", "at": "self"},
+      {"type": "state", "op": "set", "name": "quill_zone"}
+    ]},
+    {"when": "expire", "state": "quill_zone", "desc": "3 秒后自动治疗", "do": [
+      {"type": "heal", "to": "self_and_allied_champions_in_area", "amount": "lerp_level(40, 210) + 0.55 * AP"}
+    ]},
+    {"when": "custom", "if": "quill_zone", "desc": "友方英雄走进治疗圈：立刻治疗", "do": [
+      {"type": "heal", "to": "self_and_allied_champions_in_area", "amount": "lerp_level(40, 210) + 0.55 * AP"},
+      {"type": "state", "op": "clear", "name": "quill_zone"}
+    ]}
+   ],
+   "assumptions": ["治疗 40→210 随等级按 1–18 级线性插值",
+                   "治疗圈半径按数据里的 200 理解（触发半径比治疗半径略小，资料备注）",
+                   "命中时间只算了施法前摇 0.25 秒，没算飞行时间"]
+  },
+  "W": {
+   "name": "Grand Entrance", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 650, "radius": 275, "speed": 1700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 1700}
+    ]},
+    {"when": "hit", "t": 0.35, "desc": "到达后再等 0.35 秒", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 120, 170, 220, 270] + 0.8 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["延迟只写了到达后的 0.35 秒，没算冲刺时间（距离 / 1700）",
+                   "冲刺途中受到定身或变形类控制会被打落，未建模"]
+  },
+  "E": {
+   "name": "Battle Dance", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 700, "speed": "1250 + 0.8 * MS", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "target", "amount": "[50, 75, 100, 125, 150] + 0.7 * AP", "duration": 3},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"},
+      {"type": "state", "op": "set", "name": "dance_recast"}
+    ]},
+    {"when": "recast", "if": "dance_recast", "desc": "不再耗蓝，效果与第一次相同", "do": [
+      {"type": "shield", "to": "target", "amount": "[50, 75, 100, 125, 150] + 0.7 * AP", "duration": 3},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"},
+      {"type": "state", "op": "clear", "name": "dance_recast"}
+    ]}
+   ],
+   "assumptions": ["当前版本数据把冷却记为 0，明显不是真实冷却；这里用百科的 20/18/16/14/12，所以校验器会提醒冷却与版本数据不同",
+                   "目标是友方英雄；目标是 Xayah 时射程提高到 1000，未写进 cast",
+                   "对同一目标施放两次，护盾不叠加，只刷新数值和时间（资料备注）",
+                   "冲刺途中受到定身或变形类控制会被打落，未建模"]
+  },
+  "R": {
+   "name": "The Quickness", "kind": "active", "max_rank": 3,
+   "inputs": {"target_is_champion": "撞到的是敌方英雄", "first_champion": "这是本次 R 撞到的第一个敌方英雄"},
+   "cast": {"targeting": "self", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 110, 90]"},
+   "events": [
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "quickness"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.75", "duration": 4}
+    ]},
+    {"when": "hit", "if": "quickness", "window": [0.5, 4.5], "limit": "once_per_target", "desc": "冲刺期间撞到敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 200, 300] + 0.5 * AP"},
+      {"type": "cc", "kind": "charm", "to": "target", "duration": "[1, 1.25, 1.5]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.75", "duration": "[1, 1.25, 1.5]"}
+    ]},
+    {"when": "hit", "if": "quickness and target_is_champion", "window": [0.5, 4.5], "limit": "once_per_target", "do": [
+      {"type": "special", "desc": "R 的持续时间延长 0.25 秒（每个敌方英雄一次）"}
+    ]},
+    {"when": "hit", "if": "quickness and first_champion", "window": [0.5, 4.5], "limit": "once_per_cast", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.75", "desc": "额外的 75% 移速：0.5 秒后开始衰减，每 0.5 秒减 20%，1.5 秒内减掉 60% 后再减最后 15%"}
+    ]}
+   ],
+   "derived": {"Disable Duration": "就是魅惑/减速效果 duration 字段里的 1/1.25/1.5 秒（已写进模型，但校验器不扫描 duration 字段）"},
+   "assumptions": ["R 的 4 秒按施法时间 0.5 秒结束后开始算，资料没明说",
+                   "延长持续时间无法用现有效果表达，放在 special 里",
+                   "R 期间不能普攻没被撞到的敌方英雄，未建模"]
+  }
+ }
+}

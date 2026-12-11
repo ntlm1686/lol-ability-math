@@ -1,0 +1,135 @@
+{
+ "champion": "Yunara",
+ "state": {
+  "unleash": {"kind": "stack", "on": "self", "max": 8, "duration": 6, "desc": "Q 未激活时普攻积累的层数；6 秒后每 0.5 秒掉 1 层"},
+  "q_active": {"kind": "buff", "on": "self", "duration": 5, "desc": "Q 激活中（R 期间延长到与超凡状态相同）"},
+  "bead": {"kind": "entity", "duration": 1, "desc": "W 的念珠到达最远处后展开并停留 1 秒"},
+  "e_time": {"kind": "timer", "on": "self", "duration": null, "desc": "E 的持续秒数（随技能等级），数值 = 秒数"},
+  "transcendent": {"kind": "buff", "on": "self", "duration": 15, "desc": "R 的超凡状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Vow of the First Lands", "kind": "passive",
+   "inputs": {"is_crit": "这次伤害是否是暴击（1/0）"},
+   "events": [
+    {"when": "damage_dealt", "if": "is_crit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(0.1 + 0.1 * AP / 100) * dmg", "no_proc": true}
+    ]}
+   ],
+   "assumptions": ["资料只写暴击造成 10%（+每 100 AP 10%）额外魔法伤害，没说以什么为基数，这里按这次暴击造成的伤害算"]
+  },
+  "Q": {
+   "name": "Cultivation of Spirit", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "普攻目标是否是英雄（1/0）", "minion_below_30": "被溅射的目标是否是生命低于 30% 的小兵（1/0）"},
+   "cast": {"targeting": "self", "radius": 300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[0, 0, 0, 0, 0]"},
+   "events": [
+    {"when": "attack_hit", "desc": "被动：普攻附带魔法伤害", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[5, 10, 15, 20, 25] + 0.2 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "not q_active", "do": [
+      {"type": "state", "op": "add", "name": "unleash", "amount": "2 if target_is_champion else 1"}
+    ]},
+    {"when": "expire", "state": "unleash", "do": [
+      {"type": "special", "desc": "6 秒持续时间结束后不是一次清空，而是每 0.5 秒掉 1 层"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "q_active"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.25, 0.35, 0.45, 0.55, 0.65]", "duration": 5},
+      {"type": "buff", "stat": "attack_windup", "to": "self", "amount": "-0.4", "duration": 5},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "q_active", "desc": "激活期间：额外的附带魔法伤害，并溅射到目标附近的每个敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[5, 10, 15, 20, 25] + 0.2 * AP"},
+      {"type": "damage", "dtype": "physical", "to": "目标附近 300 码内的其他敌人", "amount": "0.3 * AD * (2.5 if minion_below_30 else 1)"},
+      {"type": "special", "desc": "每个溅射攻击也施加攻击特效，其中附带伤害只有 30% 效果；触发它的普攻暴击时溅射也暴击"}
+    ]}
+   ],
+   "derived": {"Combined Bonus Magic Damage": "被动附带伤害 + 激活附带伤害，即 10/20/30/40/50 + 40% AP", "Active Increased Minion Damage": "激活附带伤害 × 250%（对生命低于 30% 的小兵），即 12.5/25/37.5/50/62.5 + 50% AP", "Combined Increased Minion Damage": "（被动 + 激活附带伤害）× 250%，即 25/50/75/100/125 + 100% AP"},
+   "assumptions": ["当前版本数据里冷却是 0，百科也没给冷却；资料没写施放条件（推测与 Unleash 层数有关），所以没有写进条件", "层数在出手时（on-attack）获得，这里用命中近似", "攻击前摇缩短 40% 用一个自定义属性 attack_windup 表示；弹道飞得更快没有数值，未建模", "溅射对低血小兵的 250% 是否同时作用在 30% AD 物理伤害上资料说得不清楚，这里按作用在溅射伤害上处理", "激活后已有的 Unleash 层数怎么处理资料没说"]
+  },
+  "W": {
+   "name": "Arc of Judgment", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 120, "radius": 150, "speed": 2150, "slowed_speed": 150, "cast_time": 0.45,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.45, "desc": "念珠展开前对每个敌人的初次命中", "do": [
+      {"type": "vision", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[5, 30, 55, 80, 105] + 0.85 * AD + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.99", "duration": 1.5},
+      {"type": "spawn", "entity": "bead", "at": "最大射程处"},
+      {"type": "state", "op": "set", "name": "bead"}
+    ]},
+    {"when": "tick", "state": "bead", "every": 0.25, "desc": "念珠停留（包括碰到敌人减速时和到最远处展开后）期间", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[1.25, 5, 8.75, 12.5, 16.25] + 0.1 * AD + 0.0625 * AP"}
+    ]}
+   ],
+   "derived": {"Total Expanded Damage": "展开后停留 1 秒、每 0.25 秒一跳，共 4 跳 × 每跳伤害，即 5/20/35/50/65 + 40% AD + 25% AP"},
+   "assumptions": ["施法前摇随额外攻速从 0.45 秒降到 0.225 秒，这里固定取 0.45", "资料没给射程数值；念珠碰到敌人时大幅减速（速度 150）并重置剩余停留时间，途中也会造成持续伤害，这里只把最远处展开的 1 秒写成状态", "99% 减速在 1.5 秒内衰减，衰减曲线未建模", "对小兵 50%/75%/100%（随等级）伤害以及斩杀低血小兵未建模", "同一敌人再次撞上飞行中的念珠可以多次受到初次伤害，未建模", "命中时间只算了施法前摇，没算飞行时间"]
+  },
+  "W2": {
+   "name": "Arc of Ruin", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 120, "cast_time": 0.6,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[10, 10, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.6, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[50, 200, 350] + 1.75 * AD + 0.75 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.99", "duration": 1},
+      {"type": "vision", "duration": 0.3}
+    ]}
+   ],
+   "assumptions": ["基础伤害随 R 的等级变化，所以这里 max_rank 写 3，列表按 R 的等级取值", "超凡状态下替代 W，没有消耗，冷却与 W 共用（10 秒）", "施法前摇随额外攻速从 0.6 秒降到 0.45 秒，这里固定取 0.6", "资料没给射程数值；99% 减速在 1 秒内衰减，衰减曲线未建模", "视野在施法期间和之后 0.3 秒内提供"]
+  },
+  "E": {
+   "name": "Kanmei's Steps", "kind": "active", "max_rank": 5,
+   "inputs": {"facing_enemy_champion": "是否正面朝向附近可见的敌方英雄（1/0）"},
+   "cast": {"targeting": "self", "radius": 2000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[9, 9, 9, 9, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "e_time", "amount": "[1.5, 1.75, 2, 2.25, 2.5]"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": "e_time"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.50, 0.55, 0.60, 0.65, 0.70] * (1.5 if facing_enemy_champion else 1)", "duration": "e_time"}
+    ]}
+   ],
+   "derived": {"Increased Bonus Move Speed": "移速加成 × 1.5（面向附近敌方英雄时），即 75/82.5/90/97.5/105%"},
+   "assumptions": ["冷却用当前版本的 9 秒，百科写的是 7.5 秒", "移速在持续时间内衰减，衰减曲线未建模", "radius 2000 是判定“附近敌方英雄”的范围", "持续时间用状态 e_time 的数值表示（秒）"]
+  },
+  "E2": {
+   "name": "Untouchable Shadow", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 450, "min_range": 225, "speed": "[1350, 1500, 1650]", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[9, 9, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "speed": "[1350, 1500, 1650]"},
+      {"type": "attack_reset"}
+    ]}
+   ],
+   "assumptions": ["冲刺速度随 R 的等级变化，所以这里 max_rank 写 3", "超凡状态下替代 E，没有消耗，冷却与 E 共用（当前版本 9 秒）", "资料给的射程是“225 : 450 / 550”，这里取 225–450，550 的含义没说明", "冲刺途中可以施放 Arc of Ruin"]
+  },
+  "R": {
+   "name": "Transcend One's Self", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "always", "desc": "被动：W2 的基础伤害和 E2 的冲刺速度随 R 的等级提高", "do": [
+      {"type": "buff", "stat": "Arc of Ruin 基础伤害", "to": "self", "amount": "[50, 200, 350]"},
+      {"type": "buff", "stat": "Untouchable Shadow 冲刺速度", "to": "self", "amount": "[1350, 1500, 1650]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "transcendent"},
+      {"type": "state", "op": "set", "name": "q_active"},
+      {"type": "special", "desc": "Q 自动免费激活（含它的攻速、附带伤害、溅射和普攻重置），持续时间延长为超凡状态的 15 秒；W 变成 Arc of Ruin，E 变成 Untouchable Shadow"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.8"},
+      {"type": "cooldown", "op": "reset", "ability": "E", "amount": "0"}
+    ]},
+    {"when": "expire", "state": "transcendent", "do": [
+      {"type": "state", "op": "clear", "name": "q_active"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.8"},
+      {"type": "cooldown", "op": "reset", "ability": "E", "amount": "0"}
+    ]}
+   ],
+   "assumptions": ["激活期间不能再次施放", "Q 的自动激活要用到 Q 自己按 Q 等级取值的数值，没法在 R 的事件里重写，只能用 special 说明"]
+  }
+ }
+}

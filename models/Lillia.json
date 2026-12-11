@@ -1,0 +1,118 @@
+{
+ "champion": "Lillia",
+ "state": {
+  "dream_dust": {"kind": "mark", "on": "target", "duration": 3, "desc": "被动的梦尘（持续伤害）"},
+  "prance": {"kind": "stack", "on": "self", "max": 4, "duration": 6.5, "desc": "Q 被动的移速层数"},
+  "drowsy": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "R 的昏昏欲睡"},
+  "asleep": {"kind": "mark", "on": "target", "duration": 2, "desc": "R 的沉睡"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Dream-Laden Bough", "kind": "passive",
+   "inputs": {"target_is_champion": "带梦尘的目标是英雄（1/0）",
+              "target_is_large_monster": "带梦尘的目标是大型野怪（1/0）",
+              "is_extra_target": "这个目标不是第一个带梦尘的目标（1/0），额外目标的治疗只有 15%"},
+   "events": [
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "set", "name": "dream_dust"}
+    ]},
+    {"when": "tick", "state": "dream_dust", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(0.05 + 0.0125 * AP / 100) * t_max_hp / 6"}
+    ]},
+    {"when": "tick", "state": "dream_dust", "every": 0.5, "if": "target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "(lerp_level(6, 90) + 0.3 * AP) / 6 * (0.15 if is_extra_target else 1)"}
+    ]},
+    {"when": "tick", "state": "dream_dust", "every": 0.5, "if": "target_is_large_monster", "do": [
+      {"type": "heal", "to": "self", "amount": "(39 + 0.15 * AP) / 6 * (0.15 if is_extra_target else 1)"}
+    ]}
+   ],
+   "assumptions": ["3 秒内每 0.5 秒一跳，共 6 跳；每跳 = 总量 ÷ 6（资料同时给了总量和每跳值：0.83% + 0.2083%/100AP，治疗每跳 6.5 + 2.5% AP 或 1–15 + 5% AP）",
+                   "对英雄的治疗 6–90 按等级 1–18 线性插值",
+                   "对野怪的伤害上限（总 65 / 每跳 10.83）未建模；同一时间只能从 1 只野怪身上获得治疗未建模",
+                   "R 的施放本身不施加梦尘，但 R 唤醒时的伤害会施加；技能被护盾吸收/无敌时仍会施加梦尘，被法术护盾挡住则不会"]
+  },
+  "Q": {
+   "name": "Blooming Blows", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 485, "inner_radius": 225, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[65, 65, 65, 65, 65]"}, "cooldown": "[6, 5.5, 5, 4.5, 4]"},
+   "events": [
+    {"when": "ability_hit", "limit": "once_per_cast", "do": [
+      {"type": "state", "op": "add", "name": "prance", "amount": "1"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "prance * ([0.03, 0.04, 0.05, 0.06, 0.07] + 0.03 * AP / 100)"}
+    ]},
+    {"when": "expire", "state": "prance", "do": [
+      {"type": "special", "desc": "6.5 秒持续时间结束后层数不是一次清空，而是每 1.5 秒掉 1 层"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[35, 45, 55, 65, 75] + 0.35 * AP"},
+      {"type": "damage", "dtype": "true", "to": "enemies_in_ring", "amount": "[35, 45, 55, 65, 75] + 0.35 * AP"}
+    ]}
+   ],
+   "derived": {"Maximum Bonus Movement Speed": "4 层 × 每层移速：3%×4=12% … 7%×4=28%，每 100 AP 3%×4=12%",
+               "Total Mixed Damage": "外圈目标 = 魔法伤害 + 等量真实伤害：35×2=70 … 75×2=150，35%×2=70% AP"},
+   "assumptions": ["资料给了两个半径 225 / 485：225 以内只受魔法伤害，225–485 的外圈额外受等量真实伤害",
+                   "Q 被动：莉莉娅的任意技能每次命中至少一个敌人获得 1 层（每次施放最多 1 层）并刷新持续时间",
+                   "施法期间可以移动；法术护盾不会阻止获得层数，未建模"]
+  },
+  "W": {
+   "name": "Watch Out! Eep!", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_minion": "目标是小兵（1/0）"},
+   "cast": {"targeting": "location", "range": 500, "radius": 250, "inner_radius": 65, "cast_time": null,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "目标位置前方 150 码处（不能穿墙）", "duration": 0.759},
+      {"type": "lock", "what": ["move"], "duration": 0.759}
+    ]},
+    {"when": "hit", "t": 0.759, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_ring", "amount": "([80, 100, 120, 140, 160] + 0.35 * AP) * (0.5 if target_is_minion else 1)"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_inner", "amount": "(1 + 2.0) * ([80, 100, 120, 140, 160] + 0.35 * AP) * (0.5 if target_is_minion else 1)"}
+    ]}
+   ],
+   "derived": {"Increased Damage": "中心伤害提高 200%，即 ×3：80×3=240 … 160×3=480，35%×3=105% AP",
+               "Minion Damage": "对小兵 50%：80×0.5=40 … 160×0.5=80，35%×0.5=17.5% AP",
+               "Increased Minion Damage": "中心 ×3 再对小兵 ×0.5：240×0.5=120 … 480×0.5=240，105%×0.5=52.5% AP"},
+   "assumptions": ["资料给了两个射程 500 / 350 和两个半径 65 / 250，没有逐一说明；这里取 500 为施法距离、250 为伤害范围、65 为中心范围",
+                   "冲刺实际用时 0.627–0.759 秒，但无论如何伤害都在 0.759 秒结算，在此之前不能移动"]
+  },
+  "E": {
+   "name": "Swirlseed", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 700, "radius": 150, "width": 120, "speed": "5000 / 1400", "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[60, 85, 110, 135, 160] + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_cone", "strength": "0.4", "duration": 3},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_cone", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["种子先抛到目标位置（700 码内），落地后无限向前滚动，碰到敌人或地形才爆炸，所以命中时间不固定，hit 没有写 t",
+                   "速度两个值 5000 / 1400 资料没说明，推测分别是抛出和滚动的速度；锥形范围的角度资料没给"]
+  },
+  "R": {
+   "name": "Lilting Lullaby", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "auto", "range": "global", "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50]"}, "cooldown": "[150, 130, 110]"},
+   "events": [
+    {"when": "after", "t": 0.7, "if": "dream_dust", "do": [
+      {"type": "state", "op": "set", "name": "drowsy"},
+      {"type": "cc", "kind": "slow", "to": "所有带梦尘的敌方英雄", "strength": "0.1", "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "drowsy", "do": [
+      {"type": "cc", "kind": "sleep", "to": "target", "duration": 2},
+      {"type": "state", "op": "set", "name": "asleep"}
+    ]},
+    {"when": "custom", "desc": "沉睡中的目标受到来自英雄、大型野怪或防御塔的非持续性伤害", "if": "asleep", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 150, 200] + 0.4 * AP"},
+      {"type": "state", "op": "clear", "name": "asleep"}
+    ]}
+   ],
+   "assumptions": ["昏睡到达时间按 0.4 秒前摇 + 0.3 秒 = 0.7 秒处理",
+                   "唤醒伤害可以由任何英雄（不只是莉莉娅）、大型野怪或防御塔的伤害触发，格式里没有对应触发器，用 custom 表示；伤害算莉莉娅的",
+                   "必须有带梦尘的敌方英雄才能施放；受到伤害后沉睡即被打断（消耗该效果）",
+                   "法术护盾只能挡住昏睡的施加、挡不住已施加后的入睡和唤醒伤害，未建模；施法期间可以移动"]
+  }
+ }
+}

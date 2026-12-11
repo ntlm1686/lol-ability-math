@@ -1,0 +1,128 @@
+{
+ "champion": "Rammus",
+ "state": {
+  "powerball": {"kind": "buff", "on": "self", "duration": 6, "desc": "Q 滚动引导中（最多 6 秒）"},
+  "ball_curl": {"kind": "buff", "on": "self", "duration": 7, "desc": "W 防御姿态"},
+  "taunted": {"kind": "timer", "on": "target", "duration": null, "desc": "被 E 嘲讽的计时器，值=嘲讽持续秒数（随技能等级）"},
+  "aftershocks": {"kind": "timer", "on": "self", "duration": 3.5, "desc": "R 落地后的余震期（3.5 秒内 3 次余震）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Spiked Shell", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.15 * armor + 0.15 * MR"}
+    ]}
+   ]
+  },
+  "Q": {
+   "name": "Powerball", "kind": "channel", "max_rank": 5,
+   "inputs": {"roll_time": "已经滚动的秒数（0–6）"},
+   "cast": {"targeting": "auto", "radius": 250, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[12, 10.5, 9, 7.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "powerball"},
+      {"type": "state", "op": "clear", "name": "ball_curl"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "min(lerp_level(0.25, 0.3917) * roll_time, lerp_level(1.5, 2.35))", "duration": 6}
+    ]},
+    {"when": "hit", "if": "powerball", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 120, 160, 200, 240] + 1.0 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 125},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.4},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 0.4},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.50, 0.60, 0.70, 0.80]", "duration": 1},
+      {"type": "state", "op": "clear", "name": "powerball"}
+    ]},
+    {"when": "recast", "if": "powerball", "window": [1, 6], "do": [
+      {"type": "state", "op": "clear", "name": "powerball"}
+    ]}
+   ],
+   "assumptions": [
+    "hit 事件表示滚动中撞到敌人的那一刻，撞击时间取决于走位，没有固定延迟",
+    "移速加成写成 MS_pct（总移速的百分比加成，小数），每秒增加量和上限随等级 1–18 线性插值是我假设的",
+    "引导 6 秒到时或施放 W 时自动结束；到时自动结束时是否还有其他效果资料没写，按直接结束处理",
+    "滚动期间攻击距离变化、与其他移速加成乘算等备注未建模"
+   ]
+  },
+  "W": {
+   "name": "Defensive Ball Curl", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_by_attack": "这次受到的伤害来自敌人带攻击特效的普攻"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "ball_curl"},
+      {"type": "state", "op": "clear", "name": "powerball"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[27, 32, 37, 42, 47] + [0.30, 0.375, 0.45, 0.525, 0.60] * armor", "duration": 7},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[27, 32, 37, 42, 47] + [0.30, 0.375, 0.45, 0.525, 0.60] * MR", "duration": 7}
+    ]},
+    {"when": "damage_taken", "if": "ball_curl and hit_by_attack", "do": [
+      {"type": "damage", "dtype": "magic", "to": "attacker", "amount": "15 + 0.10 * armor + 0.10 * MR"}
+    ]},
+    {"when": "recast", "if": "ball_curl", "window": [1, 7], "do": [
+      {"type": "state", "op": "clear", "name": "ball_curl"}
+    ]}
+   ],
+   "assumptions": [
+    "百分比抗性按总护甲/总魔抗计算，且包含本技能的固定加成并在持续期间重新计算（备注所述），这里的表达式只写了一次性的近似",
+    "提前结束（再次施放、施放 Q 或 R）时抗性加成应同时消失，buff 的 7 秒是上限",
+    "施放 Q 时本技能立刻结束，反过来施放 W 也会结束 Q，两边都写了清除状态"
+   ]
+  },
+  "E": {
+   "name": "Frenzying Taunt", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是野怪"},
+   "cast": {"targeting": "unit", "range": 325, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "cc", "kind": "taunt", "to": "target", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "state", "op": "set", "name": "taunted", "amount": "[1.2, 1.4, 1.6, 1.8, 2]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_monster", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 100, 120, 140, 160] + 0.7 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "嘲讽时长同时写在 taunted 计时器的数值里（值=秒数），因为效果的 duration 字段不参与数值核对",
+    "施法前摇期间目标失效则技能取消且不进冷却，未建模"
+   ]
+  },
+  "R": {
+   "name": "Soaring Slam", "kind": "active", "max_rank": 3,
+   "inputs": {"q_damage": "Q 当前等级的伤害值（80–240 + 100% AP），仅在滚动中施放时使用"},
+   "cast": {"targeting": "location", "range": 800, "radius": 400, "inner_radius": 200, "speed": 900,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 105, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "clear", "name": "ball_curl"},
+      {"type": "status", "kind": "cc_immune", "to": "self"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 900},
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "E"], "duration": null}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.6 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.40, 0.50]", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "aftershocks"}
+    ]},
+    {"when": "hit", "if": "powerball", "do": [
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_inner", "duration": 0.75},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_inner", "amount": "q_damage"},
+      {"type": "state", "op": "clear", "name": "powerball"}
+    ]},
+    {"when": "tick", "state": "aftershocks", "every": 1.1667, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.40, 0.50]", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "落地时间取决于跳跃距离（速度 900），hit 没写固定延迟；跳跃期间的锁定时长同理未知",
+    "3 次余震在 3.5 秒内均匀发生（约每 1.1667 秒一次）是我假设的，资料只写了总数和总时长",
+    "中心区域取资料半径中的 200，外圈取 400；资料的 400 / 200 / 400 没说明各自含义",
+    "滚动中施放时附带的 Q 伤害引用 Q 的等级，用输入 q_damage 表示",
+    "施法距离也可取 150% 移速、需要足够移速才能跳得更远、对建筑生效且对防御塔翻倍，这些未建模",
+    "冲刺被打断则不产生冲击和余震，未建模"
+   ]
+  }
+ }
+}

@@ -1,0 +1,243 @@
+{
+ "champion": "Udyr",
+ "state": {
+  "stance": {"kind": "flag", "on": "self", "duration": null, "desc": "当前姿态：1 利爪，2 铁甲，3 奔袭，4 风暴；切换姿态会替换上一个姿态的强化普攻"},
+  "stance_attacks": {"kind": "stack", "on": "self", "max": 2, "duration": null, "desc": "当前姿态剩余的强化普攻次数（利爪/铁甲/风暴各 2 次）"},
+  "awakened": {"kind": "flag", "on": "self", "duration": null, "desc": "当前姿态已被觉醒，切换姿态时清除"},
+  "awaken_window": {"kind": "timer", "on": "self", "duration": 5, "desc": "进入姿态 0.25 秒后的 5 秒内可免费再次施放来觉醒"},
+  "awaken_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "觉醒（Awakened Spirit）的冷却，资料没给时长；开局时处于完整冷却"},
+  "monk_training": {"kind": "stack", "on": "self", "max": 2, "duration": 4, "desc": "施放技能后剩余的武僧修行强化普攻次数"},
+  "claw_onhit": {"kind": "buff", "on": "self", "duration": 4, "desc": "Q 的 4 秒攻速和攻击特效伤害"},
+  "lightning": {"kind": "stack", "on": "self", "max": 2, "duration": 4, "desc": "觉醒 Q 后可召唤闪电的普攻次数，任何姿态下都有效"},
+  "lightning_strikes": {"kind": "mark", "on": "target", "duration": 1, "desc": "目标正在被闪电连续劈中，1 秒内共 6 次"},
+  "mantle_regen": {"kind": "buff", "on": "self", "duration": 4, "desc": "觉醒 W 的 4 秒持续回复"},
+  "pounce_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "E 的扑击眩晕对同一目标的间隔，资料只写“几秒”"},
+  "blizzard": {"kind": "entity", "duration": 4, "desc": "R 围绕乌迪尔的暴风雪"},
+  "glacial_storm": {"kind": "entity", "duration": 4, "desc": "觉醒 R 放出的可自行移动的冰川风暴"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Bridge Between", "kind": "passive",
+   "events": [
+    {"when": "always", "if": "monk_training >= 1", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "0.3"}
+    ]},
+    {"when": "attack_hit", "if": "monk_training >= 1", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Awakened Spirit", "amount": "0.05", "desc": "返还觉醒总冷却的 5%；剩余冷却不足 1 秒时不返还"},
+      {"type": "state", "op": "add", "name": "monk_training", "amount": "0 - 1"}
+    ]},
+    {"when": "expire", "state": "awaken_window", "if": "not awakened", "do": [
+      {"type": "cooldown", "op": "set", "ability": "current_stance_ability", "amount": "0.25"}
+    ]}
+   ],
+   "assumptions": [
+    "乌迪尔没有大招，Q/W/E/R 都是 6 级的基础技能；每次施放给其他技能 1.5 秒公共冷却，写在各技能的施放事件里（lock）",
+    "“施放技能后获得两次武僧修行普攻”写在各技能的施放和觉醒事件里（把 monk_training 设为 2）",
+    "觉醒的冷却时长资料没给（只说受终极技能急速影响、开局处于完整冷却），所以 awaken_cd 的持续时间为空",
+    "觉醒：进入姿态后若觉醒不在冷却，0.25 秒后的 5 秒内可免费再次施放同一技能；各技能的 recast 事件表示觉醒",
+    "窗口内没觉醒也没换姿态时，当前姿态的技能进入 0.25 秒冷却"
+   ]
+  },
+  "Q": {
+   "name": "Wilding Claw", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "self", "radius": 450, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20, 20]"}, "cooldown": "[6, 6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "stance", "amount": "1"},
+      {"type": "state", "op": "set", "name": "stance_attacks", "amount": "2"},
+      {"type": "state", "op": "clear", "name": "awakened"},
+      {"type": "state", "op": "set", "name": "monk_training", "amount": "2"},
+      {"type": "lock", "what": ["W", "E", "R"], "duration": 1.5},
+      {"type": "state", "op": "set", "name": "claw_onhit"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.20, 0.32, 0.44, 0.56, 0.68, 0.80]", "duration": 4},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "desc": "仅两次强化普攻"}
+    ]},
+    {"when": "cast", "if": "not awaken_cd", "do": [
+      {"type": "state", "op": "set", "name": "awaken_window"}
+    ]},
+    {"when": "attack_hit", "if": "claw_onhit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 11, 17, 23, 29, 35] + 0.25 * bAD"}
+    ]},
+    {"when": "attack_hit", "if": "stance == 1 and stance_attacks >= 1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([0.03, 0.04, 0.05, 0.06, 0.07, 0.08] + 0.04 * bAD / 100 + awakened * (lerp_level(0.02, 0.04) + 0.03 * bAD / 100)) * t_max_hp"},
+      {"type": "state", "op": "add", "name": "stance_attacks", "amount": "0 - 1"}
+    ]},
+    {"when": "recast", "if": "stance == 1 and awaken_window and not awaken_cd", "window": [0.25, 5.25], "do": [
+      {"type": "state", "op": "clear", "name": "awaken_window"},
+      {"type": "state", "op": "set", "name": "awaken_cd"},
+      {"type": "state", "op": "set", "name": "awakened"},
+      {"type": "state", "op": "set", "name": "monk_training", "amount": "2"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.20, 0.32, 0.44, 0.56, 0.68, 0.80] + lerp_level(0.2, 0.7)", "duration": 4},
+      {"type": "state", "op": "set", "name": "lightning", "amount": "2"}
+    ]},
+    {"when": "attack_hit", "if": "lightning >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(0.015, 0.03) + 0.008 * AP / 100) * t_max_hp", "desc": "第 1 道闪电"},
+      {"type": "state", "op": "set", "name": "lightning_strikes"},
+      {"type": "state", "op": "add", "name": "lightning", "amount": "0 - 1"}
+    ]},
+    {"when": "tick", "state": "lightning_strikes", "every": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(0.015, 0.03) + 0.008 * AP / 100) * t_max_hp", "desc": "第 2–6 道闪电，可弹向附近最多 3 个可见敌人"}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "两次强化普攻：单次伤害 × 2 = 6–16% 目标最大生命 + 每 100 额外AD 8%"
+   },
+   "assumptions": [
+    "觉醒的各项“随等级”数值（攻速 20%→70%、生命 2%→4%、闪电 1.5%→3%）按 1–18 级线性插值，资料没给曲线",
+    "觉醒追加的攻速持续时间资料没说，这里按与基础攻速相同的 4 秒，且写成总攻速（基础 + 追加）",
+    "闪电 1 秒内共 6 道（每 0.2 秒一道）：普攻命中时 1 道，之后 5 跳；单体目标吃满为 9%→18% + 每 100 法强 4.8%",
+    "闪电在多个敌人间的分配未建模，这里全部打在主目标上",
+    "对野怪的伤害上限（15 + 100% 额外AD + 50% 法强）和闪电对小兵的保底 40→160 未建模",
+    "数据栏的半径 450 应为闪电弹射范围"
+   ]
+  },
+  "W": {
+   "name": "Iron Mantle", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "per_level([40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23])"}, "cooldown": "[6, 6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "stance", "amount": "2"},
+      {"type": "state", "op": "set", "name": "stance_attacks", "amount": "2"},
+      {"type": "state", "op": "clear", "name": "awakened"},
+      {"type": "state", "op": "set", "name": "monk_training", "amount": "2"},
+      {"type": "lock", "what": ["Q", "E", "R"], "duration": 1.5},
+      {"type": "shield", "to": "self", "amount": "[45, 60, 75, 90, 105, 120] + 0.4 * AP + [0.02, 0.023, 0.026, 0.029, 0.032, 0.035] * HP", "duration": 4}
+    ]},
+    {"when": "cast", "if": "not awaken_cd", "do": [
+      {"type": "state", "op": "set", "name": "awaken_window"}
+    ]},
+    {"when": "always", "if": "stance == 2 and stance_attacks >= 1 and not awakened", "do": [
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "[0.15, 0.16, 0.17, 0.18, 0.19, 0.20]"}
+    ]},
+    {"when": "always", "if": "stance == 2 and stance_attacks >= 1 and awakened", "do": [
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "[0.30, 0.32, 0.34, 0.36, 0.38, 0.40]"}
+    ]},
+    {"when": "attack_hit", "if": "stance == 2 and stance_attacks >= 1", "do": [
+      {"type": "heal", "to": "self", "amount": "(0.012 * HP + 0.08 * AP) * (1 + awakened)"},
+      {"type": "state", "op": "add", "name": "stance_attacks", "amount": "0 - 1"}
+    ]},
+    {"when": "recast", "if": "stance == 2 and awaken_window and not awaken_cd", "window": [0.25, 5.25], "do": [
+      {"type": "state", "op": "clear", "name": "awaken_window"},
+      {"type": "state", "op": "set", "name": "awaken_cd"},
+      {"type": "state", "op": "set", "name": "awakened"},
+      {"type": "state", "op": "set", "name": "monk_training", "amount": "2"},
+      {"type": "shield", "to": "self", "amount": "per_level([20, 27.647059, 35.294118, 42.941176, 50.588235, 58.235294, 65.882353, 73.529412, 81.176471, 88.823529, 96.470588, 104.117647, 111.764706, 119.411765, 127.058824, 134.705882, 142.352941, 150]) + [45, 60, 75, 90, 105, 120] + 0.65 * AP + 0.08 * HP", "duration": 4},
+      {"type": "state", "op": "set", "name": "mantle_regen"}
+    ]},
+    {"when": "tick", "state": "mantle_regen", "every": 0.25, "do": [
+      {"type": "heal", "to": "self", "amount": "(per_level([10, 13.823529, 17.647059, 21.470588, 25.294118, 29.117647, 32.941176, 36.764706, 40.588235, 44.411765, 48.235294, 52.058824, 55.882353, 59.705882, 63.529412, 67.352941, 71.176471, 75]) + [22.5, 30, 37.5, 45, 52.5, 60] + 0.325 * AP + 0.04 * HP) / 16"}
+    ]}
+   ],
+   "derived": {
+    "Heal per Tick": "总回复量 ÷ 16 跳（4 秒、每 0.25 秒一跳）：10–75 ÷ 16 = 0.63–4.69，22.5–60 ÷ 16 = 1.41–3.75，32.5% ÷ 16 = 2.03% 法强，4% ÷ 16 = 0.25% 最大生命"
+   },
+   "assumptions": [
+    "费用用百科的随英雄等级 40→23（共 18 个值）；当前版本数据只能写每级技能一个值，显示为 40，所以校验器会提醒",
+    "觉醒护盾按资料“Increased Shield Strength”的整条公式作为新加的护盾量，与第一次施放剩余的护盾叠加；持续时间资料没说，按 4 秒",
+    "觉醒后强化普攻的生命偷取和命中回复都翻倍（2.4% 最大生命 + 16% 法强）",
+    "生命偷取增益在两次有效普攻后结束，这里用 always + 条件表示",
+    "命中回复对小兵只有 60%，未建模；打建筑和守卫不触发也不消耗"
+   ]
+  },
+  "E": {
+   "name": "Blazing Stampede", "kind": "active", "max_rank": 6,
+   "inputs": {"ms_decayed": "移速加成已经衰减到底"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "per_level([40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23])"}, "cooldown": "[6, 6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "stance", "amount": "3"},
+      {"type": "state", "op": "set", "name": "stance_attacks", "amount": "0"},
+      {"type": "state", "op": "clear", "name": "awakened"},
+      {"type": "state", "op": "set", "name": "monk_training", "amount": "2"},
+      {"type": "lock", "what": ["Q", "W", "R"], "duration": 1.5},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.25, 0.31, 0.37, 0.43, 0.49, 0.55] * (0.3 if ms_decayed else 1)", "duration": 4}
+    ]},
+    {"when": "cast", "if": "not awaken_cd", "do": [
+      {"type": "state", "op": "set", "name": "awaken_window"}
+    ]},
+    {"when": "attack_hit", "if": "stance == 3 and not pounce_cd", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.75},
+      {"type": "state", "op": "set", "name": "pounce_cd"}
+    ]},
+    {"when": "recast", "if": "stance == 3 and awaken_window and not awaken_cd", "window": [0.25, 5.25], "do": [
+      {"type": "state", "op": "clear", "name": "awaken_window"},
+      {"type": "state", "op": "set", "name": "awaken_cd"},
+      {"type": "state", "op": "set", "name": "awakened"},
+      {"type": "state", "op": "set", "name": "monk_training", "amount": "2"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.25, 0.31, 0.37, 0.43, 0.49, 0.55] * (0.3 if ms_decayed else 1) + lerp_level(0.3, 0.4)"},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 1.5}
+    ]}
+   ],
+   "derived": {
+    "Decayed Bonus Movement Speed": "移速加成 × 30%：7.5%–16.5%"
+   },
+   "assumptions": [
+    "费用用百科的随英雄等级 40→23；当前版本数据显示为 40，所以校验器会提醒",
+    "移速“在 1.5 秒内衰减到 30% 效果”，衰减从何时开始资料没说清，用输入 ms_decayed 区分满额和衰减后的数值，中间过程未建模",
+    "奔袭姿态下每次普攻都会扑向目标并眩晕 0.75 秒（前摇不可取消），对同一目标有“几秒”间隔，资料没给数值",
+    "觉醒追加的移速 30%→40% 按 1–18 级线性插值；追加移速和 75 攻击距离的持续时间资料没说",
+    "打建筑和守卫不触发；被缚地或定身时不能扑击但仍会眩晕"
+   ]
+  },
+  "R": {
+   "name": "Wingborne Storm", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "self_area", "radius": 370, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "per_level([40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23])"}, "cooldown": "[6, 6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "stance", "amount": "4"},
+      {"type": "state", "op": "set", "name": "stance_attacks", "amount": "2"},
+      {"type": "state", "op": "clear", "name": "awakened"},
+      {"type": "state", "op": "set", "name": "monk_training", "amount": "2"},
+      {"type": "lock", "what": ["Q", "W", "E"], "duration": 1.5},
+      {"type": "spawn", "entity": "blizzard", "at": "self"},
+      {"type": "state", "op": "set", "name": "blizzard"}
+    ]},
+    {"when": "cast", "if": "not awaken_cd", "do": [
+      {"type": "state", "op": "set", "name": "awaken_window"}
+    ]},
+    {"when": "tick", "state": "blizzard", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[10, 18, 26, 34, 42, 50] + 0.175 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.15, 0.18, 0.21, 0.24, 0.27, 0.30]", "duration": 0.5}
+    ]},
+    {"when": "attack_hit", "if": "stance == 4 and stance_attacks >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "lerp_level(10, 40) + 0.35 * AP", "desc": "觉醒后改为对冰川风暴内的敌人造成"},
+      {"type": "state", "op": "add", "name": "stance_attacks", "amount": "0 - 1"}
+    ]},
+    {"when": "recast", "if": "stance == 4 and awaken_window and not awaken_cd", "window": [0.25, 5.25], "do": [
+      {"type": "state", "op": "clear", "name": "awaken_window"},
+      {"type": "state", "op": "set", "name": "awaken_cd"},
+      {"type": "state", "op": "set", "name": "awakened"},
+      {"type": "state", "op": "set", "name": "monk_training", "amount": "2"},
+      {"type": "state", "op": "clear", "name": "blizzard"},
+      {"type": "spawn", "entity": "glacial_storm", "at": "self"},
+      {"type": "state", "op": "set", "name": "glacial_storm"},
+      {"type": "vision", "duration": 4}
+    ]},
+    {"when": "tick", "state": "glacial_storm", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[10, 18, 26, 34, 42, 50] + 0.175 * AP + (lerp_level(0.01, 0.0175) + 0.004375 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.20, 0.23, 0.26, 0.29, 0.32, 0.35]", "duration": 0.5}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "4 秒共 8 跳：每跳伤害 × 8 = 80–400 + 140% 法强"
+   },
+   "assumptions": [
+    "费用用百科的随英雄等级 40→23；当前版本数据显示为 40，所以校验器会提醒",
+    "减速只在敌人处于风暴内时存在，这里写成每跳刷新 0.5 秒",
+    "强化普攻的 10→40 和觉醒风暴的 1%→1.75% 按 1–18 级线性插值；觉醒风暴 8 跳总计 8%→14% + 每 100 法强 3.5%",
+    "觉醒风暴的减速比暴风雪多 5%，直接用资料给的 20–35%",
+    "资料给了两个半径 370/1300，370 当作风暴半径，1300 用途不明（可能是风暴追踪范围）；风暴移动速度 109.5→250 随等级，未使用",
+    "冰川风暴优先跟随乌迪尔最后攻击的敌人，其次敌方英雄、非英雄、乌迪尔本人，未建模",
+    "小兵只受 50%/60%/70%/80% 伤害、对野怪的保底和上限未建模",
+    "觉醒风暴存在期间可以再次施放 R 获得新的暴风雪，两者互相独立"
+   ]
+  }
+ }
+}

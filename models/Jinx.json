@@ -1,0 +1,131 @@
+{
+ "champion": "Jinx",
+ "state": {
+  "get_excited": {"kind": "stack", "on": "self", "max": 5, "duration": 6, "desc": "被动层数，每层 +25% 总攻速"},
+  "fishbones": {"kind": "flag", "on": "self", "duration": null, "desc": "当前使用火箭发射器（鱼骨头）；为 0 时是轻机枪"},
+  "revd_up": {"kind": "stack", "on": "self", "max": 3, "duration": 2.5, "desc": "轻机枪普攻叠加的攻速层数"},
+  "chompers": {"kind": "entity", "duration": 5, "desc": "E 扔出的 3 个嚼火者手雷"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Get Excited!", "kind": "passive",
+   "inputs": {"champion_takedown": "这次参与击杀的是敌方英雄（1/0）"},
+   "events": [
+    {"when": "kill", "window": [0, 3], "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "1.75", "duration": 6, "decay": true},
+      {"type": "state", "op": "add", "name": "get_excited", "amount": "1 if champion_takedown or get_excited < 1 else 0"},
+      {"type": "buff", "stat": "AS_total_pct", "to": "self", "amount": "0.25 * get_excited", "duration": 6},
+      {"type": "status", "kind": "attack_speed_cap_removed", "to": "self", "duration": 6}
+    ]}
+   ],
+   "derived": {},
+   "assumptions": [
+    "触发条件是对敌方英雄、史诗野怪、防御塔或水晶在造成伤害后 3 秒内参与击杀/摧毁；window 表示这 3 秒",
+    "175% 移速在 6 秒内衰减，衰减曲线资料没给",
+    "最大 125% 总攻速 = 5 层 × 25%"
+   ]
+  },
+  "Q": {
+   "name": "Switcheroo!", "kind": "toggle", "max_rank": 5,
+   "cast": {"targeting": "auto", "radius": 250, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[0.9, 0.9, 0.9, 0.9, 0.9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "fishbones"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "[80, 110, 140, 170, 200]"},
+      {"type": "buff", "stat": "bonus_AS_pct", "to": "self", "amount": "0 - 0.1"}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "state", "op": "clear", "name": "fishbones"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "0"},
+      {"type": "buff", "stat": "bonus_AS_pct", "to": "self", "amount": "0"}
+    ]},
+    {"when": "attack_hit", "if": "not fishbones", "do": [
+      {"type": "state", "op": "add", "name": "revd_up", "amount": "1"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.15, 0.275, 0.40, 0.525, 0.65] * 0.5 * (revd_up + 1)", "duration": 2.5}
+    ]},
+    {"when": "attack_hit", "if": "fishbones", "do": [
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "20"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.1 * AD"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_near_target", "amount": "1.1 * AD"}
+    ]}
+   ],
+   "derived": {
+    "Attack Speed per Subsequent Stack": "第一层之后每层只有 50% 效果，即第一层攻速 × 50%",
+    "Maximum Attack Speed": "3 层 = 第一层 × (1 + 0.5 + 0.5) = × 2"
+   },
+   "assumptions": [
+    "cast 表示切到鱼骨头，recast 表示切回轻机枪；切换本身不耗蓝，20 法力是鱼骨头每次普攻的消耗",
+    "鱼骨头普攻对主目标造成 110% AD 的普攻伤害，这里只写了比普通普攻多出的 10% AD；溅射半径 250，对附近敌人造成 110% AD，受暴击影响",
+    "鱼骨头期间损失 10% 的额外攻速，用 bonus_AS_pct 的 -0.1 表示（额外攻速乘以 0.9）",
+    "攻速层数到期时每次只掉一层，这里的状态到期是一次清空，未精确建模",
+    "切到鱼骨头后只有第一次普攻享受攻速层数，未建模"
+   ]
+  },
+  "W": {
+   "name": "Zap!", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 120, "speed": 3300, "cast_time": 0.6,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[8, 7, 6, 5, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.6, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[10, 60, 110, 160, 210] + 1.4 * AD"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "[0.40, 0.50, 0.60, 0.70, 0.80]", "duration": 2},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "施法前摇随额外攻速从 0.6 秒缩短到 0.4 秒，这里取 0.6 秒，没算飞行时间",
+    "资料没给射程数值"
+   ]
+  },
+  "E": {
+   "name": "Flame Chompers!", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 925, "radius": 225, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[90, 90, 90, 90, 90]"}, "cooldown": "[24, 20.5, 17, 13.5, 10]"},
+   "events": [
+    {"when": "after", "t": 0.4, "do": [
+      {"type": "spawn", "entity": "chompers", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "chompers"}
+    ]},
+    {"when": "hit", "t": 1.15, "if": "chompers", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 120, 170, 220, 270] + 1.0 * AP"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": 1.5},
+      {"type": "cc", "kind": "knockdown", "to": "target", "duration": null}
+    ]},
+    {"when": "expire", "state": "chompers", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 120, 170, 220, 270] + 1.0 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "0.4 秒落地、0.75 秒布置完成、5 秒后爆炸：这里假设布置和爆炸都从落地开始计时，资料没有说清楚起点",
+    "hit 事件表示敌方英雄踩中手雷（最早在布置完成时），手雷立刻爆炸并禁锢、击落该英雄；每个英雄只会被一个手雷影响",
+    "3 个手雷各自独立爆炸，这里合成一个实体"
+   ]
+  },
+  "R": {
+   "name": "Super Mega Death Rocket!", "kind": "active", "max_rank": 3,
+   "inputs": {"dist_pct": "火箭按飞行距离得到的伤害比例，0.1（最近）到 1（最远）"},
+   "cast": {"targeting": "direction", "range": "global", "radius": 400, "width": 280, "speed": 1700, "cast_time": 0.6,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[85, 65, 45]"},
+   "events": [
+    {"when": "hit", "t": 0.6, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "max(0.1, min(dist_pct, 1)) * ([300, 450, 600] + 1.55 * bAD) + [0.25, 0.30, 0.35] * t_missing_hp"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "0.8 * (max(0.1, min(dist_pct, 1)) * ([300, 450, 600] + 1.55 * bAD) + [0.25, 0.30, 0.35] * t_missing_hp)"},
+      {"type": "vision", "duration": 2}
+    ]}
+   ],
+   "derived": {
+    "Minimum Physical Damage": "飞行距离最短时为最大伤害的 10%（30/45/60 + 15.5% 额外AD），已损生命值部分不变",
+    "Maximum Secondary Damage": "主目标伤害 × 80%",
+    "Minimum Secondary Damage": "最小伤害 × 80%"
+   },
+   "assumptions": [
+    "10%→100% 随飞行距离的变化曲线资料没给，用输入 dist_pct 表示",
+    "火箭撞到第一个敌方英雄爆炸；周围敌人受 80% 伤害，已损生命值按各自的计算",
+    "资料给了两个速度 1700 / 2200（飞行中加速）和几个半径 400 / 1000，这里取 1700 和 400",
+    "命中时间只算施法前摇 0.6 秒，没算全图飞行时间",
+    "已损生命值伤害对野怪上限 1200 未建模"
+   ]
+  }
+ }
+}

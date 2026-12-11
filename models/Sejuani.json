@@ -1,0 +1,160 @@
+{
+ "champion": "Sejuani",
+ "state": {
+  "frozen": {"kind": "mark", "on": "target", "duration": null, "desc": "被瑟庄妮眩晕的敌人在眩晕期间带有冰冻标记"},
+  "armor_lingering": {"kind": "timer", "on": "self", "duration": 3, "desc": "受到伤害后冰霜护甲还能保留的 3 秒"},
+  "armor_broken": {"kind": "timer", "on": "self", "duration": null, "desc": "冰霜护甲已失去；值=恢复所需的不受伤害秒数（随等级 12→6）"},
+  "frost": {"kind": "stack", "on": "target", "max": 4, "duration": 5, "desc": "E 被动的冰霜层数，再次叠加刷新"},
+  "frost_immune": {"kind": "timer", "on": "target", "duration": 8, "desc": "冰霜层数被消耗后，敌方英雄 8 秒内不会再被叠加"},
+  "storm": {"kind": "entity", "duration": 2, "desc": "R 强化后在引爆点产生的冰霜风暴，2 秒后碎裂"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Fury of the North", "kind": "passive",
+   "inputs": {"heavy_source": "伤害来自敌方英雄、防御塔或大型野怪"},
+   "events": [
+    {"when": "attack_hit", "if": "frozen", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.10 * t_max_hp"},
+      {"type": "state", "op": "clear", "name": "frozen"}
+    ]},
+    {"when": "ability_hit", "if": "frozen", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.10 * t_max_hp"},
+      {"type": "state", "op": "clear", "name": "frozen"}
+    ]},
+    {"when": "always", "if": "not armor_broken", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "10 + 0.75 * b_armor"},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "10 + 0.75 * b_MR"},
+      {"type": "status", "kind": "slow_immune", "to": "self"}
+    ]},
+    {"when": "damage_taken", "if": "heavy_source and not armor_broken and not armor_lingering", "do": [
+      {"type": "state", "op": "set", "name": "armor_lingering"}
+    ]},
+    {"when": "expire", "state": "armor_lingering", "do": [
+      {"type": "state", "op": "set", "name": "armor_broken", "amount": "lerp_level(12, 6)"}
+    ]},
+    {"when": "custom", "desc": "失去冰霜护甲后，连续 12→6 秒（随等级）没有再受到这些来源的伤害", "do": [
+      {"type": "state", "op": "clear", "name": "armor_broken"}
+    ]}
+   ],
+   "assumptions": [
+    "冰冻标记由 E 和 R 的眩晕施加（写在那两个技能里），持续时间等于眩晕时间；造成眩晕的那一下本身不消耗标记",
+    "b_armor / b_MR 按额外护甲 / 额外魔抗理解；冰霜护甲还免疫残废（降攻速）效果，和免疫减速一起用 slow_immune 表示",
+    "恢复时间 12→6 秒随等级线性插值是我假设的",
+    "第一次受伤后 3 秒护甲消失，期间再受伤是否重新计时资料没说明，这里按不重新计时",
+    "冰冻伤害对史诗野怪上限 250 未建模"
+   ]
+  },
+  "Q": {
+   "name": "Arctic Assault", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 650, "speed": 1000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[18, 16.5, 15, 13.5, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 1000}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[90, 140, 190, 240, 290] + 0.6 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "冷却和消耗用当前版本的 18/16.5/15/13.5/12 和 60/65/70/75/80，百科旧数据是 19/17.5/16/14.5/13 和 70/75/80/85/90",
+    "冲刺撞到敌方英雄即停下，伤害在穿过/撞到敌人时结算，没写固定延迟",
+    "击飞不算瑟庄妮的眩晕，不施加冰冻标记；可以在其他技能施放过程中使用"
+   ]
+  },
+  "W": {
+   "name": "Winter's Wrath", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 600, "width": 150, "angle": 70, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[5, 15, 25, 35, 45] + 0.2 * AP + 0.04 * HP"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not frozen and not frost_immune", "do": [
+      {"type": "state", "op": "add", "name": "frost", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 1, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[5, 25, 45, 65, 85] + 0.6 * AP + 0.08 * HP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.75", "duration": 0.25}
+    ]},
+    {"when": "hit", "t": 1, "if": "not frozen and not frost_immune", "do": [
+      {"type": "state", "op": "add", "name": "frost", "amount": "1"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "挥击 + 抽击两段之和，即 10/40/70/100/130 + 80% AP + 12% 最大生命"},
+   "assumptions": [
+    "法力消耗用当前版本的 60，百科旧数据是 65",
+    "第一段是 70° 锥形挥击（施放后 0.25 秒），第二段是 1 秒前摇结束时的直线抽击（宽 150、长 600）",
+    "两段各叠 1 层冰霜是我假设的，资料只写 W 会施加冰霜层数",
+    "第一段击退小兵和野怪未建模"
+   ]
+  },
+  "E": {
+   "name": "Permafrost", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 600, "radius": 1100, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[1.5, 1.5, 1.5, 1.5, 1.5]"},
+   "events": [
+    {"when": "attack_hit", "if": "not frozen and not frost_immune", "do": [
+      {"type": "state", "op": "add", "name": "frost", "amount": "1"}
+    ]},
+    {"when": "cast", "if": "frost >= 4", "do": [
+      {"type": "attack_reset"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "frost >= 4", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[55, 105, 155, 205, 255] + 0.6 * AP"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": null},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1},
+      {"type": "state", "op": "clear", "name": "frost"},
+      {"type": "state", "op": "set", "name": "frost_immune"},
+      {"type": "state", "op": "set", "name": "frozen"}
+    ]}
+   ],
+   "assumptions": [
+    "只能对带 4 层冰霜的敌人施放；半径 1100 是附近友方近战英雄普攻也能叠层的范围（友军叠层未写成事件）",
+    "冰霜层数只对敌方英雄、中大型野怪和大型小兵叠加；8 秒免疫只对敌方英雄生效",
+    "“轻微位移”的距离资料没给",
+    "眩晕 1 秒期间目标带冰冻标记，标记随眩晕结束而消失"
+   ]
+  },
+  "R": {
+   "name": "Glacial Prison", "kind": "active", "max_rank": 3,
+   "inputs": {"bola_distance": "冰链命中或引爆前飞行的距离"},
+   "cast": {"targeting": "direction", "range": 1300, "radius": 450, "width": 240, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 105, 90]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "bola_distance < 425", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[125, 150, 175] + 0.4 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 1},
+      {"type": "state", "op": "clear", "name": "frost"},
+      {"type": "state", "op": "set", "name": "frost_immune"},
+      {"type": "state", "op": "set", "name": "frozen"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "bola_distance >= 425", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[200, 300, 400] + 0.8 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 1.5},
+      {"type": "state", "op": "clear", "name": "frost"},
+      {"type": "state", "op": "set", "name": "frost_immune"},
+      {"type": "state", "op": "set", "name": "frozen"},
+      {"type": "spawn", "entity": "storm", "at": "detonation_point"},
+      {"type": "state", "op": "set", "name": "storm"},
+      {"type": "cc", "kind": "slow", "to": "others_in_storm", "strength": "0.3", "duration": 2},
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "expire", "state": "storm", "do": [
+      {"type": "damage", "dtype": "magic", "to": "others_in_storm", "amount": "[200, 300, 400] + 0.8 * AP"},
+      {"type": "cc", "kind": "slow", "to": "others_in_storm", "strength": "0.8", "duration": 1},
+      {"type": "status", "kind": "revealed", "to": "others_in_storm", "duration": 0.5},
+      {"type": "vision", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 120/105/90，百科旧数据是 130/110/90",
+    "命中时间只算了施法前摇，没算飞行时间；强化后飞到最大距离没碰到英雄也会引爆并产生风暴",
+    "风暴存在 2 秒后碎裂；资料另有一句“持续时间与眩晕相同”，与 2 秒不一致，这里按 2 秒",
+    "资料的半径 450 / 450 / 300 推测为风暴减速、碎裂伤害、视野三个范围，cast 里取 450",
+    "被冰链直接命中的敌人不受风暴效果影响；命中会消耗目标的冰霜层数（E 的被动）"
+   ]
+  }
+ }
+}

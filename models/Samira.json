@@ -1,0 +1,149 @@
+{
+ "champion": "Samira",
+ "state": {
+  "style": {"kind": "stack", "on": "self", "max": 6, "duration": 6, "desc": "风格层数，每次得层刷新，满 6 层可以放 R"},
+  "juggle_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "被动的强化普攻对同一目标的内置冷却，资料只写“几秒”"},
+  "blade_whirl": {"kind": "timer", "on": "self", "duration": 0.75, "desc": "W 旋转中"},
+  "inferno": {"kind": "timer", "on": "self", "duration": 2.013, "desc": "R 的射击阶段（2.013 秒内每 0.2 秒一轮）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Daredevil Impulse", "kind": "passive",
+   "inputs": {
+    "new_source": "这次伤害命中了敌方英雄，且来源（普攻或某个技能）与上一次对英雄造成伤害的来源不同",
+    "in_blade_range": "普攻目标在 200 码内（改用刀刃攻击）",
+    "blade_ability": "命中的是 W、E，或 Q 的斩击/炸药",
+    "target_immobilized": "普攻目标正被定身类控制",
+    "target_airborne": "普攻目标是野怪或正处于击飞中"
+   },
+   "events": [
+    {"when": "damage_dealt", "if": "new_source", "do": [
+      {"type": "state", "op": "add", "name": "style", "amount": "1"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "style * by_level([[1, 0.0275], [6, 0.03], [11, 0.0325], [16, 0.035]])"}
+    ]},
+    {"when": "attack_hit", "if": "in_blade_range", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(2, 19) + lerp_level(0.035, 0.105) * AD) * (1 + (1 - t_hp_pct))"}
+    ]},
+    {"when": "ability_hit", "if": "blade_ability", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(2, 19) + lerp_level(0.035, 0.105) * AD) * (1 + (1 - t_hp_pct))"}
+    ]},
+    {"when": "attack_hit", "if": "target_immobilized and not juggle_cd", "do": [
+      {"type": "special", "desc": "这次普攻前摇不可取消，伤害在 0.5 秒内分 6 击打出（攻击特效只触发一次，受暴击加成影响）；目标在附近但超出攻击距离时会先冲刺到攻击距离内"},
+      {"type": "attack_reset"},
+      {"type": "state", "op": "set", "name": "juggle_cd"}
+    ]},
+    {"when": "attack_hit", "if": "target_immobilized and target_airborne and not juggle_cd", "do": [
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": 0.5}
+    ]}
+   ],
+   "derived": {},
+   "assumptions": [
+    "每层移速 2.75%/3%/3.25%/3.5% 随等级的分界点资料没给，按 1/6/11/16 级填写，是我补的；满 6 层即 16.5%–21%",
+    "刀刃附加魔法伤害的 2–19 和 3.5%–10.5% AD 随等级线性插值、随目标已损失生命从 +0% 线性涨到 +100%，都是我假设的",
+    "资料表头的距离 650–960（随等级）没说明含义，推测是强化普攻的冲刺判定距离，未写入",
+    "击飞事件排在设置内置冷却的事件之后会被冷却挡住，所以实际判定应与上一条同时发生；这里分成两条只是为了表达“目标是野怪或已被击飞”这个额外条件"
+   ]
+  },
+  "Q": {
+   "name": "Flair", "kind": "active", "max_rank": 5,
+   "inputs": {"enemy_in_front": "施放时面前有可被选取的敌人（改为刀刃斩击）", "during_e": "在 E 的冲刺过程中施放（改为沿途放炸药）"},
+   "cast": {"targeting": "direction", "range": 340, "width": 120, "speed": 2600, "angle": 100, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[6, 5, 4, 3, 2]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not enemy_in_front and not during_e", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[5, 10, 15, 20, 25] + [0.95, 1.025, 1.10, 1.175, 1.25] * AD"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "enemy_in_front and not during_e", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[5, 10, 15, 20, 25] + [0.95, 1.025, 1.10, 1.175, 1.25] * AD"}
+    ]},
+    {"when": "hit", "if": "during_e", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[5, 10, 15, 20, 25] + [0.95, 1.025, 1.10, 1.175, 1.25] * AD"}
+    ]}
+   ],
+   "assumptions": [
+    "资料表头的距离 340、角度 100 应是斩击的锥形范围，子弹的射程没有单独给出；宽度 120 / 130 取 120",
+    "冲刺中施放时炸药在冲刺结束时引爆，延迟取决于冲刺剩余时间，没写固定 t",
+    "可以暴击，资料写的是 (125% + 40%) 伤害；生命偷取 80% 效果，均未建模",
+    "斩击和炸药还会触发被动的刀刃附加魔法伤害（写在被动里）"
+   ]
+  },
+  "W": {
+   "name": "Blade Whirl", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 325, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[30, 28, 26, 24, 22]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "blade_whirl"},
+      {"type": "lock", "what": ["attack", "Q"], "duration": 0.75},
+      {"type": "special", "desc": "0.75 秒内摧毁范围内所有敌方的非防御塔飞行物"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[20, 35, 50, 65, 80] + 0.5 * bAD"}
+    ]},
+    {"when": "expire", "state": "blade_whirl", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[20, 35, 50, 65, 80] + 0.5 * bAD"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "两次斩击之和：单次伤害 × 2，即 40/70/100/130/160 + 100% 额外AD"},
+   "assumptions": [
+    "0.1 秒的施法前摇不影响效果，所有效果在施放瞬间开始（资料备注），所以第一次斩击 t 为 0",
+    "施放 R 或进入凝滞会提前结束 W，且第二次斩击不再发生，未建模"
+   ]
+  },
+  "E": {
+   "name": "Wild Rush", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 600, "width": 300, "speed": 1600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "toward_target", "speed": 1600},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 5}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[50, 60, 70, 80, 90] + 0.2 * bAD"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "E", "amount": "0"}
+    ]}
+   ],
+   "assumptions": [
+    "冲刺距离固定但资料没给数值（600 是选取目标的距离）；伤害在穿过敌人时结算，没写固定延迟",
+    "重置冷却要求在对该敌方英雄造成伤害后 3 秒内参与击杀，这个窗口未建模",
+    "不对防御塔造成伤害；冲刺中可以放 Q 和 R，W 会排到冲刺结束后"
+   ]
+  },
+  "R": {
+   "name": "Inferno Trigger", "kind": "active", "max_rank": 3,
+   "inputs": {"target_is_minion": "目标是小兵"},
+   "cast": {"targeting": "self_area", "radius": 600, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[5, 5, 5]"},
+   "events": [
+    {"when": "cast", "if": "style >= 6", "do": [
+      {"type": "state", "op": "set", "name": "inferno"},
+      {"type": "state", "op": "clear", "name": "blade_whirl"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "-0.30", "duration": 2.277},
+      {"type": "lock", "what": ["attack", "Q", "W"], "duration": 2.277}
+    ]},
+    {"when": "tick", "state": "inferno", "every": 0.2, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "([5, 15, 25] + 0.45 * AD) * (0.25 if target_is_minion else 1)"}
+    ]},
+    {"when": "after", "t": 2.277, "do": [
+      {"type": "state", "op": "clear", "name": "style"}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "每个敌人最多中 10 枪：单发伤害 × 10，即 50/150/250 + 450% AD",
+    "Minion Damage Per Shot": "对小兵伤害降低 75%：单发伤害 × 25%",
+    "Total Minion Damage": "单发伤害 × 25% × 10 枪"
+   },
+   "assumptions": [
+    "消耗是 6 层风格而不是法力：当前版本数据的消耗为 0，这里写成需要 style ≥ 6 才能施放，并在效果结束（2.277 秒）时清空风格",
+    "射击在 2.013 秒内以 0.2 秒为间隔零散进行，每个敌人最多 10 次；这里用 2.013 秒的状态每 0.2 秒一跳来表示（正好 10 跳）",
+    "伤害受暴击加成影响、80% 生命偷取未建模；被禁止施法类控制或缴械会提前结束，未建模",
+    "需要附近有可见敌人才能施放"
+   ]
+  }
+ }
+}

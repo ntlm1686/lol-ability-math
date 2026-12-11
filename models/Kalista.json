@@ -1,0 +1,137 @@
+{
+ "champion": "Kalista",
+ "state": {
+  "rend": {"kind": "stack", "on": "target", "max": 254, "duration": 4, "desc": "插在目标身上的长矛数（撕裂层数）"},
+  "soul_mark_kalista": {"kind": "mark", "on": "target", "duration": 4, "desc": "卡莉丝塔施加的灵魂印记"},
+  "soul_mark_ally": {"kind": "mark", "on": "target", "duration": 4, "desc": "誓约者施加的灵魂印记"},
+  "soul_mark_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "灵魂印记对同一敌人的内置冷却，资料只写了“几秒”"},
+  "sentinel": {"kind": "entity", "duration": null, "desc": "W 召唤的来回巡逻的哨兵，持续时间资料没给"},
+  "fates_call": {"kind": "timer", "on": "self", "duration": 4, "desc": "R 把誓约者收在身边的 4 秒"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Martial Poise", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "在普攻前摇或 Q 施法前摇期间输入移动指令（未被定身或缚地）", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "direction of the move command", "distance": "普攻后 140–240（随鞋子等级提高到 175–300，取决于角度）；Q 后 300，背向施法方向时最少 150"}
+    ]},
+    {"when": "custom", "desc": "开局自带黑色长矛，对一名友方英雄使用后与其缔结誓约（誓约者）", "do": [
+      {"type": "special", "desc": "与誓约者之间形成牵引；两人在牵引范围内时才能使用 W 被动的灵魂印记和 R"}
+    ]}
+   ],
+   "assumptions": [
+    "冲刺距离：普攻后朝目标方向（0°）最短 140/153/166/175，垂直方向（90°）最长 240/263/280/300，按鞋子等级取值；冲刺速度随鞋子等级、额外攻速和移速乘数变化，资料没给数值",
+    "冲刺中被定身或变形会被击落；被定身或缚地时不能冲刺，未写入事件",
+    "3 分钟前可以更换誓约者，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Pierce", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1200, "width": 80, "speed": 2400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[9, 9, 9, 9, 9]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[10, 75, 140, 205, 270] + 1.05 * AD"},
+      {"type": "state", "op": "add", "name": "rend", "amount": "1"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "special", "desc": "Q 击杀目标时长矛继续飞行，把该目标身上的全部撕裂层数转移给下一个命中的敌人；只要继续击杀就可以重复，直到最大射程"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算施法前摇 0.25 秒，没算飞行时间",
+    "Q 命中会叠 1 层撕裂（来自 E 的被动说明），与誓约者牵引时还会施加灵魂印记（见 W）"
+   ]
+  },
+  "W": {
+   "name": "Sentinel", "kind": "active", "max_rank": 5,
+   "inputs": {"tethered": "卡莉丝塔与誓约者在牵引范围内（1/0）", "target_is_champion": "目标是英雄（1/0）"},
+   "cast": {"targeting": "location", "range": 1400, "cast_time": 0.5,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[30, 30, 30, 30, 30]",
+            "charges": {"max": 2, "recharge": "[90, 80, 70, 60, 50]"}},
+   "events": [
+    {"when": "attack_hit", "if": "tethered and soul_mark_ally and not soul_mark_cd", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[0.10, 0.12, 0.14, 0.16, 0.18] * t_max_hp if target_is_champion else min([0.10, 0.12, 0.14, 0.16, 0.18] * t_max_hp, [100, 125, 150, 175, 200])"},
+      {"type": "state", "op": "clear", "name": "soul_mark_ally"},
+      {"type": "state", "op": "set", "name": "soul_mark_cd"}
+    ]},
+    {"when": "attack_hit", "if": "tethered and not soul_mark_cd", "do": [
+      {"type": "state", "op": "set", "name": "soul_mark_kalista"}
+    ]},
+    {"when": "custom", "desc": "誓约者的普攻命中已带有卡莉丝塔灵魂印记的敌人", "if": "tethered and soul_mark_kalista and not soul_mark_cd", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[0.10, 0.12, 0.14, 0.16, 0.18] * t_max_hp if target_is_champion else min([0.10, 0.12, 0.14, 0.16, 0.18] * t_max_hp, [100, 125, 150, 175, 200])"},
+      {"type": "state", "op": "clear", "name": "soul_mark_kalista"},
+      {"type": "state", "op": "set", "name": "soul_mark_cd"}
+    ]},
+    {"when": "custom", "desc": "誓约者的普攻命中没有卡莉丝塔印记的敌人", "if": "tethered and not soul_mark_cd", "do": [
+      {"type": "state", "op": "set", "name": "soul_mark_ally"}
+    ]},
+    {"when": "cast", "t": 0.5, "do": [
+      {"type": "spawn", "entity": "sentinel", "at": "patrol path along target direction"},
+      {"type": "state", "op": "set", "name": "sentinel"},
+      {"type": "vision", "duration": null}
+    ]}
+   ],
+   "assumptions": [
+    "冷却 30 秒是两次施放的间隔，充能时间 90/80/70/60/50 秒，最多 2 层；技能没有消耗",
+    "卡莉丝塔的 Q 命中也会施加她的灵魂印记，这里只写了普攻",
+    "灵魂印记伤害算作卡莉丝塔造成；内置冷却时长资料没给",
+    "哨兵的巡逻时长、视野范围见宠物页面，资料这里没给；射程 1400 / 5000 中 5000 含义不明，取 1400"
+   ]
+  },
+  "E": {
+   "name": "Rend", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "auto", "radius": 1100, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "rend", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0, "if": "rend >= 1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[5, 15, 25, 35, 45] + 0.7 * AD + 0.2 * AP + (rend - 1) * ([7, 14, 21, 28, 35] + [0.20, 0.25, 0.30, 0.35, 0.40] * AD + 0.2 * AP)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.10, 0.18, 0.26, 0.34, 0.42] + 0.05 * AP / 100", "duration": 2},
+      {"type": "state", "op": "clear", "name": "rend"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "E", "amount": "0"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[10, 15, 20, 25, 30]"}
+    ]}
+   ],
+   "assumptions": [
+    "当前版本数据里的冷却是 0（无效值），这里用百科的 10/9.5/9/8.5/8",
+    "资料写效果在施放时立即生效，所以 hit 的延迟写 0，虽然有 0.25 秒施法时间",
+    "附近必须有带撕裂层数的敌人才能施放；每个敌人按自己身上的层数分别结算",
+    "只有 E 击杀了至少一个目标才重置冷却并回蓝，kill 事件未区分击杀来源",
+    "飞行中的长矛和施法中的 Q 也会被强化成带 E 的效果，未建模；对史诗野怪 50% 伤害未建模"
+   ]
+  },
+  "R": {
+   "name": "Fate's Call", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "auto", "range": 1200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[160, 140, 120]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "fates_call"},
+      {"type": "special", "desc": "净化誓约者身上的所有控制效果"},
+      {"type": "status", "kind": "invulnerable", "to": "oathsworn", "duration": 4},
+      {"type": "status", "kind": "untargetable", "to": "oathsworn", "duration": 4},
+      {"type": "move", "kind": "pull", "who": "oathsworn", "to": "self", "duration": 1},
+      {"type": "cc", "kind": "silence", "to": "oathsworn", "duration": 4}
+    ]},
+    {"when": "expire", "state": "fates_call", "do": [
+      {"type": "status", "kind": "displacement_immune", "to": "oathsworn", "duration": null},
+      {"type": "move", "kind": "dash", "who": "oathsworn", "to": "chosen location, stops at first enemy champion"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": "[1, 1.5, 2]", "amount": "[1, 1.5, 2]"}
+    ]}
+   ],
+   "assumptions": [
+    "誓约者可以在 4 秒内随时选择位置冲出，提前结束技能；不选则 4 秒到期时自动朝卡莉丝塔面向的最远处冲出，这里只写了到期的情况",
+    "誓约者被收起期间被沉默且不能移动和攻击，用对誓约者的 silence 表示",
+    "誓约者落在距最近被击中目标恰好为其基础攻击距离的位置，未建模；击退范围和距离资料没给",
+    "滞空时长随技能等级变化，写在 cc 的 duration 里；校验器不检查 duration 字段，所以在 amount 里重复了一份",
+    "誓约者必须在牵引范围内才能施放"
+   ]
+  }
+ }
+}

@@ -1,0 +1,118 @@
+{
+ "champion": "Bard",
+ "state": {
+  "chimes": {"kind": "accumulator", "on": "self", "desc": "累计收集的调和之音数量（永久）"},
+  "chime_haste": {"kind": "stack", "on": "self", "max": 10, "duration": 20, "desc": "收集调和之音获得的脱战移速层数"},
+  "meeps": {"kind": "stack", "on": "self", "max": 9, "desc": "身边的精魂数量；上限随调和之音数从 1 提高到 9"},
+  "cosmic_bind": {"kind": "timer", "on": "target", "duration": null, "desc": "Q 的减速/眩晕计时，数值=持续秒数（随技能等级 1/1.2/1.4/1.6/1.8）"},
+  "shrine": {"kind": "entity", "max": 3, "duration": null, "desc": "W 的圣坛，数值=场上圣坛数；存在到被英雄踩掉为止"},
+  "journey": {"kind": "entity", "duration": 10, "desc": "E 在地形中打开的单向通道"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Traveler's Call", "kind": "passive",
+   "inputs": {"game_minutes": "当前游戏时间（分钟）", "chime_slow_bonus": "精魂减速在 25% 基础上随调和之音数增加的部分（0–0.5），资料没给具体曲线"},
+   "events": [
+    {"when": "custom", "desc": "巴德拾取一个调和之音（调和之音随机出现在地图上，最多停留 10 分钟）", "do": [
+      {"type": "state", "op": "add", "name": "chimes", "amount": "1"},
+      {"type": "state", "op": "add", "name": "chime_haste", "amount": "1"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "0.12 * max_mana"},
+      {"type": "resource", "op": "restore", "resource": "experience", "amount": "20 + max(game_minutes - 5, 0)"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "min(0.24 + 0.14 * (chime_haste - 1), 1.5)", "duration": 20, "note": "仅脱离战斗时生效"}
+    ]},
+    {"when": "custom", "desc": "精魂充能完毕，生成一个新的精魂（数量未到上限时）", "do": [
+      {"type": "state", "op": "add", "name": "meeps", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "meeps >= 1", "do": [
+      {"type": "state", "op": "add", "name": "meeps", "amount": "-1"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "35 + 10 * floor(chimes / 5) + 0.4 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "meeps >= 1 and chimes >= 5", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "min(0.25 + chime_slow_bonus, 0.75)", "duration": 1}
+    ]},
+    {"when": "attack_hit", "if": "meeps >= 1 and chimes >= 15", "do": [
+      {"type": "damage", "dtype": "magic", "to": "主目标 150 范围内以及其身后锥形内的其他敌人", "amount": "35 + 10 * floor(chimes / 5) + 0.4 * AP"}
+    ]}
+   ],
+   "assumptions": ["三个 attack_hit 事件是同一次精魂攻击的不同部分，条件里的 meeps 指攻击前的数量", "精魂在攻击出手时（on-attack）消耗，这里放在 attack_hit", "资料 cd 栏写的“50/8 : 4（随调和之音数）”没有解释，推测是精魂的充能时间，没有写进模型", "精魂上限 1→9、减速 25%→75% 随调和之音数变化，资料没给对应表，分别用状态上限 9 和输入 chime_slow_bonus 表示", "35 个调和之音时锥形半径变大，资料没给数值，未建模", "调和之音移速：第一层 24%，之后每层 14%，10 层共 150%，只在脱战时生效"]
+  },
+  "Q": {
+   "name": "Cosmic Binding", "kind": "active", "max_rank": 5,
+   "inputs": {"second_hit": "光弹穿过第一个目标后 300 距离内又打到了第二个敌人（1/0）", "terrain_hit": "光弹穿过第一个目标后 300 距离内打到了地形（1/0）"},
+   "cast": {"targeting": "direction", "range": 850, "width": 120, "speed": 1500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 120, 160, 200, 240] + 0.8 * AP"},
+      {"type": "state", "op": "set", "name": "cosmic_bind", "amount": "[1, 1.2, 1.4, 1.6, 1.8]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not second_hit and not terrain_hit", "do": [
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.6", "duration": "[1, 1.2, 1.4, 1.6, 1.8]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "second_hit or terrain_hit", "do": [
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": "[1, 1.2, 1.4, 1.6, 1.8]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "second_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "second_hit_target", "amount": "[80, 120, 160, 200, 240] + 0.8 * AP"},
+      {"type": "cc", "kind": "stun", "to": "second_hit_target", "duration": "[1, 1.2, 1.4, 1.6, 1.8]"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了 0.25 秒施法前摇，没算飞行时间（速度 1500）", "持续时间随技能等级变化；检查程序不读 duration 字段，所以同一个列表也写进了 cosmic_bind 计时器的数值里", "打到第二个目标或地形时，第一个目标的减速直接变成眩晕，持续时间相同"]
+  },
+  "W": {
+   "name": "Caretaker's Shrine", "kind": "active", "max_rank": 5,
+   "inputs": {"shrine_age": "圣坛已经存在的秒数", "stepper_is_ally": "踩上圣坛的是巴德或友方英雄（1），敌方英雄（0）"},
+   "cast": {"targeting": "location", "range": 800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[0, 0, 0, 0, 0]",
+            "charges": {"max": 2, "recharge": "[18, 18, 18, 18, 18]"}},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "shrine", "at": "target_location"},
+      {"type": "state", "op": "add", "name": "shrine", "amount": "1"},
+      {"type": "vision", "duration": 1}
+    ]},
+    {"when": "custom", "desc": "有英雄走上圣坛，圣坛被消耗", "if": "shrine >= 1", "do": [
+      {"type": "state", "op": "add", "name": "shrine", "amount": "-1"}
+    ]},
+    {"when": "custom", "desc": "走上圣坛的是巴德或友方英雄：获得治疗和加速", "if": "shrine >= 1 and stepper_is_ally", "do": [
+      {"type": "heal", "to": "ally", "amount": "([25, 50, 75, 100, 125] + 0.3 * AP) + (([50, 87.5, 125, 162.5, 200] + 0.6 * AP) - ([25, 50, 75, 100, 125] + 0.3 * AP)) * min(shrine_age / 5, 1)"},
+      {"type": "buff", "stat": "MS", "to": "ally", "amount": "[0.20, 0.225, 0.25, 0.275, 0.30] + 0.05 * AP / 100", "duration": 1.5, "note": "在 1.5 秒内衰减；与之后触发的其他圣坛可叠加"}
+    ]}
+   ],
+   "assumptions": ["当前版本数据里冷却是 0，实际靠充能：最多 2 层，18 秒一层", "圣坛在 5 秒内蓄满，治疗量从最小值到最大值按线性插值，资料只说“取决于圣坛的能量”", "场上最多 3 个圣坛，超过时最旧的消失（资料备注），用状态上限 3 表示", "敌方英雄踩上圣坛只会把它消耗掉，没有其他效果", "直接对友军施放时作为单体治疗立即生效，没有单独建模", "移速加成按“每 100 AP 5%”写成 0.05 * AP / 100，衰减曲线资料没给"]
+  },
+  "E": {
+   "name": "Magical Journey", "kind": "active", "max_rank": 5,
+   "inputs": {"traveler_is_ally": "进入通道的是巴德或友军（1），敌人（0）"},
+   "cast": {"targeting": "direction", "range": 900, "speed": 900, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[22, 20.5, 19, 17.5, 16]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "journey", "at": "目标方向上的一块地形（单向通道）"},
+      {"type": "state", "op": "set", "name": "journey"}
+    ]},
+    {"when": "custom", "desc": "通道附近的英雄点击通道进入（被禁锢或缚地时不能进入）", "if": "journey", "do": [
+      {"type": "move", "kind": "dash", "who": "进入通道的英雄", "to": "通道另一端", "speed": "900 * (1.33 if traveler_is_ally else 1)"},
+      {"type": "status", "kind": "revealed", "to": "进入通道的英雄", "duration": null}
+    ]}
+   ],
+   "assumptions": ["必须目标范围内有可穿越的地形才能施放", "穿行速度 900，巴德和友军加快 33%（资料速度栏 900 / 1197）", "通道使用次数不限；通道最长 2600（资料备注）", "暴露状态持续到穿行结束，没有固定秒数"]
+  },
+  "R": {
+   "name": "Tempered Fate", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 3400, "radius": 350, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 95, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "vision", "duration": null, "at": "target_location（能量飞行期间）"}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "status", "kind": "stasis", "to": "all_units_in_area（敌我双方、野怪、防御塔都算）", "duration": 2.5},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 2.5},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 2.5}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了 0.5 秒施法前摇，能量飞到目标点的时间资料没给", "凝滞用 status 的 stasis 表示（词表里没有这个种类）；眩晕受韧性影响，凝滞不受", "史诗野怪和防御塔虽然免疫控制也会受影响"]
+  }
+ }
+}

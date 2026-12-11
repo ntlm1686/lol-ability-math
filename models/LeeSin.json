@@ -1,0 +1,153 @@
+{
+ "champion": "LeeSin",
+ "state": {
+  "flurry": {"kind": "stack", "on": "self", "max": 2, "duration": 3, "desc": "被动：施放技能后剩余的强化普攻次数"},
+  "sonic_mark": {"kind": "mark", "on": "target", "duration": 3, "desc": "Q 天音波的标记"},
+  "iron_will_window": {"kind": "timer", "on": "self", "duration": 3, "desc": "W 之后可以施放 W2 铁布衫的 3 秒窗口"},
+  "tempest_mark": {"kind": "mark", "on": "target", "duration": 4, "desc": "E 天雷破的标记"},
+  "cripple_window": {"kind": "timer", "on": "self", "duration": 3, "desc": "E 命中后可以施放 E2 摧筋断骨的 3 秒窗口"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Flurry", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "李青施放任意技能之后", "do": [
+      {"type": "state", "op": "set", "name": "flurry", "amount": "2"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "0.4", "duration": 3}
+    ]},
+    {"when": "attack_hit", "if": "flurry == 1", "do": [
+      {"type": "resource", "op": "restore", "resource": "energy", "amount": "by_level([[1, 10], [7, 15], [13, 20]])"},
+      {"type": "state", "op": "clear", "name": "flurry"}
+    ]},
+    {"when": "attack_hit", "if": "flurry == 2", "do": [
+      {"type": "resource", "op": "restore", "resource": "energy", "amount": "by_level([[1, 20], [7, 30], [13, 40]])"},
+      {"type": "state", "op": "add", "name": "flurry", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": ["20/30/40（第二击减半为 10/15/20）资料只说按等级变化，1/7/13 级这三个分界点是我补的",
+                   "40% 攻速只对这 2 次普攻生效，这里简化为 3 秒的攻速 buff；第二击打完后攻速加成应立即结束",
+                   "格式里没有“施放任意技能”的触发器，用 custom 表示；第二击的事件写在前面是为了避免同一次普攻连续触发两条"]
+  },
+  "Q": {
+   "name": "Sonic Wave", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1200, "width": 120, "speed": 1800, "cast_time": 0.25,
+            "cost": {"resource": "energy", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[55, 80, 105, 130, 155] + 1.15 * bAD"},
+      {"type": "state", "op": "set", "name": "sonic_mark"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 3}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了 0.25 秒前摇，没算飞行时间",
+                   "资料的 radius=400 没有说明含义，未使用"]
+  },
+  "Q2": {
+   "name": "Resonating Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "auto", "speed": "1350 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[25, 25, 25, 25, 25]"}, "cooldown": "0"},
+   "events": [
+    {"when": "cast", "if": "sonic_mark", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": "1350 + 1.0 * MS"}
+    ]},
+    {"when": "hit", "if": "sonic_mark", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([55, 80, 105, 130, 155] + 1.15 * bAD) * (1 + 1.0 * (1 - t_hp_pct))"},
+      {"type": "state", "op": "clear", "name": "sonic_mark"}
+    ]}
+   ],
+   "derived": {"Maximum Physical Damage": "目标已损失生命 100% 时伤害提高 100%，即最小伤害 ×2：55×2=110 … 155×2=310，115%×2=230% 额外AD"},
+   "assumptions": ["二段没有独立冷却（与 Q 共用），所以冷却写 0；消耗 25 能量取自百科",
+                   "“按目标已损失生命提高 0%–100%”按已损失生命比例线性处理",
+                   "伤害在冲刺到达时结算，冲刺时间取决于距离，所以 hit 没有写 t；施放需要被标记目标在范围内，范围数值资料没给",
+                   "目标过远（超过 2000）时只冲到原位置且不消耗标记，未建模；冲刺期间可施放 W2 和 E2"]
+  },
+  "W": {
+   "name": "Safeguard", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "到达时目标是友方英雄（含对自己施放，1/0）"},
+   "cast": {"targeting": "unit", "range": 700, "speed": "1350 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "目标友方单位的位置", "speed": "1350 + 1.0 * MS"},
+      {"type": "state", "op": "set", "name": "iron_will_window"}
+    ]},
+    {"when": "hit", "if": "target_is_champion", "do": [
+      {"type": "shield", "to": "self", "amount": "[70, 115, 160, 205, 250] + 0.8 * AP", "duration": 2},
+      {"type": "shield", "to": "ally", "amount": "[70, 115, 160, 205, 250] + 0.8 * AP", "duration": 2},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.5"}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 8 秒，百科写的是 12 秒",
+                   "护盾在冲刺到达时获得，冲刺时间取决于距离，所以 hit 没有写 t；对自己施放时只有自己获得护盾",
+                   "可以以任意友方单位（小兵、守卫等）为目标，只有目标是英雄才有护盾和冷却减半；冲刺被打断则没有护盾，未建模"]
+  },
+  "W2": {
+   "name": "Iron Will", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[25, 25, 25, 25, 25]"}, "cooldown": "0"},
+   "events": [
+    {"when": "cast", "if": "iron_will_window", "do": [
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "[0.10, 0.14, 0.18, 0.22, 0.26]", "duration": 4},
+      {"type": "buff", "stat": "spell_vamp", "to": "self", "amount": "[0.10, 0.14, 0.18, 0.22, 0.26]", "duration": 4},
+      {"type": "state", "op": "clear", "name": "iron_will_window"}
+    ]}
+   ],
+   "assumptions": ["二段没有独立冷却（与 W 共用），所以冷却写 0；消耗 25 能量取自百科"]
+  },
+  "E": {
+   "name": "Tempest", "kind": "active", "max_rank": 5,
+   "inputs": {"enemies_hit_count": "E 打中的敌人数量"},
+   "cast": {"targeting": "self_area", "radius": 450, "cast_time": 0.25,
+            "cost": {"resource": "energy", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[35, 60, 85, 110, 135] + 1.0 * AD"},
+      {"type": "state", "op": "set", "name": "tempest_mark"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 4}
+    ]},
+    {"when": "after", "t": 0.35, "if": "enemies_hit_count >= 1", "do": [
+      {"type": "state", "op": "set", "name": "cripple_window"}
+    ]}
+   ],
+   "assumptions": ["E2 的可施放窗口在命中后延迟 0.1 秒开启（0.25 + 0.1 = 0.35 秒）",
+                   "被击中时处于隐形的敌人不会被显形，未建模"]
+  },
+  "E2": {
+   "name": "Cripple", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 550, "speed": 1600, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[25, 25, 25, 25, 25]"}, "cooldown": "0"},
+   "events": [
+    {"when": "cast", "if": "cripple_window and tempest_mark", "do": [
+      {"type": "cc", "kind": "slow", "to": "附近带 E 标记的敌人", "strength": "[0.35, 0.45, 0.55, 0.65, 0.75]", "duration": 4, "decay": true},
+      {"type": "state", "op": "clear", "name": "cripple_window"}
+    ]}
+   ],
+   "assumptions": ["二段没有独立冷却（与 E 共用），所以冷却写 0；消耗 25 能量取自百科",
+                   "减速在 4 秒内逐渐衰减，衰减曲线资料没给，用 decay 标注",
+                   "资料给了两个范围 550 / 600，备注说 550 范围内必须有被标记的目标才能施放，这里取 550；E 的显形不会因为施放 E2 而消失"]
+  },
+  "R": {
+   "name": "Dragon's Rage", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 375, "cast_time": 0.25,
+            "cost": {"resource": "energy", "amount": "[0, 0, 0]"}, "cooldown": "[110, 85, 60]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cc", "kind": "root", "to": "target", "duration": 0.25}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[175, 400, 625] + 2.0 * bAD"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": 800, "duration": 0.8},
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": 1}
+    ]},
+    {"when": "hit", "window": [0.25, 1.25], "limit": "once_per_target", "desc": "被踢飞的目标在滞空期间撞到其他敌人", "do": [
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "[175, 400, 625] + 2.0 * bAD + [0.12, 0.15, 0.18] * t_bHP"},
+      {"type": "move", "kind": "knockup", "who": "others_hit", "duration": 1},
+      {"type": "cc", "kind": "airborne", "to": "others_hit", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["碰撞伤害里的 t_bHP 指被踢飞的主目标的额外生命值，不是被撞到的敌人的",
+                   "击退距离“最多 800”，被地形挡住时更短；碰撞窗口按主目标滞空的 1 秒（0.25–1.25 秒）处理",
+                   "主目标被第一击打死则没有击退和碰撞，未建模"]
+  }
+ }
+}

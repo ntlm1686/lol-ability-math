@@ -1,0 +1,122 @@
+{
+ "champion": "Tristana",
+ "state": {
+  "rapid_fire": {"kind": "buff", "on": "self", "duration": 7, "desc": "Q 的攻速加成，不可刷新"},
+  "charge": {"kind": "mark", "on": "target", "duration": 4, "desc": "E 的炸药包附着在目标身上"},
+  "charge_stacks": {"kind": "stack", "on": "target", "max": 4, "duration": null, "desc": "炸药包被普攻/技能叠加的层数，满 4 层立刻引爆"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Draw a Bead", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "lerp_level(0, 150)", "desc": "普攻、E 和 R 的射程一起增加，总计 550→700"}
+    ]}
+   ],
+   "assumptions": ["0→150 随等级按 1–18 级线性插值，资料没给曲线"]
+  },
+  "Q": {
+   "name": "Rapid Fire", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[15, 20, 25, 30, 35]"}, "cooldown": "[20, 19, 18, 17, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "rapid_fire"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.60, 0.75, 0.90, 1.05, 1.20]", "duration": 7}
+    ]}
+   ],
+   "assumptions": ["费用用当前版本的 15/20/25/30/35，百科数据是 30–50"]
+  },
+  "W": {
+   "name": "Rocket Jump", "kind": "active", "max_rank": 5,
+   "inputs": {"champion_takedown": "参与击杀或助攻了一名敌方英雄"},
+   "cast": {"targeting": "location", "range": 900, "radius": 350, "speed": 1100, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[22, 20, 18, 16, 14]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 1100}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 105, 140, 175, 210] + 1.0 * bAD + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 2}
+    ]},
+    {"when": "kill", "if": "champion_takedown", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "W", "amount": "0"}
+    ]}
+   ],
+   "assumptions": [
+    "落地时间只算了 0.25 秒施法时间，没算空中时间（备注说跳跃速度随距离变化）",
+    "E 满层在英雄身上引爆也会重置 W，写在 E 的事件里",
+    "跳跃途中可以施放其他技能"
+   ]
+  },
+  "E": {
+   "name": "Explosive Charge", "kind": "active", "max_rank": 5,
+   "inputs": {"killed_by_attack": "目标是被普攻打死的", "target_is_champion": "炸药包的目标是英雄"},
+   "cast": {"targeting": "unit", "range": "550 + lerp_level(0, 150)", "radius": 300, "speed": 2400, "cast_time": 0.23,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[16, 15.5, 15, 14.5, 14]"},
+   "events": [
+    {"when": "kill", "if": "killed_by_attack", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[45, 60, 75, 90, 105] + 0.25 * AP"}
+    ]},
+    {"when": "hit", "t": 0.23, "do": [
+      {"type": "state", "op": "set", "name": "charge"},
+      {"type": "state", "op": "set", "name": "charge_stacks", "amount": "0"}
+    ]},
+    {"when": "attack_hit", "if": "charge", "do": [
+      {"type": "state", "op": "add", "name": "charge_stacks", "amount": "1"}
+    ]},
+    {"when": "ability_hit", "if": "charge", "do": [
+      {"type": "state", "op": "add", "name": "charge_stacks", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "charge_stacks", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "([60, 70, 80, 90, 100] + [1.00, 1.10, 1.20, 1.30, 1.40] * bAD + 0.5 * AP) * (1 + 0.25 * charge_stacks) * (1 + 0.75 * crit)"},
+      {"type": "state", "op": "clear", "name": "charge"},
+      {"type": "state", "op": "clear", "name": "charge_stacks"}
+    ]},
+    {"when": "state_max", "state": "charge_stacks", "if": "target_is_champion", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "W", "amount": "0"}
+    ]},
+    {"when": "expire", "state": "charge", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "([60, 70, 80, 90, 100] + [1.00, 1.10, 1.20, 1.30, 1.40] * bAD + 0.5 * AP) * (1 + 0.25 * charge_stacks) * (1 + 0.75 * crit)"},
+      {"type": "state", "op": "clear", "name": "charge_stacks"}
+    ]}
+   ],
+   "derived": {
+    "Bonus Damage Per Stack": "每层 +25%：最低伤害 × 25% = 15–25 + 25%–35% 额外AD + 12.5% 法强",
+    "Full Stack Bonus Damage": "4 层 × 25% = +100%，数值等于最低伤害",
+    "Full Stack Physical Damage": "4 层时最低伤害 × 2 = 120–200 + 200%–280% 额外AD + 100% 法强"
+   },
+   "assumptions": [
+    "施法时间等于崔丝塔娜的普攻前摇，0.23 秒是基础攻速下的值",
+    "暴击加成：资料写总伤害按暴击率提高 0%→75%（后面还有一段“+0%→40%”，原文不完整），这里取 1 + 0.75 × 暴击率（crit 为 0–1），那 40% 未建模",
+    "技能命中目标也叠层（R 对次要目标不叠）；用 R 叠满最后一层时，引爆推迟到击退结束或 4 秒到期，未建模",
+    "被动的爆炸范围和炸药包的爆炸范围资料给了 300/300/600，没逐一说明，这里记 300；在防御塔上范围更大",
+    "射程随被动成长（550→700）",
+    "可以对防御塔施放并造成伤害，未建模"
+   ]
+  },
+  "R": {
+   "name": "Buster Shot", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": "550 + lerp_level(0, 150)", "radius": 200, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 100, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[225, 275, 325] + 0.7 * bAD + 1.0 * AP"},
+      {"type": "move", "kind": "knockback", "who": "target_and_enemies_in_area", "distance": "[600, 800, 1000]"},
+      {"type": "cc", "kind": "stun", "to": "target_and_enemies_in_area", "duration": "[0.4, 0.55, 0.7]"},
+      {"type": "status", "kind": "revealed", "to": "target_and_enemies_in_area", "duration": "[0.4, 0.55, 0.7]"}
+    ]}
+   ],
+   "derived": {
+    "Knock Back Distance": "不是推导值：600/800/1000 已原样写在击退效果的 distance 表达式里，校验器不读取 distance 字段，所以登记在这里",
+    "Stun Duration": "不是推导值：0.4/0.55/0.7 已原样写在眩晕效果的 duration 表达式里，校验器不读取 duration 字段，所以登记在这里"
+   },
+   "assumptions": [
+    "命中时间只算了 0.25 秒施法时间，没算炮弹飞行时间（速度 2000）",
+    "伤害只对主目标，周围敌人只被击退和眩晕",
+    "数据栏的两个速度 2000/1500：2000 当作炮弹速度，1500 应为击退速度，未使用"
+   ]
+  }
+ }
+}

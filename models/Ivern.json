@@ -1,0 +1,130 @@
+{
+ "champion": "Ivern",
+ "state": {
+  "grove": {"kind": "entity", "duration": null, "desc": "种在野怪营地上的林地；数值 = 成熟所需秒数（随等级 40 → 1）"},
+  "rooted": {"kind": "mark", "on": "target", "duration": null, "desc": "被 Q 禁锢的目标；数值 = 禁锢秒数 1.6/1.7/1.8/1.9/2。期间艾翁和友方英雄可以冲向它"},
+  "brush": {"kind": "entity", "duration": 45, "desc": "W 种出的草丛"},
+  "seed": {"kind": "timer", "on": "ally", "duration": 2, "desc": "E 放在友军身上的种子，2 秒后爆炸"},
+  "daisy": {"kind": "entity", "duration": 45, "desc": "R 召唤的小菊，可操控的宠物"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Friend of the Forest", "kind": "passive",
+   "inputs": {"large_monster_dead": "营地的大型野怪是否已经被击杀", "grove_mature": "林地是否已经成熟"},
+   "events": [
+    {"when": "custom", "desc": "对野怪营地引导 2.5 秒完成（前 0.15 秒和最后 0.5 秒不能取消），且大型野怪还活着", "if": "not large_monster_dead", "do": [
+      {"type": "resource", "op": "spend", "resource": "health", "amount": "lerp_level(94.5, 0.14)"},
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "lerp_level(90, 0.37)"},
+      {"type": "spawn", "entity": "grove", "at": "camp"},
+      {"type": "state", "op": "set", "name": "grove", "amount": "lerp_level(40, 1)"}
+    ]},
+    {"when": "custom", "desc": "林地成熟后再次点击营地（0.5 秒施法）；或对林地里的野怪使用惩戒；或引导完成时大型野怪已死（免费）", "if": "grove_mature or large_monster_dead", "do": [
+      {"type": "special", "desc": "放生营地：清空营地并获得全部金币和经验"},
+      {"type": "state", "op": "clear", "name": "grove"}
+    ]}
+   ],
+   "assumptions": [
+    "资料里消耗写的是“94.5 : 0.14（随等级）生命值”和“90 : 0.37（随等级）法力”，数字看起来不像普通的数值范围（可能是基础值和比例混在一起），这里照抄并按线性插值处理，不保证正确",
+    "成熟时间 40→1 秒按 1–18 级线性插值；大型野怪被击杀时林地立刻成熟",
+    "艾翁不能攻击和伤害非史诗野怪；整个被动是对野怪营地的特殊交互，只能用 custom/special 表达"
+   ]
+  },
+  "Q": {
+   "name": "Rootcaller", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_non_epic_monster": "打中的是否为非史诗野怪"},
+   "cast": {"targeting": "direction", "range": 1150, "width": 160, "speed": 1300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 125, 170, 215, 260] + 0.7 * AP"},
+      {"type": "state", "op": "set", "name": "rooted", "amount": "[1.6, 1.7, 1.8, 1.9, 2]"},
+      {"type": "cc", "kind": "root", "to": "first_hit", "duration": "[1.6, 1.7, 1.8, 1.9, 2]"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": "[1.6, 1.7, 1.8, 1.9, 2]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hit_non_epic_monster", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.5"}
+    ]},
+    {"when": "recast", "if": "rooted", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "desc": "冲到自己的攻击距离处停下"}
+    ]},
+    {"when": "custom", "desc": "友方英雄在禁锢期间点选被禁锢的目标", "if": "rooted", "do": [
+      {"type": "move", "kind": "dash", "who": "ally", "to": "target", "desc": "冲到各自的攻击距离处停下"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算了施法前摇 0.25 秒，没算藤蔓飞行时间",
+    "rooted 状态的数值就是随等级变化的禁锢时长，和 cc 里的 duration 是同一个数",
+    "对非史诗野怪不造成伤害，未建模；小菊也会冲向被禁锢的目标，未建模",
+    "友方英雄点选目标冲刺，词表里没有对应触发，用了 custom"
+   ]
+  },
+  "W": {
+   "name": "Brushmaker", "kind": "active", "max_rank": 5,
+   "inputs": {"in_brush": "艾翁是否在草丛中（或离开草丛不到 3 秒）"},
+   "cast": {"targeting": "location", "range": 1000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[0.5, 0.5, 0.5, 0.5, 0.5]",
+            "charges": {"max": 3, "recharge": "[20, 20, 20, 20, 20]"}},
+   "events": [
+    {"when": "attack_hit", "if": "in_brush", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 27.5, 35, 42.5, 50] + 0.2 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "brush", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "brush"},
+      {"type": "vision", "duration": 8}
+    ]},
+    {"when": "custom", "desc": "友方英雄在任意草丛中（或离开不到 1.5 秒）且艾翁在 1000 范围内时，其普攻命中", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 15, 20, 25, 30] + 0.1 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "友军的附加伤害用的是艾翁的法术强度；词表里没有“友军普攻命中”触发，用了 custom",
+    "草丛失去友方视野后立刻消失、靠近地形或其他草丛时半径变大，未建模；附加伤害对建筑无效，未建模",
+    "充能时间 20 秒取自资料的 recharge 字段"
+   ]
+  },
+  "E": {
+   "name": "Triggerseed", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "爆炸是否伤害到了敌方英雄", "shield_intact": "2 秒结束时护盾是否还在"},
+   "cast": {"targeting": "unit", "range": 750, "radius": 500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "ally", "amount": "[75, 115, 155, 195, 235] + 0.5 * AP", "duration": 2},
+      {"type": "state", "op": "set", "name": "seed"}
+    ]},
+    {"when": "expire", "state": "seed", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 90, 110, 130, 150] + 0.8 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 2}
+    ]},
+    {"when": "expire", "state": "seed", "if": "not hit_champion and shield_intact", "do": [
+      {"type": "shield", "to": "ally", "amount": "[75, 115, 155, 195, 235] + 0.5 * AP", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "目标可以是友方英雄、小菊或艾翁自己，这里统一写成 ally",
+    "重新施加的护盾按原始数值、持续 2 秒，不会再次爆炸",
+    "放在友方英雄身上时伤害归属于该英雄（吃他的法术穿透、触发他的技能特效），未建模"
+   ]
+  },
+  "R": {
+   "name": "Daisy!", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 130, 120]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "spawn", "entity": "daisy", "at": "350 units from self in target direction"},
+      {"type": "state", "op": "set", "name": "daisy"}
+    ]},
+    {"when": "recast", "if": "daisy", "do": [
+      {"type": "special", "desc": "命令小菊移动到目标位置；对艾翁自己施放则让小菊跟随艾翁"}
+    ]}
+   ],
+   "assumptions": [
+    "小菊的生命值、攻击力、攻击效果等资料只写“见宠物页面”，没有数值，所以小菊的攻击没有建模",
+    "小菊落地前不可选取；落地时间按施法时间 0.5 秒处理",
+    "再次施放是对宠物下指令，词表里没有对应效果，用了 special；被限制施法时也能再次施放"
+   ]
+  }
+ }
+}

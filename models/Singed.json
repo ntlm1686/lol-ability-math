@@ -1,0 +1,123 @@
+{
+ "champion": "Singed",
+ "state": {
+  "slipstream": {"kind": "stack", "on": "self", "max": 25, "duration": 2, "desc": "被动层数"},
+  "slipstream_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "同一英雄再次提供层数的内置冷却，资料只写了“几秒”"},
+  "poison_trail": {"kind": "flag", "on": "self", "duration": null, "desc": "Q 开启中"},
+  "poison": {"kind": "mark", "on": "target", "duration": 2, "desc": "中毒"},
+  "adhesive": {"kind": "entity", "duration": 3, "desc": "W 的胶水区域"},
+  "fling_root": {"kind": "timer", "on": "target", "duration": null, "desc": "E 把目标扔进胶水后的禁锢；数值 = 禁锢秒数（随技能等级）"},
+  "insanity": {"kind": "buff", "on": "self", "duration": 25, "desc": "R 的强化"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Noxious Slipstream", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "辛吉德从一名英雄身边经过（半径 225）", "if": "not slipstream_cd", "do": [
+      {"type": "state", "op": "add", "name": "slipstream", "amount": "1"},
+      {"type": "state", "op": "set", "name": "slipstream_cd"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.25 * slipstream"}
+    ]}
+   ],
+   "assumptions": [
+    "数值完全照资料：每层 25% 移速、最多 25 层共 625%；资料原文如此，未做修正",
+    "同一目标的内置冷却资料只说“几秒”，没有具体数值",
+    "资料没说友方英雄是否也算，这里不区分"
+   ]
+  },
+  "Q": {
+   "name": "Poison Trail", "kind": "toggle", "max_rank": 5,
+   "cast": {"targeting": "self", "radius": 180, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[13, 13, 13, 13, 13]"}, "cooldown": "[1, 1, 1, 1, 1]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "poison_trail"},
+      {"type": "spawn", "entity": "poison_cloud", "at": "辛吉德身后，持续生成", "lifetime": 3.25}
+    ]},
+    {"when": "recast", "if": "poison_trail", "do": [
+      {"type": "state", "op": "clear", "name": "poison_trail"}
+    ]},
+    {"when": "tick", "state": "poison_trail", "every": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "poison"}
+    ]},
+    {"when": "tick", "state": "poison", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[5, 7.5, 10, 12.5, 15] + 0.10625 * AP"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "2 秒内每 0.25 秒一跳共 8 跳，即每跳伤害 × 8"},
+   "assumptions": [
+    "当前版本数据的冷却是 0（开关技能），这里用百科的 1 秒开关冷却",
+    "13 法力资料没说明是每秒消耗，按开启期间每秒消耗理解",
+    "毒云存在 3.25 秒；敌人在云中每 0.5 秒刷新一次中毒时长。这里的 tick 表示“目标一直站在云里”的情况，关闭 Q 后残留毒云继续生效未建模",
+    "中毒小兵的击杀归属规则未建模"
+   ]
+  },
+  "W": {
+   "name": "Mega Adhesive", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 1000, "radius": 265, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[17, 16, 15, 14, 13]"},
+   "events": [
+    {"when": "hit", "t": 0.625, "do": [
+      {"type": "spawn", "entity": "adhesive", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "adhesive"},
+      {"type": "cc", "kind": "ground", "to": "enemies_in_area", "duration": 3},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.50, 0.55, 0.60, 0.65, 0.70]", "duration": 3}
+    ]}
+   ],
+   "assumptions": [
+    "胶水 0.375 秒后落地，这里假设从施法前摇 0.25 秒结束后算起，所以 t = 0.625",
+    "缚地和减速只在敌人处于区域内时生效，最长 3 秒（区域持续时间）；离开区域后的残留时间资料未给"
+   ]
+  },
+  "E": {
+   "name": "Fling", "kind": "active", "max_rank": 5,
+   "inputs": {"lands_in_adhesive": "目标落点是否在 W 的胶水区域内（1/0）"},
+   "cast": {"targeting": "unit", "range": 125, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "knockback", "who": "target", "to": "越过辛吉德头顶扔到身后", "distance": 550, "duration": 0.693},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 60, 70, 80, 90] + [0.06, 0.065, 0.07, 0.075, 0.08] * t_max_hp + 0.55 * AP"}
+    ]},
+    {"when": "after", "t": 0.943, "if": "adhesive and lands_in_adhesive", "do": [
+      {"type": "cc", "kind": "root", "to": "target", "duration": "[1, 1.25, 1.5, 1.75, 2]"},
+      {"type": "state", "op": "set", "name": "fling_root", "amount": "[1, 1.25, 1.5, 1.75, 2]"}
+    ]}
+   ],
+   "assumptions": [
+    "落地时间 = 施法前摇 0.25 + 抛掷 0.693 = 0.943 秒；伤害按抛掷开始时结算，资料没说明",
+    "禁锢时长随等级变化，除了写在 cc 的 duration 里，还存进 fling_root 的数值（校验器不读 duration 字段）",
+    "按生命百分比的伤害对小兵和野怪上限 300 未建模；免疫减速的敌人不会被禁锢未建模"
+   ]
+  },
+  "R": {
+   "name": "Insanity Potion", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 100, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "insanity"},
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "[25, 60, 95]", "duration": 25},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[25, 60, 95]", "duration": 25},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[25, 60, 95]", "duration": 25},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[25, 60, 95]", "duration": 25}
+    ]},
+    {"when": "tick", "state": "insanity", "every": 0.5, "do": [
+      {"type": "heal", "to": "self", "amount": "[2.5, 6, 9.5]"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[2.5, 6, 9.5]"}
+    ]},
+    {"when": "tick", "state": "poison", "every": 0.25, "if": "insanity", "do": [
+      {"type": "status", "kind": "grievous_wounds", "to": "target", "duration": 1}
+    ]}
+   ],
+   "derived": {"Total HP/Mana Regeneration (per 5 Seconds)": "每 0.5 秒 2.5/6/9.5，25 秒共 50 跳，合计 125/300/475（资料标注“每 5 秒”，但数值对应的是 25 秒总量）"},
+   "assumptions": [
+    "移速加成按固定数值 25/60/95 处理（资料把它和其他属性并列为同一个 Bonus Stats）",
+    "生命/法力回复按每 0.5 秒一跳的治疗和回蓝处理",
+    "重伤只在 R 持续期间由 Q 的中毒附加，中毒存在时每 0.25 秒刷新"
+   ]
+  }
+ }
+}

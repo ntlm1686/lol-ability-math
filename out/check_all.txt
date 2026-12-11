@@ -1,0 +1,209 @@
+Aatrox: 5 技能, 41 效果 (special/custom 3), 数值 8 对上 + 18 推导 / 共 26, 缺 0, 假设 22 条, 错误 0
+Ahri: 5 技能, 28 效果 (special/custom 1), 数值 10 对上 + 9 推导 / 共 19, 缺 0, 假设 16 条, 错误 0
+Akali: 5 技能, 31 效果 (special/custom 3), 数值 16 对上 + 5 推导 / 共 21, 缺 0, 假设 21 条, 错误 0
+Akshan: 5 技能, 40 效果 (special/custom 5), 数值 11 对上 + 20 推导 / 共 31, 缺 0, 假设 24 条, 错误 0
+Alistar: 5 技能, 30 效果 (special/custom 0), 数值 7 对上 + 2 推导 / 共 9, 缺 0, 假设 10 条, 错误 0
+Ambessa: 6 技能, 34 效果 (special/custom 2), 数值 19 对上 + 10 推导 / 共 29, 缺 0, 假设 20 条, 错误 0
+Amumu: 5 技能, 17 效果 (special/custom 0), 数值 11 对上 + 0 推导 / 共 11, 缺 0, 假设 14 条, 错误 0
+Anivia: 5 技能, 30 效果 (special/custom 1), 数值 14 对上 + 7 推导 / 共 21, 缺 0, 假设 16 条, 错误 0
+Annie: 5 技能, 29 效果 (special/custom 2), 数值 11 对上 + 0 推导 / 共 11, 缺 0, 假设 14 条, 错误 0
+Aphelios: 15 技能, 64 效果 (special/custom 4), 数值 3 对上 + 0 推导 / 共 3, 缺 0, 假设 54 条, 错误 0
+Ashe: 5 技能, 27 效果 (special/custom 2), 数值 7 对上 + 1 推导 / 共 8, 缺 0, 假设 17 条, 错误 0
+AurelionSol: 6 技能, 31 效果 (special/custom 1), 数值 11 对上 + 8 推导 / 共 19, 缺 0, 假设 23 条, 错误 0
+Aurora: 5 技能, 37 效果 (special/custom 3), 数值 12 对上 + 6 推导 / 共 18, 缺 0, 假设 19 条, 错误 0
+Azir: 5 技能, 26 效果 (special/custom 5), 数值 13 对上 + 1 推导 / 共 14, 缺 0, 假设 21 条, 错误 0
+Bard: 5 技能, 30 效果 (special/custom 5), 数值 9 对上 + 0 推导 / 共 9, 缺 0, 假设 22 条, 错误 0
+Belveth: 5 技能, 47 效果 (special/custom 4), 数值 25 对上 + 9 推导 / 共 34, 缺 0, 假设 25 条, 错误 0
+Blitzcrank: 5 技能, 23 效果 (special/custom 1), 数值 9 对上 + 0 推导 / 共 9, 缺 0, 假设 12 条, 错误 0
+Brand: 5 技能, 20 效果 (special/custom 1), 数值 10 对上 + 3 推导 / 共 13, 缺 0, 假设 20 条, 错误 0
+Braum: 5 技能, 27 效果 (special/custom 2), 数值 16 对上 + 0 推导 / 共 16, 缺 0, 假设 19 条, 错误 0
+Briar: 6 技能, 65 效果 (special/custom 7), 数值 25 对上 + 8 推导 / 共 33, 缺 0, 假设 29 条, 错误 0
+   提醒: W: 文字描述的持续时间/距离：75–300
+Caitlyn: 5 技能, 30 效果 (special/custom 2), 数值 10 对上 + 2 推导 / 共 12, 缺 0, 假设 21 条, 错误 0
+Camille: 6 技能, 47 效果 (special/custom 4), 数值 12 对上 + 4 推导 / 共 16, 缺 0, 假设 22 条, 错误 0
+Cassiopeia: 5 技能, 19 效果 (special/custom 1), 数值 13 对上 + 6 推导 / 共 19, 缺 0, 假设 13 条, 错误 0
+Chogath: 5 技能, 20 效果 (special/custom 0), 数值 18 对上 + 3 推导 / 共 21, 缺 0, 假设 16 条, 错误 0
+Corki: 5 技能, 18 效果 (special/custom 0), 数值 12 对上 + 7 推导 / 共 19, 缺 0, 假设 14 条, 错误 0
+Darius: 5 技能, 31 效果 (special/custom 1), 数值 6 对上 + 6 推导 / 共 12, 缺 0, 假设 6 条, 错误 0
+Diana: 5 技能, 26 效果 (special/custom 1), 数值 15 对上 + 6 推导 / 共 21, 缺 0, 假设 16 条, 错误 0
+Draven: 5 技能, 24 效果 (special/custom 2), 数值 9 对上 + 6 推导 / 共 15, 缺 0, 假设 16 条, 错误 0
+DrMundo: 5 技能, 38 效果 (special/custom 3), 数值 12 对上 + 5 推导 / 共 17, 缺 0, 假设 17 条, 错误 0
+   提醒: Q: cost [50, 60, 70, 80, 90] differs from current patch [0, 0, 0, 0, 0]
+   提醒: W: cost 0.08 * cur_hp differs from current patch [0, 0, 0, 0, 0]
+   提醒: E: cost [10, 25, 40, 55, 70] differs from current patch [0, 0, 0, 0, 0]
+Ekko: 5 技能, 32 效果 (special/custom 1), 数值 15 对上 + 1 推导 / 共 16, 缺 0, 假设 21 条, 错误 0
+Elise: 8 技能, 50 效果 (special/custom 4), 数值 12 对上 + 0 推导 / 共 12, 缺 0, 假设 25 条, 错误 0
+Evelynn: 6 技能, 62 效果 (special/custom 5), 数值 17 对上 + 9 推导 / 共 26, 缺 0, 假设 21 条, 错误 0
+Ezreal: 5 技能, 19 效果 (special/custom 1), 数值 12 对上 + 3 推导 / 共 15, 缺 0, 假设 11 条, 错误 0
+Fiddlesticks: 5 技能, 32 效果 (special/custom 4), 数值 21 对上 + 14 推导 / 共 35, 缺 0, 假设 17 条, 错误 0
+Fiora: 5 技能, 38 效果 (special/custom 3), 数值 9 对上 + 4 推导 / 共 13, 缺 0, 假设 19 条, 错误 0
+Fizz: 6 技能, 42 效果 (special/custom 1), 数值 20 对上 + 2 推导 / 共 22, 缺 0, 假设 20 条, 错误 0
+Galio: 5 技能, 45 效果 (special/custom 2), 数值 17 对上 + 4 推导 / 共 21, 缺 0, 假设 19 条, 错误 0
+Gangplank: 5 技能, 34 效果 (special/custom 4), 数值 12 对上 + 12 推导 / 共 24, 缺 0, 假设 22 条, 错误 0
+   提醒: E: cooldown [0.5, 0.5, 0.5, 0.5, 0.5] differs from current patch [0, 0, 0, 0, 0]
+Garen: 5 技能, 28 效果 (special/custom 0), 数值 10 对上 + 2 推导 / 共 12, 缺 0, 假设 13 条, 错误 0
+Gnar: 8 技能, 52 效果 (special/custom 2), 数值 22 对上 + 4 推导 / 共 26, 缺 0, 假设 31 条, 错误 0
+Gragas: 5 技能, 25 效果 (special/custom 1), 数值 14 对上 + 7 推导 / 共 21, 缺 0, 假设 14 条, 错误 0
+Graves: 5 技能, 28 效果 (special/custom 1), 数值 11 对上 + 3 推导 / 共 14, 缺 0, 假设 19 条, 错误 0
+Gwen: 5 技能, 55 效果 (special/custom 0), 数值 19 对上 + 18 推导 / 共 37, 缺 0, 假设 21 条, 错误 0
+Hecarim: 5 技能, 30 效果 (special/custom 2), 数值 11 对上 + 5 推导 / 共 16, 缺 0, 假设 18 条, 错误 0
+Heimerdinger: 8 技能, 24 效果 (special/custom 0), 数值 15 对上 + 14 推导 / 共 29, 缺 0, 假设 20 条, 错误 0
+Hwei: 15 技能, 71 效果 (special/custom 0), 数值 36 对上 + 20 推导 / 共 56, 缺 0, 假设 47 条, 错误 0
+Illaoi: 5 技能, 32 效果 (special/custom 3), 数值 8 对上 + 0 推导 / 共 8, 缺 0, 假设 18 条, 错误 0
+Irelia: 5 技能, 43 效果 (special/custom 2), 数值 10 对上 + 3 推导 / 共 13, 缺 0, 假设 18 条, 错误 0
+Ivern: 5 技能, 26 效果 (special/custom 6), 数值 12 对上 + 0 推导 / 共 12, 缺 0, 假设 16 条, 错误 0
+Janna: 5 技能, 21 效果 (special/custom 0), 数值 17 对上 + 4 推导 / 共 21, 缺 0, 假设 13 条, 错误 0
+JarvanIV: 5 技能, 22 效果 (special/custom 0), 数值 11 对上 + 0 推导 / 共 11, 缺 0, 假设 11 条, 错误 0
+Jax: 5 技能, 29 效果 (special/custom 2), 数值 15 对上 + 7 推导 / 共 22, 缺 0, 假设 13 条, 错误 0
+Jayce: 9 技能, 37 效果 (special/custom 1), 数值 13 对上 + 4 推导 / 共 17, 缺 0, 假设 24 条, 错误 0
+Jhin: 5 技能, 36 效果 (special/custom 2), 数值 14 对上 + 14 推导 / 共 28, 缺 0, 假设 24 条, 错误 0
+Jinx: 5 技能, 27 效果 (special/custom 0), 数值 11 对上 + 10 推导 / 共 21, 缺 0, 假设 18 条, 错误 0
+Kaisa: 5 技能, 24 效果 (special/custom 3), 数值 11 对上 + 10 推导 / 共 21, 缺 0, 假设 19 条, 错误 0
+Kalista: 5 技能, 32 效果 (special/custom 7), 数值 14 对上 + 0 推导 / 共 14, 缺 0, 假设 19 条, 错误 0
+   提醒: P: 文字描述的持续时间/距离：普攻后 140–240（随鞋子等级提高到 175–300，取决于角度）；Q 后 300，背向施法方向时最少 150
+   提醒: E: cooldown [10, 9.5, 9, 8.5, 8] differs from current patch [0, 0, 0, 0, 0]
+Karma: 8 技能, 33 效果 (special/custom 0), 数值 25 对上 + 6 推导 / 共 31, 缺 0, 假设 25 条, 错误 0
+Karthus: 5 技能, 24 效果 (special/custom 1), 数值 10 对上 + 4 推导 / 共 14, 缺 0, 假设 14 条, 错误 0
+   提醒: Q: cooldown [1, 1, 1, 1, 1] differs from current patch [0, 0, 0, 0, 0]
+Kassadin: 5 技能, 18 效果 (special/custom 2), 数值 16 对上 + 7 推导 / 共 23, 缺 0, 假设 9 条, 错误 0
+Katarina: 5 技能, 28 效果 (special/custom 4), 数值 11 对上 + 4 推导 / 共 15, 缺 0, 假设 15 条, 错误 0
+Kayle: 5 技能, 27 效果 (special/custom 1), 数值 16 对上 + 0 推导 / 共 16, 缺 0, 假设 16 条, 错误 0
+Kayn: 5 技能, 49 效果 (special/custom 5), 数值 11 对上 + 6 推导 / 共 17, 缺 0, 假设 21 条, 错误 0
+Kennen: 5 技能, 31 效果 (special/custom 0), 数值 13 对上 + 4 推导 / 共 17, 缺 0, 假设 13 条, 错误 0
+Khazix: 9 技能, 41 效果 (special/custom 3), 数值 8 对上 + 2 推导 / 共 10, 缺 0, 假设 16 条, 错误 0
+Kindred: 5 技能, 45 效果 (special/custom 9), 数值 17 对上 + 1 推导 / 共 18, 缺 0, 假设 17 条, 错误 0
+Kled: 9 技能, 84 效果 (special/custom 12), 数值 18 对上 + 13 推导 / 共 31, 缺 0, 假设 35 条, 错误 0
+KogMaw: 5 技能, 24 效果 (special/custom 1), 数值 13 对上 + 3 推导 / 共 16, 缺 0, 假设 13 条, 错误 0
+KSante: 5 技能, 52 效果 (special/custom 2), 数值 13 对上 + 7 推导 / 共 20, 缺 0, 假设 23 条, 错误 0
+Leblanc: 5 技能, 41 效果 (special/custom 0), 数值 18 对上 + 8 推导 / 共 26, 缺 0, 假设 18 条, 错误 0
+LeeSin: 8 技能, 33 效果 (special/custom 1), 数值 15 对上 + 2 推导 / 共 17, 缺 0, 假设 21 条, 错误 0
+Leona: 5 技能, 26 效果 (special/custom 1), 数值 13 对上 + 0 推导 / 共 13, 缺 0, 假设 13 条, 错误 0
+Lillia: 5 技能, 22 效果 (special/custom 2), 数值 10 对上 + 10 推导 / 共 20, 缺 0, 假设 15 条, 错误 0
+Lissandra: 5 技能, 26 效果 (special/custom 2), 数值 13 对上 + 6 推导 / 共 19, 缺 0, 假设 14 条, 错误 0
+Lucian: 5 技能, 22 效果 (special/custom 4), 数值 13 对上 + 16 推导 / 共 29, 缺 0, 假设 17 条, 错误 0
+Lulu: 5 技能, 24 效果 (special/custom 0), 数值 12 对上 + 10 推导 / 共 22, 缺 0, 假设 15 条, 错误 0
+Lux: 5 技能, 27 效果 (special/custom 0), 数值 9 对上 + 2 推导 / 共 11, 缺 0, 假设 14 条, 错误 0
+Malphite: 5 技能, 23 效果 (special/custom 1), 数值 16 对上 + 1 推导 / 共 17, 缺 0, 假设 15 条, 错误 0
+Malzahar: 5 技能, 34 效果 (special/custom 2), 数值 14 对上 + 10 推导 / 共 24, 缺 0, 假设 19 条, 错误 0
+Maokai: 5 技能, 39 效果 (special/custom 2), 数值 16 对上 + 6 推导 / 共 22, 缺 0, 假设 21 条, 错误 0
+   提醒: W: 文字描述的持续时间/距离：冲刺期间
+MasterYi: 5 技能, 37 效果 (special/custom 7), 数值 16 对上 + 11 推导 / 共 27, 缺 0, 假设 16 条, 错误 0
+   提醒: W: 文字描述的持续时间/距离：引导剩余时间 + 结束后 0.5 秒
+Mel: 5 技能, 25 效果 (special/custom 3), 数值 16 对上 + 13 推导 / 共 29, 缺 0, 假设 22 条, 错误 0
+Milio: 5 技能, 35 效果 (special/custom 3), 数值 13 对上 + 1 推导 / 共 14, 缺 0, 假设 16 条, 错误 0
+MissFortune: 5 技能, 28 效果 (special/custom 3), 数值 10 对上 + 4 推导 / 共 14, 缺 0, 假设 13 条, 错误 0
+MonkeyKing: 5 技能, 32 效果 (special/custom 1), 数值 10 对上 + 4 推导 / 共 14, 缺 0, 假设 16 条, 错误 0
+Mordekaiser: 5 技能, 44 效果 (special/custom 3), 数值 8 对上 + 0 推导 / 共 8, 缺 0, 假设 18 条, 错误 0
+Morgana: 5 技能, 21 效果 (special/custom 2), 数值 11 对上 + 8 推导 / 共 19, 缺 0, 假设 12 条, 错误 0
+Naafiri: 5 技能, 42 效果 (special/custom 6), 数值 18 对上 + 13 推导 / 共 31, 缺 0, 假设 18 条, 错误 0
+   提醒: R: 文字描述的持续时间/距离：引导和冲刺期间
+Nami: 5 技能, 18 效果 (special/custom 2), 数值 14 对上 + 4 推导 / 共 18, 缺 0, 假设 15 条, 错误 0
+Nasus: 5 技能, 25 效果 (special/custom 0), 数值 13 对上 + 7 推导 / 共 20, 缺 0, 假设 13 条, 错误 0
+Nautilus: 5 技能, 34 效果 (special/custom 3), 数值 17 对上 + 8 推导 / 共 25, 缺 0, 假设 15 条, 错误 0
+   提醒: Q: 文字描述的持续时间/距离：船锚飞行期间
+Neeko: 5 技能, 28 效果 (special/custom 7), 数值 16 对上 + 1 推导 / 共 17, 缺 0, 假设 14 条, 错误 0
+Nidalee: 8 技能, 39 效果 (special/custom 2), 数值 19 对上 + 15 推导 / 共 34, 缺 0, 假设 25 条, 错误 0
+Nilah: 5 技能, 33 效果 (special/custom 3), 数值 9 对上 + 6 推导 / 共 15, 缺 0, 假设 18 条, 错误 0
+Nocturne: 5 技能, 27 效果 (special/custom 1), 数值 11 对上 + 2 推导 / 共 13, 缺 0, 假设 16 条, 错误 0
+Nunu: 5 技能, 45 效果 (special/custom 1), 数值 19 对上 + 19 推导 / 共 38, 缺 0, 假设 17 条, 错误 0
+Olaf: 5 技能, 26 效果 (special/custom 3), 数值 14 对上 + 1 推导 / 共 15, 缺 0, 假设 15 条, 错误 0
+   提醒: E: cost 0.3 * ([70, 115, 160, 205, 250] + 0.5 * AD) differs from current patch [0, 0, 0, 0, 0]
+Orianna: 5 技能, 23 效果 (special/custom 1), 数值 12 对上 + 2 推导 / 共 14, 缺 0, 假设 13 条, 错误 0
+Ornn: 5 技能, 40 效果 (special/custom 6), 数值 11 对上 + 5 推导 / 共 16, 缺 0, 假设 20 条, 错误 0
+   提醒: P: 文字描述的持续时间/距离：短距离
+   提醒: Q: 文字描述的持续时间/距离：被顶到一旁，不会穿过地形
+Pantheon: 5 技能, 46 效果 (special/custom 2), 数值 21 对上 + 5 推导 / 共 26, 缺 0, 假设 21 条, 错误 0
+Poppy: 5 技能, 39 效果 (special/custom 2), 数值 14 对上 + 9 推导 / 共 23, 缺 0, 假设 12 条, 错误 0
+   提醒: R: 文字描述的持续时间/距离：最多 3400，蓄力 0.5→1 秒期间逐渐增加
+Pyke: 5 技能, 33 效果 (special/custom 4), 数值 4 对上 + 0 推导 / 共 4, 缺 0, 假设 15 条, 错误 0
+Qiyana: 6 技能, 37 效果 (special/custom 1), 数值 16 对上 + 8 推导 / 共 24, 缺 0, 假设 19 条, 错误 0
+Quinn: 6 技能, 36 效果 (special/custom 2), 数值 8 对上 + 0 推导 / 共 8, 缺 0, 假设 16 条, 错误 0
+   提醒: E: 文字描述的持续时间/距离：极短距离
+Rakan: 5 技能, 28 效果 (special/custom 3), 数值 9 对上 + 0 推导 / 共 9, 缺 0, 假设 15 条, 错误 0
+   提醒: E: cooldown [20, 18, 16, 14, 12] differs from current patch [0, 0, 0, 0, 0]
+Rammus: 5 技能, 31 效果 (special/custom 0), 数值 13 对上 + 0 推导 / 共 13, 缺 0, 假设 15 条, 错误 0
+RekSai: 8 技能, 45 效果 (special/custom 6), 数值 13 对上 + 1 推导 / 共 14, 缺 0, 假设 30 条, 错误 0
+Rell: 6 技能, 54 效果 (special/custom 1), 数值 13 对上 + 2 推导 / 共 15, 缺 0, 假设 20 条, 错误 0
+Renata: 5 技能, 35 效果 (special/custom 4), 数值 11 对上 + 4 推导 / 共 15, 缺 0, 假设 19 条, 错误 0
+Renekton: 6 技能, 51 效果 (special/custom 3), 数值 26 对上 + 12 推导 / 共 38, 缺 0, 假设 20 条, 错误 0
+Rengar: 5 技能, 53 效果 (special/custom 3), 数值 10 对上 + 0 推导 / 共 10, 缺 0, 假设 24 条, 错误 0
+   提醒: Q: cooldown [6, 5.5, 5, 4.5, 4] differs from current patch [0.25, 0.25, 0.25, 0.25, 0.25]
+   提醒: W: cooldown [16, 14.5, 13, 11.5, 10] differs from current patch [0.25, 0.25, 0.25, 0.25, 0.25]
+   提醒: E: cooldown [10, 10, 10, 10, 10] differs from current patch [0.25, 0.25, 0.25, 0.25, 0.25]
+Riven: 6 技能, 33 效果 (special/custom 1), 数值 8 对上 + 4 推导 / 共 12, 缺 0, 假设 17 条, 错误 0
+Rumble: 5 技能, 32 效果 (special/custom 1), 数值 15 对上 + 39 推导 / 共 54, 缺 0, 假设 15 条, 错误 0
+Ryze: 5 技能, 27 效果 (special/custom 2), 数值 11 对上 + 0 推导 / 共 11, 缺 0, 假设 15 条, 错误 0
+Samira: 5 技能, 26 效果 (special/custom 2), 数值 9 对上 + 8 推导 / 共 17, 缺 0, 假设 17 条, 错误 0
+Sejuani: 5 技能, 44 效果 (special/custom 1), 数值 14 对上 + 3 推导 / 共 17, 缺 0, 假设 21 条, 错误 0
+Senna: 5 技能, 42 效果 (special/custom 1), 数值 16 对上 + 0 推导 / 共 16, 缺 0, 假设 18 条, 错误 0
+   提醒: E: 文字描述的持续时间/距离：curse 的剩余时间
+   提醒: E: 文字描述的持续时间/距离：curse 的剩余时间
+Seraphine: 5 技能, 47 效果 (special/custom 1), 数值 11 对上 + 4 推导 / 共 15, 缺 0, 假设 21 条, 错误 0
+Sett: 5 技能, 37 效果 (special/custom 2), 数值 11 对上 + 5 推导 / 共 16, 缺 0, 假设 23 条, 错误 0
+Shaco: 5 技能, 40 效果 (special/custom 3), 数值 24 对上 + 5 推导 / 共 29, 缺 0, 假设 23 条, 错误 0
+Shen: 5 技能, 30 效果 (special/custom 3), 数值 11 对上 + 7 推导 / 共 18, 缺 0, 假设 19 条, 错误 0
+Shyvana: 5 技能, 44 效果 (special/custom 2), 数值 23 对上 + 0 推导 / 共 23, 缺 0, 假设 20 条, 错误 0
+Singed: 5 技能, 24 效果 (special/custom 1), 数值 9 对上 + 3 推导 / 共 12, 缺 0, 假设 15 条, 错误 0
+   提醒: Q: cooldown [1, 1, 1, 1, 1] differs from current patch [0, 0, 0, 0, 0]
+Sion: 6 技能, 61 效果 (special/custom 3), 数值 15 对上 + 12 推导 / 共 27, 缺 0, 假设 26 条, 错误 0
+Sivir: 5 技能, 22 效果 (special/custom 1), 数值 9 对上 + 9 推导 / 共 18, 缺 0, 假设 18 条, 错误 0
+Skarner: 6 技能, 46 效果 (special/custom 3), 数值 17 对上 + 4 推导 / 共 21, 缺 0, 假设 22 条, 错误 0
+Smolder: 5 技能, 26 效果 (special/custom 0), 数值 18 对上 + 15 推导 / 共 33, 缺 0, 假设 22 条, 错误 0
+Sona: 5 技能, 37 效果 (special/custom 1), 数值 13 对上 + 0 推导 / 共 13, 缺 0, 假设 12 条, 错误 0
+Soraka: 5 技能, 19 效果 (special/custom 0), 数值 13 对上 + 7 推导 / 共 20, 缺 0, 假设 11 条, 错误 0
+Swain: 6 技能, 33 效果 (special/custom 2), 数值 15 对上 + 8 推导 / 共 23, 缺 0, 假设 19 条, 错误 0
+Sylas: 6 技能, 29 效果 (special/custom 1), 数值 14 对上 + 7 推导 / 共 21, 缺 0, 假设 17 条, 错误 0
+Syndra: 5 技能, 34 效果 (special/custom 1), 数值 9 对上 + 8 推导 / 共 17, 缺 0, 假设 24 条, 错误 0
+TahmKench: 6 技能, 48 效果 (special/custom 2), 数值 16 对上 + 0 推导 / 共 16, 缺 0, 假设 28 条, 错误 0
+   提醒: R: cooldown [120, 100, 80] differs from current patch [0, 0, 0]
+Taliyah: 5 技能, 43 效果 (special/custom 3), 数值 12 对上 + 3 推导 / 共 15, 缺 0, 假设 26 条, 错误 0
+Talon: 5 技能, 32 效果 (special/custom 0), 数值 12 对上 + 4 推导 / 共 16, 缺 0, 假设 20 条, 错误 0
+   提醒: E: cooldown [2, 2, 2, 2, 2] differs from current patch [0, 0, 0, 0, 0]
+Taric: 5 技能, 30 效果 (special/custom 0), 数值 6 对上 + 0 推导 / 共 6, 缺 0, 假设 20 条, 错误 0
+Teemo: 5 技能, 26 效果 (special/custom 3), 数值 15 对上 + 10 推导 / 共 25, 缺 0, 假设 17 条, 错误 0
+Thresh: 5 技能, 36 效果 (special/custom 5), 数值 12 对上 + 1 推导 / 共 13, 缺 0, 假设 22 条, 错误 0
+Tristana: 5 技能, 22 效果 (special/custom 0), 数值 18 对上 + 5 推导 / 共 23, 缺 0, 假设 14 条, 错误 0
+Trundle: 5 技能, 34 效果 (special/custom 1), 数值 11 对上 + 2 推导 / 共 13, 缺 0, 假设 16 条, 错误 0
+Tryndamere: 5 技能, 22 效果 (special/custom 0), 数值 13 对上 + 3 推导 / 共 16, 缺 0, 假设 13 条, 错误 0
+TwistedFate: 5 技能, 33 效果 (special/custom 1), 数值 20 对上 + 0 推导 / 共 20, 缺 0, 假设 17 条, 错误 0
+Twitch: 5 技能, 23 效果 (special/custom 1), 数值 10 对上 + 4 推导 / 共 14, 缺 0, 假设 17 条, 错误 0
+Udyr: 5 技能, 84 效果 (special/custom 0), 数值 24 对上 + 8 推导 / 共 32, 缺 0, 假设 29 条, 错误 0
+   提醒: W: cost per_level([40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23]) differs from current patch [40, 40, 40, 40, 40, 40]
+   提醒: E: cost per_level([40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23]) differs from current patch [40, 40, 40, 40, 40, 40]
+   提醒: R: cost per_level([40, 39, 38, 37, 36, 35, 34, 33, 32, 31, 30, 29, 28, 27, 26, 25, 24, 23]) differs from current patch [40, 40, 40, 40, 40, 40]
+Urgot: 5 技能, 43 效果 (special/custom 4), 数值 12 对上 + 0 推导 / 共 12, 缺 0, 假设 20 条, 错误 0
+   提醒: R: 文字描述的持续时间/距离：up to 1000 (only if target is near self)
+Varus: 5 技能, 44 效果 (special/custom 2), 数值 13 对上 + 12 推导 / 共 25, 缺 0, 假设 24 条, 错误 0
+Vayne: 5 技能, 19 效果 (special/custom 0), 数值 11 对上 + 2 推导 / 共 13, 缺 0, 假设 12 条, 错误 0
+Veigar: 5 技能, 15 效果 (special/custom 1), 数值 7 对上 + 2 推导 / 共 9, 缺 0, 假设 14 条, 错误 0
+   提醒: W: cooldown [8, 8, 8, 8, 8] differs from current patch [0, 0, 0, 0, 0]
+Velkoz: 5 技能, 32 效果 (special/custom 1), 数值 13 对上 + 4 推导 / 共 17, 缺 0, 假设 20 条, 错误 0
+Vex: 5 技能, 29 效果 (special/custom 1), 数值 13 对上 + 2 推导 / 共 15, 缺 0, 假设 20 条, 错误 0
+Vi: 5 技能, 37 效果 (special/custom 1), 数值 11 对上 + 1 推导 / 共 12, 缺 0, 假设 17 条, 错误 0
+Viego: 5 技能, 46 效果 (special/custom 4), 数值 12 对上 + 5 推导 / 共 17, 缺 0, 假设 20 条, 错误 0
+   提醒: R: 文字描述的持续时间/距离：up to 400, based on proximity
+Viktor: 5 技能, 29 效果 (special/custom 4), 数值 16 对上 + 5 推导 / 共 21, 缺 0, 假设 15 条, 错误 0
+Vladimir: 5 技能, 33 效果 (special/custom 0), 数值 18 对上 + 7 推导 / 共 25, 缺 0, 假设 20 条, 错误 0
+   提醒: W: cost 0.15 * cur_hp differs from current patch [0, 0, 0, 0, 0]
+   提醒: E: cost 0.02 * cost_steps * HP if hp_pct >= 0.12 else 0 differs from current patch [0, 0, 0, 0, 0]
+Volibear: 5 技能, 39 效果 (special/custom 3), 数值 16 对上 + 3 推导 / 共 19, 缺 0, 假设 19 条, 错误 0
+Warwick: 5 技能, 35 效果 (special/custom 3), 数值 12 对上 + 2 推导 / 共 14, 缺 0, 假设 15 条, 错误 0
+Xayah: 5 技能, 27 效果 (special/custom 1), 数值 9 对上 + 6 推导 / 共 15, 缺 0, 假设 19 条, 错误 0
+Xerath: 5 技能, 30 效果 (special/custom 0), 数值 15 对上 + 4 推导 / 共 19, 缺 0, 假设 19 条, 错误 0
+XinZhao: 5 技能, 33 效果 (special/custom 0), 数值 16 对上 + 3 推导 / 共 19, 缺 0, 假设 20 条, 错误 0
+Yasuo: 5 技能, 37 效果 (special/custom 3), 数值 11 对上 + 6 推导 / 共 17, 缺 0, 假设 22 条, 错误 0
+Yone: 5 技能, 46 效果 (special/custom 2), 数值 11 对上 + 4 推导 / 共 15, 缺 0, 假设 22 条, 错误 0
+Yorick: 6 技能, 34 效果 (special/custom 4), 数值 14 对上 + 2 推导 / 共 16, 缺 0, 假设 20 条, 错误 0
+Yunara: 7 技能, 35 效果 (special/custom 3), 数值 16 对上 + 9 推导 / 共 25, 缺 0, 假设 27 条, 错误 0
+Yuumi: 5 技能, 41 效果 (special/custom 1), 数值 21 对上 + 9 推导 / 共 30, 缺 0, 假设 20 条, 错误 0
+Zac: 5 技能, 57 效果 (special/custom 2), 数值 13 对上 + 5 推导 / 共 18, 缺 0, 假设 23 条, 错误 0
+   提醒: Q: cost 0.08 * cur_hp differs from current patch [0, 0, 0, 0, 0]
+   提醒: W: cost 0.04 * cur_hp differs from current patch [0, 0, 0, 0, 0]
+   提醒: E: cost 0.04 * cur_hp differs from current patch [0, 0, 0, 0, 0]
+Zed: 5 技能, 23 效果 (special/custom 1), 数值 11 对上 + 0 推导 / 共 11, 缺 0, 假设 5 条, 错误 0
+Zeri: 5 技能, 32 效果 (special/custom 4), 数值 13 对上 + 2 推导 / 共 15, 缺 0, 假设 29 条, 错误 0
+   提醒: Q: cooldown 1 / min(AS, 1.5) differs from current patch [0, 0, 0, 0, 0]
+Ziggs: 5 技能, 29 效果 (special/custom 2), 数值 11 对上 + 5 推导 / 共 16, 缺 0, 假设 19 条, 错误 0
+Zilean: 5 技能, 27 效果 (special/custom 3), 数值 6 对上 + 0 推导 / 共 6, 缺 0, 假设 13 条, 错误 0
+Zoe: 5 技能, 39 效果 (special/custom 4), 数值 13 对上 + 6 推导 / 共 19, 缺 0, 假设 24 条, 错误 0
+Zyra: 5 技能, 31 效果 (special/custom 3), 数值 7 对上 + 0 推导 / 共 7, 缺 0, 假设 20 条, 错误 0

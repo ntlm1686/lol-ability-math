@@ -1,0 +1,151 @@
+{
+ "champion": "Camille",
+ "state": {
+  "adaptive_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动护盾的冷却（18/14/10 秒，随等级），护盾结束或被打破后开始计"},
+  "precision_1": {"kind": "flag", "on": "self", "duration": 4, "desc": "Q 第一段强化的下一次普攻"},
+  "q_recast": {"kind": "timer", "on": "self", "duration": 3.75, "desc": "Q 第一段施放后 0.25 秒起、3.5 秒内可以再次施放"},
+  "precision_2": {"kind": "flag", "on": "self", "duration": 4, "desc": "Q 第二段强化的下一次普攻"},
+  "wall_attached": {"kind": "timer", "on": "self", "duration": 0.75, "desc": "E 钩住地形后贴墙的时间，期间可以施放 E2"},
+  "ultimatum": {"kind": "timer", "on": "target", "duration": null, "desc": "R 的六边形区域，数值=持续秒数（随技能等级 2.5/3.25/4）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Adaptive Defenses", "kind": "passive",
+   "inputs": {"target_is_champion": "普攻目标是敌方英雄（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "target_is_champion and not adaptive_cd", "do": [
+      {"type": "shield", "to": "self", "amount": "0.2 * HP", "duration": 2, "note": "只吸收物理伤害或只吸收魔法伤害，取决于目标此前对英雄造成的主要伤害类型以及卡蜜尔当前的护甲和魔抗"},
+      {"type": "state", "op": "set", "name": "adaptive_cd"},
+      {"type": "cooldown", "op": "set", "ability": "P", "amount": "by_level([[1, 18], [7, 14], [13, 10]])"}
+    ]}
+   ],
+   "assumptions": ["冷却 18/14/10 秒资料只说随等级，1/7/13 级这三个分界点是我补的", "冷却从护盾消失或被打破后才开始（资料备注），这里简化成触发时设置", "护盾类型（物理/魔法）的判定规则只写在说明文字里，没有建模"]
+  },
+  "Q": {
+   "name": "Precision Protocol", "kind": "active", "max_rank": 5,
+   "inputs": {"since_first_attack": "距离第一段强化普攻命中已经过去的秒数"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[25, 25, 25, 25, 25]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "precision_1"},
+      {"type": "state", "op": "set", "name": "q_recast"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "precision_1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40] * AD"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.25, 0.30, 0.35, 0.40, 0.45]", "duration": 1},
+      {"type": "state", "op": "clear", "name": "precision_1"}
+    ]},
+    {"when": "recast", "if": "q_recast", "window": [0.25, 3.75], "do": [
+      {"type": "state", "op": "set", "name": "precision_2"},
+      {"type": "state", "op": "clear", "name": "q_recast"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "precision_2 and since_first_attack < 1.5", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40] * AD"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.25, 0.30, 0.35, 0.40, 0.45]", "duration": 1},
+      {"type": "state", "op": "clear", "name": "precision_2"}
+    ]},
+    {"when": "attack_hit", "if": "precision_2 and since_first_attack >= 1.5", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "lerp_level(0.4, 1.0) * [0.40, 0.50, 0.60, 0.70, 0.80] * AD"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(1 - lerp_level(0.4, 1.0)) * [0.40, 0.50, 0.60, 0.70, 0.80] * AD"},
+      {"type": "special", "desc": "这一下普攻自身的伤害也有同样比例（40%–100%，随等级）转为真实伤害"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.25, 0.30, 0.35, 0.40, 0.45]", "duration": 1},
+      {"type": "state", "op": "clear", "name": "precision_2"}
+    ]}
+   ],
+   "assumptions": ["第二段的强化条件是：第二下普攻在第一下强化普攻命中 1.5 秒之后才开始（资料备注）", "转为真实伤害的比例 40%→100% 按 1–18 级线性插值，资料没给曲线", "普攻本体那部分的伤害转换没有合适的效果类型，放在 special 里", "两段强化普攻都不能暴击，前摇不可取消，未建模"]
+  },
+  "W": {
+   "name": "Tactical Sweep", "kind": "active", "max_rank": 5,
+   "inputs": {"in_outer_half": "敌人在扇形的外半圈（1/0）", "target_is_nonepic_monster": "目标是非史诗野怪（1/0）", "target_is_champion": "目标是敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "radius": 650, "inner_radius": 325, "angle": 70, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 1.1},
+      {"type": "lock", "what": ["attack"], "duration": 1.1}
+    ]},
+    {"when": "hit", "t": 1.1, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "([50, 75, 100, 125, 150] + 0.6 * bAD) * (0.5 if target_is_nonepic_monster else 1)"}
+    ]},
+    {"when": "hit", "t": 1.1, "if": "in_outer_half", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_ring", "amount": "([0.06, 0.065, 0.07, 0.075, 0.08] + 0.025 * bAD / 100) * t_max_hp * (0.5 if target_is_nonepic_monster else 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_ring", "strength": "0.8", "duration": 2, "note": "在 2 秒内逐渐衰减"}
+    ]},
+    {"when": "hit", "t": 1.1, "if": "in_outer_half and target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "([0.06, 0.065, 0.07, 0.075, 0.08] + 0.025 * bAD / 100) * t_max_hp", "note": "实际按这部分伤害减免后的数值的 100% 回复"}
+    ]}
+   ],
+   "derived": {
+    "Non-Epic Monster Damage": "基础伤害 × 50%：25/37.5/50/62.5/75 + 30% 额外AD",
+    "Bonus Non-Epic Monster Damage": "外圈额外伤害 × 50%：3/3.25/3.5/3.75/4% 目标最大生命值 + 每 100 额外AD 1.25%"
+   },
+   "assumptions": ["冷却用当前版本的 12/11.5/11/10.5/10，百科是 17/15.5/14/12.5/11", "扇形半径 650，外半圈是 325–650", "回复量写的是减免前的额外伤害，实际按减免后算", "外圈额外伤害对野怪上限 300 未建模", "减速的衰减曲线资料没给"]
+  },
+  "E": {
+   "name": "Hookshot", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_terrain": "钩索撞到了地形（1/0）"},
+   "cast": {"targeting": "direction", "range": 800, "width": 100, "speed": 1400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "hit", "t": 0, "if": "hit_terrain", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "被钩住的地形"},
+      {"type": "state", "op": "set", "name": "wall_attached"}
+    ]}
+   ],
+   "assumptions": ["钩索飞行（速度 1400）和拉向墙面的时间没算", "冲刺途中被禁锢或变形类控制命中会被击落，未建模", "施放 R 会让飞行中的钩索消失，未建模"]
+  },
+  "E2": {
+   "name": "Wall Dive", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "冲刺途中撞到了敌方英雄（1/0）", "champion_in_1400": "冲刺方向 1400 范围内有敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "range": "800 if champion_in_1400 else 400", "radius": 130, "speed": "1050 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "0"}},
+   "events": [
+    {"when": "cast", "if": "wall_attached", "do": [
+      {"type": "state", "op": "clear", "name": "wall_attached"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": "800 if champion_in_1400 else 400"},
+      {"type": "status", "kind": "ghost", "to": "途中穿过的非英雄单位", "duration": 4}
+    ]},
+    {"when": "hit", "t": 0, "if": "wall_attached", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[60, 90, 120, 150, 180] + 0.75 * bAD"}
+    ]},
+    {"when": "hit", "t": 0, "if": "wall_attached and hit_champion", "do": [
+      {"type": "move", "kind": "knockback", "who": "附近的敌方英雄（不会被推过地形）"},
+      {"type": "cc", "kind": "stun", "to": "附近的敌方英雄", "duration": 0.75},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 5}
+    ]}
+   ],
+   "assumptions": ["只能在贴墙的 0.75 秒内施放；资料没给这一形态自己的冷却和消耗（冷却和法力消耗在 E 第一段）", "冲刺距离 400，朝 1400 范围内的敌方英雄时翻倍为 800", "冲刺耗时没算（速度 1050 + 100% 移速），伤害在落地时对落点 130 范围内的敌人结算", "撞到敌方英雄会提前停下"]
+  },
+  "R": {
+   "name": "The Hextech Ultimatum", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 475, "radius": 425, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 115, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.5},
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": 0.5},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "duration": 0.5},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 0.5},
+      {"type": "special", "desc": "打断目标正在进行的引导"}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "ultimatum", "amount": "[2.5, 3.25, 4]"},
+      {"type": "move", "kind": "knockback", "who": "落点附近除目标外的其他敌人（不会被推过地形）"},
+      {"type": "special", "desc": "区域持续期间，目标无法以任何方式离开六边形区域"}
+    ]},
+    {"when": "attack_hit", "if": "ultimatum", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[0.04, 0.06, 0.08] * t_cur_hp"}
+    ]},
+    {"when": "custom", "desc": "卡蜜尔离开区域或死亡：区域在 1 秒内结束", "do": [
+      {"type": "state", "op": "clear", "name": "ultimatum"}
+    ]}
+   ],
+   "assumptions": ["区域持续时间随技能等级变化，写在 ultimatum 计时器的数值里（检查程序不读 duration 字段）", "额外魔法伤害只对被锁定的目标、且卡蜜尔在区域内时生效", "跳跃期间目标死亡、不可选中或远离 2000 以上会中断且不返还冷却，未建模"]
+  }
+ }
+}

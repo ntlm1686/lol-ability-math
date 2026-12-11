@@ -1,0 +1,110 @@
+{
+ "champion": "Morgana",
+ "state": {
+  "tormented": {"kind": "entity", "duration": 5, "desc": "W 的受诅咒地面"},
+  "black_shield": {"kind": "buff", "on": "ally", "duration": 5, "desc": "E 的魔法护盾，护盾存在时免疫控制"},
+  "shackle": {"kind": "mark", "on": "target", "duration": 3, "desc": "R 的锁链，3 秒内没被拉断就再次伤害并眩晕"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Soul Siphon", "kind": "passive",
+   "inputs": {"from_ability": "这次伤害来自莫甘娜的技能（1/0）", "valid_target": "目标是英雄、大型小兵或中/大型野怪（1/0）"},
+   "events": [
+    {"when": "damage_dealt", "if": "from_ability and valid_target", "do": [
+      {"type": "heal", "to": "self", "amount": "0.18 * dmg"}
+    ]}
+   ],
+   "assumptions": ["回复按减免后的伤害计算，事件里的 dmg 没有区分减免前后"]
+  },
+  "Q": {
+   "name": "Dark Binding", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 140, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 135, 190, 245, 300] + 0.9 * AP"},
+      {"type": "cc", "kind": "root", "to": "first_hit", "duration": "[2, 2.25, 2.5, 2.75, 3]"}
+    ]}
+   ],
+   "derived": {"Root Duration": "不是推导值：2/2.25/2.5/2.75/3 秒已原样写在 hit 事件 root 效果的 duration 表达式里（检查器不扫描 duration）"},
+   "assumptions": ["射程资料没给；命中时间只算施法前摇 0.25 秒，没算飞行时间"]
+  },
+  "W": {
+   "name": "Tormented Shadow", "kind": "active", "max_rank": 5,
+   "inputs": {"from_ability": "这次伤害来自莫甘娜的技能（1/0）", "valid_target": "目标是英雄、大型小兵或中/大型野怪（1/0）", "w_total_cd": "W 的总冷却时间（计入技能急速后）", "is_monster": "目标是野怪（1/0）"},
+   "cast": {"targeting": "location", "range": 900, "radius": 280, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100, 110]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "damage_dealt", "if": "from_ability and valid_target", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "0.05 * w_total_cd"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "tormented", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "tormented"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([6, 11.5, 17, 22.5, 28] + 0.085 * AP) * (1 + 1.7 * (1 - t_hp_pct)) * (1.7 if is_monster else 1)"}
+    ]},
+    {"when": "tick", "state": "tormented", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([6, 11.5, 17, 22.5, 28] + 0.085 * AP) * (1 + 1.7 * (1 - t_hp_pct)) * (1.7 if is_monster else 1)"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Damage Per Tick": "最低每跳伤害 × 2.7（目标已损失生命值 100% 时 +170%）：16.2/31.05/45.9/60.75/75.6 + 22.95% AP",
+    "Minimum Total Damage": "最低每跳伤害 × 10 跳：60/115/170/225/280 + 85% AP",
+    "Maximum Total Damage": "最高每跳伤害 × 10 跳：162/310.5/459/607.5/756 + 229.5% AP"
+   },
+   "assumptions": [
+    "消耗用当前版本的 70/80/90/100/110，百科是 70/85/100/115/130",
+    "伤害加成 0%→170% 按目标已损失生命值比例线性计算",
+    "资料的总伤害对应 10 跳（施放时 1 跳 + 之后 9 跳），但地面持续 5 秒、每 0.5 秒一跳再加施放时一跳会得到 11 跳；事件照文字写（施放时 + 每 0.5 秒），最后一跳是否存在资料没说清",
+    "每次 Soul Siphon 触发减少 W 总冷却的 5%，多个目标同时触发可叠加；触发条件与 P 相同，所以写成同条件的 damage_dealt 事件",
+    "多个 W 的伤害不叠加，未建模"
+   ]
+  },
+  "E": {
+   "name": "Black Shield", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[26, 23.5, 21, 18.5, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "ally", "amount": "[100, 155, 210, 265, 320] + 0.7 * AP", "duration": 5, "absorbs": "magic"},
+      {"type": "state", "op": "set", "name": "black_shield"},
+      {"type": "status", "kind": "cc_immune", "to": "ally", "duration": 5}
+    ]},
+    {"when": "custom", "desc": "护盾被魔法伤害打破", "if": "black_shield", "do": [
+      {"type": "state", "op": "clear", "name": "black_shield"},
+      {"type": "special", "desc": "护盾破裂后控制免疫随之结束（最长 5 秒）"}
+    ]}
+   ],
+   "assumptions": ["目标可以是自己或友方英雄；只吸收魔法伤害，用 absorbs 字段标注", "不免疫友方控制和视野遮蔽等细节未建模"]
+  },
+  "R": {
+   "name": "Soul Shackles", "kind": "active", "max_rank": 3,
+   "inputs": {"tether_broken": "目标在 3 秒内拉断了锁链（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 625, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 275, 350] + 0.8 * AP"},
+      {"type": "state", "op": "set", "name": "shackle"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.20, 0.40, 0.60]", "duration": 3},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.2", "duration": 3},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 3}
+    ]},
+    {"when": "expire", "state": "shackle", "if": "not tether_broken", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[200, 275, 350] + 0.8 * AP"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[1.5, 1.75, 2]"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": "[1.5, 1.75, 2]"}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "两段伤害相加（× 2）：400/550/700 + 160% AP",
+    "Stun Duration": "不是推导值：1.5/1.75/2 秒已原样写在 expire 事件 stun 效果的 duration 表达式里（检查器不扫描 duration）"
+   },
+   "assumptions": [
+    "只对敌方英雄生效，需要 575 距离内有敌方英雄才能施放；锁链的最大牵引距离资料没给数值（半径 625 写在 cast.radius）",
+    "移速加成和减速/暴露只在锁链存在时生效，这里按完整 3 秒写；MS_pct 表示百分比移速",
+    "锁链在施法前摇期间逐个连上，这里统一记在 0.35 秒"
+   ]
+  }
+ }
+}

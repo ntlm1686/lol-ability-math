@@ -1,0 +1,121 @@
+{
+ "champion": "Yasuo",
+ "state": {
+  "flow": {"kind": "stack", "on": "self", "max": 100, "duration": null, "desc": "剑意层数，满 100 层后受到英雄或野怪伤害时换成护盾"},
+  "gathering_storm": {"kind": "stack", "on": "self", "max": 2, "duration": 6, "desc": "Q 命中积累的层数，2 层时下一次 Q 变成旋风"},
+  "whirlwind": {"kind": "flag", "on": "self", "duration": null, "desc": "这一次 Q 是消耗了 2 层的旋风"},
+  "sweeping": {"kind": "flag", "on": "self", "duration": null, "desc": "正在 E 的冲刺途中"},
+  "ride_the_wind": {"kind": "stack", "on": "self", "max": 4, "duration": 5, "desc": "E 命中积累的层数，每层 E 伤害 +25%"},
+  "e_target_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "E 对同一目标的冷却，资料只写了“几秒”"},
+  "wind_wall": {"kind": "entity", "duration": 4, "desc": "风墙（0.6 秒成形 + 3.4 秒漂移）；数值 = 墙的宽度"},
+  "last_breath_pen": {"kind": "buff", "on": "self", "duration": 15, "desc": "R 之后暴击无视目标 60% 额外护甲"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Way of the Wanderer", "kind": "passive",
+   "inputs": {"units_moved": "这段时间内亚索移动的距离（任何方式）", "from_champion_or_monster": "这次伤害是否来自敌方英雄或野怪（1/0）"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "50 * max(0, 2 * crit - 1)"},
+      {"type": "buff", "stat": "crit", "to": "self", "amount": "crit"}
+    ]},
+    {"when": "custom", "desc": "亚索移动时（任何方式的位移都算）", "do": [
+      {"type": "state", "op": "add", "name": "flow", "amount": "units_moved / by_level([[1, 59], [7, 52.5], [13, 46]])"}
+    ]},
+    {"when": "damage_taken", "if": "flow >= 100 and from_champion_or_monster", "do": [
+      {"type": "shield", "to": "self", "amount": "lerp_level(125, 600)", "duration": 1},
+      {"type": "state", "op": "clear", "name": "flow"}
+    ]}
+   ],
+   "assumptions": ["crit 取其他来源的暴击率（0–1）；翻倍写成再加一份 crit，超过 100% 的部分每 1% 换 0.5 攻击力（即每 100% 换 50）", "每层剑意所需距离 59/52.5/46 随等级变化，1/7/13 级这三个分界点是我补的", "护盾 125→600 按 1–18 级线性插值，资料没给具体曲线", "护盾在触发它的那次伤害之前生效"]
+  },
+  "Q": {
+   "name": "Steel Tempest", "kind": "active", "max_rank": 5,
+   "inputs": {"bonus_as_pct": "额外攻击速度的百分数（例如 50 表示 +50%）", "n_hit": "这一下打中的敌人数", "is_crit": "这一下是否暴击（1/0）", "bonus_crit_damage": "额外暴击伤害加成（1/0，资料写作 175% + 40%）", "disarmed": "施法前摇期间是否被缴械（1/0）"},
+   "cast": {"targeting": "direction", "width": 80, "whirlwind_width": 180, "radius": 215, "speed": 1200, "cast_time": 0.35,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"},
+            "cooldown": "[4, 4, 4, 4, 4] * (1 - min(0.67, 0.01 * bonus_as_pct / 1.67))"},
+   "events": [
+    {"when": "cast", "if": "gathering_storm >= 2", "do": [
+      {"type": "state", "op": "clear", "name": "gathering_storm"},
+      {"type": "state", "op": "set", "name": "whirlwind"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "disarmed", "do": [
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "0.1"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "not whirlwind and not disarmed", "desc": "普通突刺；E 途中施放则变成冲刺结束时身边半径 215 的圆", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[20, 45, 70, 95, 120] + 1.05 * AD * ((1.75 + 0.4 * bonus_crit_damage) if is_crit else 1)"},
+      {"type": "special", "desc": "对第一个命中的敌人施加攻击特效（on-hit），并触发一次出手特效（on-attack）"},
+      {"type": "state", "op": "add", "name": "gathering_storm", "amount": "1 if n_hit >= 1 else 0"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "whirlwind", "desc": "旋风；E 途中施放则不放出旋风，而是击飞冲刺结束时身边的敌人", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[20, 45, 70, 95, 120] + 1.05 * AD * ((1.75 + 0.4 * bonus_crit_damage) if is_crit else 1)"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": "0.9 if sweeping else 0.75"},
+      {"type": "state", "op": "clear", "name": "whirlwind"}
+    ]}
+   ],
+   "assumptions": ["冷却按百科公式：4 秒 ×（1 − 每 1.67% 额外攻速减 1%），最多减 67%（111.1% 额外攻速）", "施法前摇随额外攻速从 0.35 秒降到 0.175 秒（旋风为 0.35→0.28 秒），这里固定取 0.35", "E 途中施放时没有施法前摇，在冲刺结束时结算，这里没有单独写时间", "资料没给突刺和旋风的射程数值", "（175% + 40%）理解为暴击造成 175% 伤害、有额外暴击伤害加成时再 +40%，只作用在 AD 系数部分", "命中时间没算旋风的飞行时间", "被缴械时突刺打不中人、冷却变成 0.1 秒"]
+  },
+  "W": {
+   "name": "Wind Wall", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "radius": 300, "cast_time": 0.013,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[25, 23, 21, 19, 17]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "wind_wall", "at": "target_direction"},
+      {"type": "state", "op": "set", "name": "wind_wall", "amount": "[320, 390, 460, 530, 600]"},
+      {"type": "move", "kind": "dash", "who": "wind_wall", "to": "target_direction", "duration": 0.6},
+      {"type": "status", "kind": "projectile_block", "to": "wind_wall", "duration": 4},
+      {"type": "vision", "duration": 4}
+    ]},
+    {"when": "after", "t": 0.6, "do": [
+      {"type": "move", "kind": "dash", "who": "wind_wall", "distance": 50, "duration": 3.4}
+    ]}
+   ],
+   "assumptions": ["风墙拦截所有敌方非防御塔的飞行道具，从施放瞬间就开始拦截", "资料给的 radius 300 含义不明（可能是风墙前移的距离），原样记录", "状态 wind_wall 的数值表示墙宽"]
+  },
+  "E": {
+   "name": "Sweeping Blade", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 475, "speed": "750 + 0.6 * MS", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[0.5, 0.4, 0.3, 0.2, 0.1]"},
+   "events": [
+    {"when": "cast", "if": "not e_target_cd", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "朝目标方向的固定距离", "distance": 475},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 2},
+      {"type": "state", "op": "set", "name": "e_target_cd"},
+      {"type": "state", "op": "set", "name": "sweeping"},
+      {"type": "special", "desc": "冲刺途中受到定身或变形类控制会被打断（击落）"}
+    ]},
+    {"when": "hit", "t": 0, "desc": "碰到目标时", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([70, 85, 100, 115, 130] + 0.2 * bAD + 0.6 * AP) * (1 + 0.25 * ride_the_wind)"},
+      {"type": "state", "op": "add", "name": "ride_the_wind", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "sweeping"}
+    ]}
+   ],
+   "derived": {"Bonus Damage per Stack": "基础伤害 × 25%，即 17.5/21.25/25/28.75/32.5 + 5% 额外AD + 15% AP", "Maximum Bonus Damage": "4 层时基础伤害 × 100%，即 70/85/100/115/130 + 20% 额外AD + 60% AP", "Total Combined Damage": "4 层时基础伤害 × 2，即 140/170/200/230/260 + 40% 额外AD + 120% AP"},
+   "assumptions": ["冲刺距离资料只说“固定距离”，这里按施法距离 475 填", "这一次命中用的是命中前已有的层数，命中后再加一层", "对同一目标的冷却资料只写“几秒”，没有数值", "命中时间没算冲刺时间；冲刺途中可以施放 R（以及已缓冲 Q 时的 W）未建模"]
+  },
+  "R": {
+   "name": "Last Breath", "kind": "active", "max_rank": 3,
+   "inputs": {"airborne_target": "附近是否有可见的、被击飞的敌方英雄（1/0）"},
+   "cast": {"targeting": "unit", "range": 1400, "radius": 400, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[70, 50, 30]"},
+   "events": [
+    {"when": "cast", "if": "airborne_target", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "离鼠标最近的被击飞敌方英雄的另一侧"},
+      {"type": "state", "op": "set", "name": "flow", "amount": "100"},
+      {"type": "state", "op": "clear", "name": "gathering_storm"},
+      {"type": "cc", "kind": "airborne", "to": "范围内所有被击飞的敌方英雄", "duration": 1},
+      {"type": "status", "kind": "revealed", "to": "范围内所有被击飞的敌方英雄", "duration": 1},
+      {"type": "lock", "what": ["all"], "duration": 1}
+    ]},
+    {"when": "hit", "t": 1, "if": "airborne_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[200, 350, 500] + 1.5 * bAD"},
+      {"type": "state", "op": "set", "name": "last_breath_pen"},
+      {"type": "buff", "stat": "暴击对目标额外护甲的穿透比例", "to": "self", "amount": "0.6", "duration": 15}
+    ]}
+   ],
+   "assumptions": ["伤害在 1 秒击飞结束时一次结算（资料说挥砍持续整个击飞时间、之后造成伤害）", "15 秒的护甲穿透从伤害结算后开始计时是我补的", "期间新被击飞的周围敌方英雄也会被卷入剩余时间，未建模", "如果落点在敌方防御塔射程内会尽量落在塔外，未建模"]
+  }
+ }
+}

@@ -1,0 +1,129 @@
+{
+ "champion": "Fiora",
+ "state": {
+  "vital": {"kind": "mark", "on": "target", "duration": 13.25, "desc": "被动的要害（生成后 1.75 秒才可触发，之后存在 13.25 秒）"},
+  "bladework": {"kind": "stack", "on": "self", "max": 2, "duration": 4, "desc": "E 剩余的强化普攻次数"},
+  "grand_challenge": {"kind": "mark", "on": "target", "duration": 8, "desc": "R 的决斗标记"},
+  "r_vitals": {"kind": "stack", "on": "target", "max": 4, "duration": 8, "desc": "R 标出的四个要害里还剩几个没破"},
+  "vitals_hit": {"kind": "stack", "on": "self", "max": 4, "duration": 8, "desc": "本次 R 已击破的要害数"},
+  "victory_zone": {"kind": "entity", "duration": 5, "desc": "R 的胜利治疗区域"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Duelist's Dance", "kind": "passive",
+   "inputs": {"hits_vital": "这次伤害是从要害所在的方向打中目标的"},
+   "events": [
+    {"when": "custom", "desc": "发现附近可见的敌方英雄，或上一个要害结束：标出新要害，1.75 秒后可触发", "if": "not grand_challenge", "t": 1.75, "do": [
+      {"type": "state", "op": "set", "name": "vital"}
+    ]},
+    {"when": "damage_dealt", "if": "(vital or r_vitals) and hits_vital", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "(0.03 + 0.04 * bAD / 100) * t_max_hp", "no_proc": true},
+      {"type": "heal", "to": "self", "amount": "lerp_level(35, 100)"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.2", "duration": 1.85},
+      {"type": "state", "op": "clear", "name": "vital"}
+    ]}
+   ],
+   "assumptions": ["治疗 35→100 按 1–18 级线性插值", "移速加成 20/30/40/50% 取决于 R 的等级：这里写基础 20%，R 每级多出的 10/20/30% 写在 R 的被动事件里；加成在 1.85 秒内衰减，写的是初始值", "要害方向（东南西北）的生成规律未建模，用输入 hits_vital 表示是否打中", "菲奥娜离开目标附近时要害消失，未建模"]
+  },
+  "Q": {
+   "name": "Lunge", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[13, 11.25, 9.5, 7.75, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 400}
+    ]},
+    {"when": "hit", "desc": "冲刺结束后刺向附近的一个敌人", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[70, 80, 90, 100, 110] + [0.90, 0.95, 1.0, 1.05, 1.10] * bAD"},
+      {"type": "special", "desc": "这次伤害附带攻击特效（on-hit）"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.5"}
+    ]}
+   ],
+   "assumptions": ["冲刺速度资料写的是 1100 + 额外移速的函数，冲刺用时没给，所以 hit 事件没写 t", "资料给了两个距离 50/400，400 是冲刺距离，50 没说明", "冲刺被打断就不会刺击；可以打建筑和守卫"]
+  },
+  "W": {
+   "name": "Riposte", "kind": "active", "max_rank": 5,
+   "inputs": {"negated_cc": "架势期间至少挡下了一个敌方定身效果"},
+   "cast": {"targeting": "direction", "range": 900, "width": 140, "speed": 3200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[24, 22, 20, 18, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "1.0", "duration": 0.75, "desc": "免除所有非防御塔伤害"},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 0.75},
+      {"type": "status", "kind": "debuff_immune", "to": "self", "duration": 0.75},
+      {"type": "lock", "what": ["attack", "move", "Q", "E", "R"], "duration": 0.75}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[110, 150, 190, 230, 270] + 1.0 * AP"}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "not negated_cc", "do": [
+      {"type": "cc", "kind": "slow", "to": "first_champion_hit", "strength": "0.25", "duration": 2},
+      {"type": "buff", "stat": "AS", "to": "first_champion_hit", "amount": "-0.25", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "negated_cc", "do": [
+      {"type": "cc", "kind": "stun", "to": "first_champion_hit", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["冲击波打到第一个敌方英雄就停下，沿途的非英雄单位都受伤害", "命中时间按蓄势的 0.5 秒算，没算飞行时间", "“致残”按降低 25% 攻速处理"]
+  },
+  "E": {
+   "name": "Bladework", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "bladework", "amount": "2"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "duration": 4},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.50, 0.60, 0.70, 0.80, 0.90]", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "bladework == 1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([1.60, 1.70, 1.80, 1.90, 2.00] - 1) * AD", "desc": "第二下必定暴击，暴击伤害为 160–200% AD；这里写的是比普通一击多出的部分"},
+      {"type": "state", "op": "clear", "name": "bladework"}
+    ]},
+    {"when": "attack_hit", "if": "bladework == 2", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.3", "duration": 1},
+      {"type": "special", "desc": "第一下不能暴击"},
+      {"type": "state", "op": "add", "name": "bladework", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": ["攻速和攻击距离加成只对这两次普攻生效，写成 4 秒的增益", "“剩 1 次”的事件排在“剩 2 次”前面，避免同一次普攻连续触发两个事件", "第二下的暴击伤害不吃其他暴击伤害加成的细节未建模"]
+  },
+  "R": {
+   "name": "Grand Challenge", "kind": "active", "max_rank": 3,
+   "inputs": {"hits_vital": "这次伤害是从要害所在的方向打中目标的"},
+   "cast": {"targeting": "unit", "range": 500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 90, 70]"},
+   "events": [
+    {"when": "damage_dealt", "if": "(vital or r_vitals) and hits_vital", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.10, 0.20, 0.30]", "duration": 1.85}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "grand_challenge"},
+      {"type": "state", "op": "clear", "name": "vital"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.2 + [0.10, 0.20, 0.30]", "duration": 8}
+    ]},
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "r_vitals", "amount": "4"}
+    ]},
+    {"when": "damage_dealt", "if": "r_vitals and hits_vital", "do": [
+      {"type": "state", "op": "add", "name": "r_vitals", "amount": "-1"},
+      {"type": "state", "op": "add", "name": "vitals_hit", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "vitals_hit", "do": [
+      {"type": "spawn", "entity": "victory_zone", "at": "目标位置"},
+      {"type": "state", "op": "set", "name": "victory_zone"}
+    ]},
+    {"when": "kill", "if": "grand_challenge and vitals_hit >= 1", "do": [
+      {"type": "spawn", "entity": "victory_zone", "at": "目标位置"},
+      {"type": "state", "op": "set", "name": "victory_zone"}
+    ]},
+    {"when": "tick", "state": "victory_zone", "every": 0.25, "do": [
+      {"type": "heal", "to": "allies_in_area", "amount": "[18.75, 25, 31.25] + 0.15 * bAD"}
+    ]}
+   ],
+   "derived": {"Heal per Second": "每跳治疗 × 每秒 4 跳，即 75/100/125 + 60% 额外AD", "Maximum Heal": "5 秒内每 0.25 秒一跳共 20 跳 × 每跳治疗，即 375/500/625 + 300% 额外AD"},
+   "assumptions": ["R 被动：被动的移速加成每级多 10/20/30%（第一个事件，和被动的 20% 相加）", "R 期间在目标附近时持续获得被动的移速加成，写成 8 秒的增益，没处理离开目标附近的情况", "R 期间被动不再给该目标生成新要害；施放时目标身上原有的要害如何处理资料没说，这里清掉", "四个要害的真实伤害和治疗由被动的事件结算", "治疗区域也治疗菲奥娜自己；菲奥娜阵亡后只要破过要害仍会生成", "资料给了两个半径 550/500，没说明哪个是治疗区域"]
+  }
+ }
+}

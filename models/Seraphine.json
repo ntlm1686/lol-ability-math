@@ -1,0 +1,177 @@
+{
+ "champion": "Seraphine",
+ "state": {
+  "echo": {"kind": "stack", "on": "self", "max": 2, "duration": null, "desc": "回声层数，每次施放基础技能 +1；开局和复活时为满层"},
+  "echo_cast": {"kind": "flag", "on": "self", "duration": null, "desc": "本次基础技能带回声：0.033 秒后以 1 点法力额外再放一次"},
+  "notes": {"kind": "stack", "on": "self", "max": 4, "duration": 6, "desc": "萨勒芬妮自己身上的音符数，再次获得时刷新"},
+  "sound_shield": {"kind": "stack", "on": "self", "max": 2, "duration": 2.5, "desc": "W 的护盾/移速层数，最多叠 2 次"},
+  "sound_pulse": {"kind": "timer", "on": "self", "duration": 2.5, "desc": "已有护盾时施放 W，2.5 秒后触发治疗脉冲"},
+  "beat_disable": {"kind": "timer", "on": "target", "duration": null, "desc": "E 的控制计时器，值=控制持续秒数（随技能等级）"},
+  "encore_charm": {"kind": "timer", "on": "target", "duration": null, "desc": "R 的魅惑计时器，值=魅惑持续秒数（随技能等级）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Stage Presence", "kind": "passive",
+   "inputs": {"ally_notes": "附近友方英雄身上的音符总数"},
+   "cast": {"targeting": "auto", "radius": 800, "speed": 3000},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25 * notes"}
+    ]},
+    {"when": "attack_hit", "if": "notes", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "notes * (lerp_level(4, 25) + 0.04 * AP)"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "ally_notes * (1 - 0.75) * (lerp_level(4, 25) + 0.04 * AP)"},
+      {"type": "state", "op": "clear", "name": "notes"}
+    ]}
+   ],
+   "assumptions": [
+    "回声：Q/W/E 的 cast 事件里各自处理（满 2 层时本次技能额外再放一次，否则 +1 层），额外施放用 mimicked_by 的 echo_cast 表示",
+    "和声：每次施放技能给自己和 800 码内的友方英雄各 1 个音符，自己的写在各技能的 cast 事件里，友军的用输入 ally_notes 表示",
+    "每个音符伤害 4–25 随等级线性插值是我假设的；友军音符伤害降低 75%",
+    "攻击距离加成只按自己身上的音符数计算，资料没说明友军音符是否也算",
+    "强化普攻前摇不可取消，未建模；表头速度 3000 应为音符的飞行速度"
+   ]
+  },
+  "Q": {
+   "name": "High Note", "kind": "active", "max_rank": 5, "mimicked_by": ["echo_cast"],
+   "inputs": {"target_is_champion": "目标是英雄（1 或 0）"},
+   "cast": {"targeting": "location", "range": 900, "radius": 350, "speed": 1300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "cast", "if": "echo >= 2", "do": [
+      {"type": "state", "op": "set", "name": "echo_cast"}
+    ]},
+    {"when": "cast", "if": "not echo_cast", "do": [
+      {"type": "state", "op": "add", "name": "echo", "amount": "1"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "notes", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([60, 85, 110, 135, 160] + 0.5 * AP) * (1 + 0.75 * (1 - t_hp_pct) * target_is_champion)"}
+    ]},
+    {"when": "after", "t": 0.533, "if": "echo_cast", "do": [
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "1"},
+      {"type": "state", "op": "add", "name": "notes", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "echo"},
+      {"type": "state", "op": "clear", "name": "echo_cast"}
+    ]}
+   ],
+   "derived": {"Maximum Champion Damage": "对英雄的伤害最多 +75%：基础伤害 × 1.75，即 105/148.75/192.5/236.25/280 + 87.5% AP"},
+   "assumptions": [
+    "对英雄的增伤随已损失生命从 +0% 线性涨到 +75%，在损失多少生命时达到上限资料没写，这里按损失 100% 时达到",
+    "命中时间只算了施法前摇，飞行另需 0–0.75 秒（资料备注）",
+    "回声的额外施放在第一次前摇结束后 0.033 秒开始，其前摇（0.25 秒）结束后才消耗回声层数：t = 0.25 + 0.033 + 0.25；额外施放也给一个音符",
+    "额外施放的伤害由 mimicked_by 表示，没有重复写一遍 hit"
+   ]
+  },
+  "W": {
+   "name": "Surround Sound", "kind": "active", "max_rank": 5, "mimicked_by": ["echo_cast"],
+   "inputs": {"has_other_shield": "施放时萨勒芬妮身上已有其他来源的护盾", "n_allies": "附近友方英雄的数量（含自己）"},
+   "cast": {"targeting": "self_area", "radius": 800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[22, 22, 22, 22, 22]"},
+   "events": [
+    {"when": "cast", "if": "echo >= 2", "do": [
+      {"type": "state", "op": "set", "name": "echo_cast"}
+    ]},
+    {"when": "cast", "if": "not echo_cast", "do": [
+      {"type": "state", "op": "add", "name": "echo", "amount": "1"}
+    ]},
+    {"when": "cast", "if": "sound_shield or has_other_shield", "do": [
+      {"type": "state", "op": "set", "name": "sound_pulse"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "notes", "amount": "1"},
+      {"type": "shield", "to": "self", "amount": "[60, 80, 100, 120, 140] + 0.2 * AP", "duration": 2.5},
+      {"type": "shield", "to": "allies_in_area", "amount": "[60, 80, 100, 120, 140] + 0.2 * AP", "duration": 2.5},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.20 + 0.02 * AP / 100", "duration": 2.5},
+      {"type": "buff", "stat": "MS_pct", "to": "allies_in_area", "amount": "0.08 + 0.008 * AP / 100", "duration": 2.5},
+      {"type": "state", "op": "add", "name": "sound_shield", "amount": "1"}
+    ]},
+    {"when": "expire", "state": "sound_pulse", "do": [
+      {"type": "heal", "to": "self", "amount": "[0.03, 0.035, 0.04, 0.045, 0.05] * n_allies * missing_hp"},
+      {"type": "heal", "to": "allies_in_area", "amount": "[0.03, 0.035, 0.04, 0.045, 0.05] * n_allies * missing_hp"}
+    ]},
+    {"when": "after", "t": 0.533, "if": "echo_cast", "do": [
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "1"},
+      {"type": "state", "op": "add", "name": "notes", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "echo"},
+      {"type": "state", "op": "clear", "name": "echo_cast"}
+    ]}
+   ],
+   "assumptions": [
+    "所有效果在施法前摇开始时就获得（资料备注），所以写在 cast 事件里",
+    "治疗按每个受治疗者自己的已损失生命计算；友军那一条里的 missing_hp 应理解为该友军的已损失生命",
+    "每个友军增加一份治疗，n_allies 是否包含萨勒芬妮自己资料没说明，这里按包含",
+    "自己的移速加成会衰减，曲线资料没给；护盾和移速最多叠 2 次",
+    "带回声的额外施放正好满足“已有护盾”的条件从而触发治疗脉冲；回声消耗时间同 Q 的写法"
+   ]
+  },
+  "E": {
+   "name": "Beat Drop", "kind": "active", "max_rank": 5, "mimicked_by": ["echo_cast"],
+   "inputs": {"target_is_minion": "目标是小兵", "target_slowed": "目标已被减速", "target_immobilized": "目标已被定身或缚地"},
+   "cast": {"targeting": "direction", "range": 1300, "width": 140, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[11, 11, 11, 11, 11]"},
+   "events": [
+    {"when": "cast", "if": "echo >= 2", "do": [
+      {"type": "state", "op": "set", "name": "echo_cast"}
+    ]},
+    {"when": "cast", "if": "not echo_cast", "do": [
+      {"type": "state", "op": "add", "name": "echo", "amount": "1"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "notes", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "([70, 100, 130, 160, 190] + 0.5 * AP) * (0.7 if target_is_minion else 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.99", "duration": "[1.1, 1.2, 1.3, 1.4, 1.5]"},
+      {"type": "state", "op": "set", "name": "beat_disable", "amount": "[1.1, 1.2, 1.3, 1.4, 1.5]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_slowed and not target_immobilized", "do": [
+      {"type": "cc", "kind": "root", "to": "enemies_hit", "duration": "[1.1, 1.2, 1.3, 1.4, 1.5]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_immobilized", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "[1.1, 1.2, 1.3, 1.4, 1.5]"}
+    ]},
+    {"when": "after", "t": 0.533, "if": "echo_cast", "do": [
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "1"},
+      {"type": "state", "op": "add", "name": "notes", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "echo"},
+      {"type": "state", "op": "clear", "name": "echo_cast"}
+    ]}
+   ],
+   "derived": {"Minion Damage": "对小兵伤害为 70%：基础伤害 × 0.7，即 49/70/91/112/133 + 35% AP"},
+   "assumptions": [
+    "冷却用当前版本的 11 秒（各级相同），百科旧数据是 11/10.5/10/9.5/9",
+    "控制时长同时写在 beat_disable 计时器的数值里（值=秒数），因为效果的 duration 字段不参与数值核对",
+    "命中时间只算了施法前摇，没算飞行时间",
+    "带回声时第一发的减速会让第二发变成禁锢；回声消耗时间同 Q 的写法"
+   ]
+  },
+  "R": {
+   "name": "Encore", "kind": "active", "max_rank": 3,
+   "inputs": {"charm_elapsed": "魅惑已经持续的秒数"},
+   "cast": {"targeting": "direction", "range": 1200, "width": 320, "speed": 1600, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[160, 140, 120]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "notes", "amount": "1"},
+      {"type": "lock", "what": ["Q", "W", "E"], "duration": 1}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[150, 200, 250] + 0.4 * AP"},
+      {"type": "cc", "kind": "charm", "to": "enemies_hit", "duration": "[1.25, 1.5, 1.75]"},
+      {"type": "state", "op": "set", "name": "encore_charm", "amount": "[1.25, 1.5, 1.75]"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": "[1.25, 1.5, 1.75]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "min(0.40 + 0.15 * floor(charm_elapsed / 0.25), 0.99)", "duration": "[1.25, 1.5, 1.75]"},
+      {"type": "special", "desc": "音波每命中一名友方或敌方英雄（萨勒芬妮自己除外）就重置剩余飞行距离；被命中的友方英雄获得 4 个音符"}
+    ]}
+   ],
+   "assumptions": [
+    "魅惑时长同时写在 encore_charm 计时器的数值里（值=秒数）",
+    "命中时间只算了第一段 0.5 秒前摇，没算飞行时间；第二段 0.5 秒前摇只是锁定萨勒芬妮（资料备注），这里写成 1 秒内不能放基础技能",
+    "R 不是基础技能，不产生也不消耗回声，但会给音符"
+   ]
+  }
+ }
+}

@@ -1,0 +1,105 @@
+{
+ "champion": "Darius",
+ "state": {
+  "hemorrhage": {"kind": "stack", "on": "target", "max": 5, "duration": 5, "desc": "出血层数"},
+  "noxian_might": {"kind": "buff", "on": "self", "duration": 5, "desc": "诺克萨斯之力"},
+  "crippling": {"kind": "flag", "on": "self", "duration": 4, "desc": "W 强化的下一次普攻"},
+  "guillotine_recast": {"kind": "timer", "on": "self", "duration": 20, "desc": "R 击杀后的再次施放窗口（3 级无限制）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Hemorrhage", "kind": "passive",
+   "events": [
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "add", "name": "hemorrhage", "amount": "1 + 4 * noxian_might"}
+    ]},
+    {"when": "tick", "state": "hemorrhage", "every": 1.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "hemorrhage * (lerp_level(3.25, 7.5) + 0.075 * bAD)", "no_proc": true}
+    ]},
+    {"when": "state_max", "state": "hemorrhage", "do": [
+      {"type": "state", "op": "set", "name": "noxian_might"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "lerp_level(30, 230)", "duration": 5}
+    ]}
+   ],
+   "assumptions": ["3.25→7.5 和 30→230 随等级的变化按 1–18 级线性插值，资料没给具体曲线", "R 击杀英雄也会触发诺克萨斯之力，未写入事件", "对野怪 200% 伤害未建模"]
+  },
+  "Q": {
+   "name": "Decimate", "kind": "active", "max_rank": 5,
+   "inputs": {"n_blade_hits": "被外圈斧刃打中的英雄和大型野怪数量"},
+   "cast": {"targeting": "self_area", "radius": 460, "inner_radius": 240, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[25, 30, 35, 40, 45]"}, "cooldown": "[9, 7.75, 6.5, 5.25, 4]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 1},
+      {"type": "lock", "what": ["attack", "E", "R"], "duration": 0.75}
+    ]},
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_ring", "amount": "[50, 80, 110, 140, 170] + [1.0, 1.1, 1.2, 1.3, 1.4] * AD"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_inner", "amount": "0.35 * ([50, 80, 110, 140, 170] + [1.0, 1.1, 1.2, 1.3, 1.4] * AD)", "no_proc": true},
+      {"type": "heal", "to": "self", "amount": "min(0.17 * n_blade_hits, 0.51) * missing_hp"}
+    ]}
+   ],
+   "derived": {"Reduced Damage (Handle)": "外圈伤害 × 35%"},
+   "assumptions": ["资料只写回复 17%–51% 取决于命中数，每个目标 17%、最多 3 个是我补的", "冷却用当前版本的 9/7.75/6.5/5.25/4，百科旧数据是 9/8/7/6/5"]
+  },
+  "W": {
+   "name": "Crippling Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[5, 5, 5, 5, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "crippling"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "crippling", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[0.40, 0.45, 0.50, 0.55, 0.60] * AD"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.9", "duration": 1},
+      {"type": "state", "op": "clear", "name": "crippling"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.5"},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "40"}
+    ]}
+   ]
+  },
+  "E": {
+   "name": "Apprehend", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "radius": 535, "angle": 50, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 60, 50, 40, 30]"}, "cooldown": "[26, 23.5, 21, 18.5, 16]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor_pen_pct", "to": "self", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "vision", "duration": 1},
+      {"type": "move", "kind": "pull", "who": "enemies_in_cone", "to": "self"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_cone", "distance": 150},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_cone", "duration": null},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_cone", "strength": "0.4", "duration": 1},
+      {"type": "lock", "what": ["move", "Q", "R"], "duration": 0.4}
+    ]}
+   ],
+   "assumptions": ["击飞持续时间资料没给具体数值"]
+  },
+  "R": {
+   "name": "Noxian Guillotine", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 475, "cast_time": 0.3667,
+            "cost": {"resource": "mana", "amount": "[100, 100, 0]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.3667, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"},
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "([125, 250, 375] + 0.75 * bAD) * (1 + 0.2 * hemorrhage)"},
+      {"type": "vision", "duration": 2.5},
+      {"type": "lock", "what": ["Q", "E"], "duration": 0.25}
+    ]},
+    {"when": "kill", "window": [0, 0.15], "do": [
+      {"type": "cc", "kind": "fear", "to": "nearby_minions_and_monsters", "duration": 3},
+      {"type": "state", "op": "set", "name": "guillotine_recast"},
+      {"type": "special", "desc": "窗口内可免费再次施放；再次击杀会刷新窗口"}
+    ]}
+   ],
+   "derived": {"Bonus Damage Per Stack": "基础伤害 × 20%，即 25/50/75 + 15% 额外AD", "Maximum True Damage": "5 层时基础伤害 × 2，即 250/500/750 + 150% 额外AD"}
+  }
+ }
+}

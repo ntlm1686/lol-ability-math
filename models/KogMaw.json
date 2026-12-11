@@ -1,0 +1,106 @@
+{
+ "champion": "KogMaw",
+ "state": {
+  "zombie": {"kind": "buff", "on": "self", "duration": 4, "desc": "被动：受到致命伤害后的行尸状态"},
+  "spittle": {"kind": "mark", "on": "target", "duration": 4, "desc": "Q 的双抗削减"},
+  "barrage": {"kind": "buff", "on": "self", "duration": 8, "desc": "W 强化普攻的持续时间"},
+  "ooze": {"kind": "entity", "duration": 3, "desc": "E 弹道留下的减速黏液区域"},
+  "artillery": {"kind": "stack", "on": "self", "max": 9, "duration": 8, "desc": "R 层数，每层使 R 的法力消耗 +40"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Icathian Surprise", "kind": "passive",
+   "inputs": {"zombie_time": "进入行尸状态后经过的秒数（0–4）"},
+   "events": [
+    {"when": "custom", "desc": "克格莫受到致命伤害", "do": [
+      {"type": "state", "op": "set", "name": "zombie"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 4},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 4},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 4},
+      {"type": "lock", "what": ["attack", "abilities", "summoner_spells", "items"], "duration": 4}
+    ]},
+    {"when": "tick", "state": "zombie", "every": 0.264, "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "min(0.1 + 0.4 * zombie_time / 4, 0.5)"}
+    ]},
+    {"when": "expire", "state": "zombie", "radius": 400, "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_area", "amount": "lerp_level(140, 650)"}
+    ]}
+   ],
+   "assumptions": ["140–650 按等级 1–18 线性插值，资料没给曲线",
+                   "移速从 10% 升到 50%：正文说在持续时间内升到 50%，这里按线性写；备注说实际每 0.264 秒 +3.125%，由于取整只能到 40.625%，两者不一致，以正文为准",
+                   "爆炸范围 400 取自资料的 radius 字段"]
+  },
+  "Q": {
+   "name": "Caustic Spittle", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 140, "speed": 1650, "cast_time": "等于普攻前摇（随攻速变化）",
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.10, 0.15, 0.20, 0.25, 0.30]"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 125, 170, 215, 260] + 0.8 * AP"},
+      {"type": "state", "op": "set", "name": "spittle"},
+      {"type": "buff", "stat": "armor", "to": "first_hit", "amount": "-[0.16, 0.20, 0.24, 0.28, 0.32] * t_armor", "duration": 4},
+      {"type": "buff", "stat": "MR", "to": "first_hit", "amount": "-[0.16, 0.20, 0.24, 0.28, 0.32] * t_MR", "duration": 4}
+    ]}
+   ],
+   "assumptions": ["施法时间等于普攻前摇，没有固定数值，所以 hit 没有写 t；也没算飞行时间；射程资料没给",
+                   "伤害和削抗的先后顺序资料没写，这里先结算伤害再削抗"]
+  },
+  "W": {
+   "name": "Bio-Arcane Barrage", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[17, 17, 17, 17, 17]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "barrage"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "[130, 150, 170, 190, 210]", "duration": 8}
+    ]},
+    {"when": "attack_hit", "if": "barrage", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([0.03, 0.0375, 0.045, 0.0525, 0.06] + 0.01 * AP / 100) * t_max_hp"}
+    ]}
+   ],
+   "assumptions": ["对小兵和野怪额外伤害上限 100、对建筑没有额外伤害，未建模"]
+  },
+  "E": {
+   "name": "Void Ooze", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 240, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 55, 70, 85, 100]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 110, 150, 190, 230] + 0.65 * AP"},
+      {"type": "spawn", "entity": "ooze", "at": "弹道经过的路径"},
+      {"type": "state", "op": "set", "name": "ooze"}
+    ]},
+    {"when": "tick", "state": "ooze", "every": 0.25, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": null}
+    ]}
+   ],
+   "assumptions": ["射程资料没给；命中时间只算了 0.25 秒前摇，没算飞行时间",
+                   "黏液每 0.25 秒对区域内敌人施加一次减速，单次减速的持续时间资料没给（写 null）",
+                   "黏液区域是随弹道逐段生成的，这里简化为命中时一次生成、持续 3 秒"]
+  },
+  "R": {
+   "name": "Living Artillery", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": "1300 / 1425 / 1550 / 1675 / 1800", "radius": 240, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40] + 40 * artillery"}, "cooldown": "[2, 1.5, 1]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "vision", "duration": 0.85}
+    ]},
+    {"when": "hit", "t": 0.85, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([100, 140, 180] + 0.75 * bAD + 0.35 * AP) * (2 if t_hp_pct < 0.4 else 1 + 0.5 * (1 - t_hp_pct) / 0.6)"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 2},
+      {"type": "state", "op": "add", "name": "artillery", "amount": "1"}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "目标生命低于 40% 时伤害提高 100%，即最小伤害 ×2：100×2=200 … 180×2=360，75%×2=150% 额外AD，35%×2=70% AP"},
+   "assumptions": ["施法距离资料给了 5 个值 1300–1800，而大招只有 3 级，原样记录，没有对应到等级",
+                   "落地时间按 0.25 秒前摇 + 0.6 秒下落 = 0.85 秒处理；资料没明说 0.6 秒是否从前摇结束算起",
+                   "“按目标已损失生命提高 0%–50%”按线性处理，并假设在已损失 60%（即 40% 生命阈值）时正好到 50%；资料没给曲线",
+                   "法力消耗 = 40 + 每层 40（层数上限 9）；层数在每次施放后获得并刷新 8 秒；不会显形隐身英雄未建模"]
+  }
+ }
+}

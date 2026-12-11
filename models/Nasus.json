@@ -1,0 +1,122 @@
+{
+ "champion": "Nasus",
+ "state": {
+  "q_stacks": {"kind": "accumulator", "desc": "Siphoning Strike 永久层数"},
+  "siphon": {"kind": "flag", "on": "self", "duration": 10, "desc": "Q 强化的下一次普攻"},
+  "wither": {"kind": "mark", "on": "target", "duration": 5, "desc": "W 的衰老效果"},
+  "wither_ramp": {"kind": "stack", "on": "target", "max": 4, "duration": 5, "desc": "W 已经加深了几次（每秒一次，最多 4 次）"},
+  "spirit_fire": {"kind": "entity", "duration": 5, "desc": "E 留在地面的灵魂烈焰"},
+  "fury": {"kind": "buff", "on": "self", "duration": 15, "desc": "R 强化状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Soul Eater", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "by_level([[1, 0.12], [7, 0.18], [13, 0.24]])"}
+    ]}
+   ],
+   "assumptions": ["12%/18%/24% 随等级变化的分界点资料没给，暂按 1/7/13 级填写"]
+  },
+  "Q": {
+   "name": "Siphoning Strike", "kind": "active", "max_rank": 5,
+   "inputs": {"killed_by_q": "这次击杀是 Q 的强化普攻造成的（1/0）", "big_target": "被杀的是英雄、大型小兵或大型野怪（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[7.5, 6.5, 5.5, 4.5, 3.5] * (0.5 if fury else 1)"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "siphon"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 10}
+    ]},
+    {"when": "attack_hit", "if": "siphon", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[35, 55, 75, 95, 115] + 1.0 * q_stacks"},
+      {"type": "state", "op": "clear", "name": "siphon"}
+    ]},
+    {"when": "kill", "if": "killed_by_q", "do": [
+      {"type": "state", "op": "accumulate", "name": "q_stacks", "amount": "12 if big_target else 3"}
+    ]}
+   ],
+   "assumptions": [
+    "R 生效期间 Q 冷却减半，直接写进了冷却表达式",
+    "额外攻击距离只对这一次强化普攻有效，这里写成持续到强化失效（最多 10 秒）",
+    "基础伤害受暴击加成影响、强化普攻前摇不可取消，未建模"
+   ]
+  },
+  "W": {
+   "name": "Wither", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[15, 14, 13, 12, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "wither"},
+      {"type": "state", "op": "set", "name": "wither_ramp", "amount": "0"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.35 + [0.03, 0.06, 0.09, 0.12, 0.15] * wither_ramp", "duration": 5},
+      {"type": "buff", "stat": "AS_pct", "to": "target", "amount": "-0.75 * (0.35 + [0.03, 0.06, 0.09, 0.12, 0.15] * wither_ramp)", "duration": 5}
+    ]},
+    {"when": "tick", "state": "wither", "every": 1, "do": [
+      {"type": "state", "op": "add", "name": "wither_ramp", "amount": "1"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Slow": "35% + 每秒加深值 × 4 次：47/59/71/83/95%",
+    "Maximum Cripple": "最大减速 × 75%：35.25/44.25/53.25/62.25/71.25%",
+    "Additional Cripple Per Second": "每秒加深的减速 × 75%：2.25/4.5/6.75/9/11.25%"
+   },
+   "assumptions": [
+    "减速和致残（攻速降低）的表达式随 wither_ramp 实时变化：初始 35% / 26.25%，之后每秒加深一次，5 秒内共 4 次达到最大值（由最大值反推）",
+    "致残写成目标的 AS_pct 负增益；只能对敌方英雄施放",
+    "韧性会让加深变快、施加时打断目标普攻前摇（bug），未建模"
+   ]
+  },
+  "E": {
+   "name": "Spirit Fire", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 650, "radius": 400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "vision", "duration": 2.5}
+    ]},
+    {"when": "hit", "t": 0.264, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 80, 110, 140, 170] + 0.6 * AP"},
+      {"type": "spawn", "entity": "spirit_fire", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "spirit_fire"}
+    ]},
+    {"when": "tick", "state": "spirit_fire", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[10, 16, 22, 28, 34] + 0.12 * AP"},
+      {"type": "buff", "stat": "armor", "to": "enemies_in_area", "amount": "-[0.30, 0.35, 0.40, 0.45, 0.50] * t_armor", "duration": 1}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "初始伤害 + 5 跳持续伤害：100/160/220/280/340 + 120% AP"},
+   "assumptions": [
+    "资料写“0.264 秒延迟后”造成伤害，按从开始施放算起（与 0.25 秒施法前摇基本重合）",
+    "减护甲只在每跳时刷新、残留 1 秒；站在火里第一跳之前是否已减甲资料没说",
+    "资料给了两个半径 400 / 200，取 400"
+   ]
+  },
+  "R": {
+   "name": "Fury of the Sands", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 400, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "fury"},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "[300, 450, 600]", "duration": 15},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[40, 55, 70]", "duration": 15},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[40, 55, 70]", "duration": 15},
+      {"type": "buff", "stat": "size_pct", "to": "self", "amount": "[0.30, 0.35, 0.40]", "duration": 15},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 15}
+    ]},
+    {"when": "tick", "state": "fury", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "min(([0.015, 0.02, 0.025] + 0.005 * AP / 100) * t_max_hp, 120)"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "每跳伤害 × 30 跳（15 秒 ÷ 0.5 秒）：45/60/75% 目标最大生命值 + 每 100 AP 15%"},
+   "assumptions": [
+    "伤害上限每秒 240，按每 0.5 秒一跳折算为每跳 120",
+    "强化从开始施放算起，没单独处理 0.2 秒施法前摇",
+    "结束后保留当前生命值（notes）、Q 冷却减半（写在 Q 的冷却里）"
+   ]
+  }
+ }
+}

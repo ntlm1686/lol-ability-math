@@ -1,0 +1,168 @@
+{
+ "champion": "Kindred",
+ "state": {
+  "marks": {"kind": "stack", "on": "self", "max": null, "duration": null, "desc": "已收集的千珏印记层数，资料没有给上限"},
+  "hunt_pending": {"kind": "timer", "on": "target", "duration": 8, "desc": "羊灵选定目标后，印记生效前的 8 秒延迟"},
+  "hunt_mark": {"kind": "mark", "on": "target", "duration": null, "desc": "羊灵的猎杀印记，已生效，可被收集"},
+  "hunt_select_cd": {"kind": "timer", "on": "self", "duration": 75, "desc": "羊灵再次选择目标的间隔"},
+  "hunted_immune": {"kind": "timer", "on": "target", "duration": 240, "desc": "被成功猎杀的目标 4 分钟内不能再被标记"},
+  "wolf_mark": {"kind": "mark", "on": "target", "duration": 180, "desc": "狼灵在敌方野区标记的大型野怪"},
+  "wolf_wait": {"kind": "timer", "on": "self", "duration": 45, "desc": "狼灵的目标被击杀或印记过期后，选择新目标前的等待"},
+  "vigor": {"kind": "stack", "on": "self", "max": 100, "duration": null, "desc": "W 被动 猎手活力 层数"},
+  "wolf_territory": {"kind": "entity", "duration": 8.5, "desc": "狼灵的领地（狼灵与羊灵分离）"},
+  "dread_mark": {"kind": "mark", "on": "target", "duration": 4, "desc": "E 的标记，羊灵普攻可刷新"},
+  "dread": {"kind": "stack", "on": "target", "max": 3, "duration": 4, "desc": "E 标记上的普攻层数"},
+  "respite_zone": {"kind": "entity", "duration": 4, "desc": "R 的祝福区域"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Mark of the Kindred", "kind": "passive",
+   "inputs": {"bonus_range": "由印记层数决定的额外射程：资料只写 75 到 250（随印记层数），没有给每层对应的数值",
+              "can_select": "羊灵可以选择该英雄（最近 6 秒内没有与其交战，且选择冷却已好）",
+              "wolf_can_mark": "游戏时间已到 3:15，且狼灵当前没有标记、不在等待中"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "bonus_range"},
+      {"type": "buff", "stat": "E_cast_range", "to": "self", "amount": "bonus_range"}
+    ]},
+    {"when": "custom", "desc": "玩家通过界面选择一名敌方英雄作为羊灵的猎物", "if": "can_select and not hunt_select_cd and not hunted_immune", "do": [
+      {"type": "state", "op": "set", "name": "hunt_pending"},
+      {"type": "state", "op": "set", "name": "hunt_select_cd"}
+    ]},
+    {"when": "expire", "state": "hunt_pending", "do": [
+      {"type": "state", "op": "set", "name": "hunt_mark"}
+    ]},
+    {"when": "custom", "desc": "狼灵周期性地随机标记敌方野区的一只大型野怪", "if": "wolf_can_mark and not wolf_wait", "do": [
+      {"type": "state", "op": "set", "name": "wolf_mark"},
+      {"type": "special", "desc": "可被标记的野怪种类取决于印记层数：0 层河蟹；1–3 层河蟹、锋喙鸟、魔沼蛙；4–7 层石甲虫、蓝buff、暗影狼、红buff；8 层以上峡谷先锋/男爵、巨龙/远古龙。被标记的营地在小地图上对双方可见"}
+    ]},
+    {"when": "expire", "state": "wolf_mark", "do": [
+      {"type": "state", "op": "set", "name": "wolf_wait"}
+    ]},
+    {"when": "kill", "if": "hunt_mark", "do": [
+      {"type": "state", "op": "add", "name": "marks", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "hunt_mark"},
+      {"type": "state", "op": "set", "name": "hunted_immune"}
+    ]},
+    {"when": "kill", "if": "wolf_mark", "do": [
+      {"type": "state", "op": "add", "name": "marks", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "wolf_mark"},
+      {"type": "state", "op": "set", "name": "wolf_wait"}
+    ]}
+   ],
+   "assumptions": ["额外射程资料只写“75 : 250（随印记层数）”，没有给出每层的数值，所以做成输入量 bonus_range，没有自己补公式",
+                   "kill 事件在这里指“参与击杀（takedown）”；野怪需千珏在 6 秒内对其造成过伤害，这个 6 秒窗口未建模",
+                   "选择界面、头像排序、快捷键等操作细节未建模"]
+  },
+  "Q": {
+   "name": "Dance of Arrows", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 300, "radius": "羊灵的普攻距离", "speed": "500 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[35, 35, 35, 35, 35]"},
+            "cooldown": "[9, 9, 9, 9, 9] if not wolf_territory else [4, 3.5, 3, 2.5, 2]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "distance": 300},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "0.35 + 0.05 * marks", "duration": 4},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "hit", "t": 0, "max_targets": 3, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[40, 65, 90, 115, 140] + 0.75 * bAD"}
+    ]},
+    {"when": "custom", "desc": "施放 W 狼灵狂热时，若 Q 的当前冷却高于领地内的固定冷却，则降到该值", "do": [
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "[4, 3.5, 3, 2.5, 2]"}
+    ]}
+   ],
+   "assumptions": ["箭矢最多射向 3 个附近可见敌人，优先当前普攻目标；资料没给箭矢发射的时间点，这里按施放瞬间处理",
+                   "冷却表达式用 wolf_territory 表示“羊灵位于狼灵领地内”（羊灵离开领地时领地立即结束，所以两者等价）",
+                   "翻越地形时冲刺距离可延长到 400 未建模；冲刺期间可以施放其他技能未建模"]
+  },
+  "W": {
+   "name": "Wolf's Frenzy", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "狼灵攻击的目标是野怪（1/0）"},
+   "cast": {"targeting": "location", "range": 500, "radius": 800, "speed": 1400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[18, 17, 16, 15, 14]"},
+   "events": [
+    {"when": "custom", "desc": "羊灵以任何方式每移动 27 码", "do": [
+      {"type": "state", "op": "add", "name": "vigor", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "vigor >= 100 and hp_pct < 1", "do": [
+      {"type": "heal", "to": "self", "amount": "lerp_level(47, 81) * (1 - hp_pct)"},
+      {"type": "state", "op": "clear", "name": "vigor"}
+    ]},
+    {"when": "attack_hit", "if": "vigor < 100", "do": [
+      {"type": "state", "op": "add", "name": "vigor", "amount": "5"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "wolf", "to": "target_location"},
+      {"type": "spawn", "entity": "wolf_territory", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "wolf_territory"},
+      {"type": "status", "kind": "untargetable", "to": "wolf", "duration": 8.5},
+      {"type": "status", "kind": "ghost", "to": "wolf", "duration": 8.5}
+    ]},
+    {"when": "custom", "state": "wolf_territory", "desc": "领地存在期间狼灵每次自动攻击领地内最近的可见敌人（优先羊灵最后攻击的敌人，其次英雄，再次非英雄）", "if": "not target_is_monster", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[25, 30, 35, 40, 45] + 0.2 * bAD + 0.2 * AP + (0.015 + 0.01 * marks) * t_cur_hp"}
+    ]},
+    {"when": "custom", "state": "wolf_territory", "desc": "狼灵的自动攻击打中野怪：150% 伤害并减速", "if": "target_is_monster", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[37.5, 45, 52.5, 60, 67.5] + 0.3 * bAD + 0.3 * AP + min((0.0225 + 0.015 * marks) * t_cur_hp, 112.5 + 15 * marks)"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.5", "duration": 2}
+    ]},
+    {"when": "custom", "desc": "羊灵离开领地或死亡", "do": [
+      {"type": "state", "op": "clear", "name": "wolf_territory"}
+    ]}
+   ],
+   "assumptions": ["狼灵的攻击间隔资料没有给，只说攻击频率受千珏 25% 的额外攻速加成，所以用 custom 事件表示“每次狼灵攻击”，没有写成固定间隔的 tick",
+                   "被动治疗“按已损失生命 0%–100% 的 47–81（按等级）”：按已损失生命比例线性、按等级 1–18 线性处理，资料没有给曲线",
+                   "攻击获得 5 层是 on-attack（出手时），这里挂在 attack_hit 上",
+                   "技能冷却在领地结束后才开始计算（资料备注提到技能急速在效果结束后生效，但备注被截断），未建模；对建筑和守卫不触发治疗未建模"]
+  },
+  "E": {
+   "name": "Mounting Dread", "kind": "active", "max_rank": 5,
+   "inputs": {"pounce_crit": "扑击的基础伤害这次是否暴击（1/0，随机）",
+              "extra_crit_dmg": "是否拥有资料里写作“+40%”的额外暴击伤害加成（1/0）"},
+   "cast": {"targeting": "unit", "range": "500 : 750（随印记层数，即 500 + 被动的额外射程）", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[14, 12.5, 11, 9.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.3 + 0.05 * AP / 100", "duration": 1},
+      {"type": "state", "op": "set", "name": "dread_mark"}
+    ]},
+    {"when": "attack_hit", "if": "dread_mark", "do": [
+      {"type": "state", "op": "set", "name": "dread_mark"},
+      {"type": "state", "op": "add", "name": "dread", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "dread", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([80, 110, 140, 170, 200] + 1.0 * bAD) * ((1.75 + 0.4 * extra_crit_dmg) if pounce_crit else 1) + (0.05 + 0.005 * marks) * t_missing_hp * ((1.5 + 0.4 * extra_crit_dmg) if t_hp_pct < 0.25 + 0.5 * crit else 1)"},
+      {"type": "state", "op": "clear", "name": "dread"},
+      {"type": "state", "op": "clear", "name": "dread_mark"}
+    ]}
+   ],
+   "derived": {"Enhanced damage below threshold": "基础部分不变；已损失生命部分暴击时 ×150%：5%×1.5=7.5%，每层印记 0.5%×1.5=0.75%；括号里的 +2% 和 +0.2% 是再乘 40% 额外暴击伤害：5%×0.4=2%，0.5%×0.4=0.2%"},
+   "assumptions": ["法力消耗按当前版本数据写 0；百科写的是 50，两者不一致，以版本数据为准",
+                   "已损失生命部分的暴击阈值“目标生命低于 25%–75%（随暴击率）”按暴击率线性处理：25% + 50% × 暴击率",
+                   "资料里的“(150% + 40%)”“(175% + 40%)”中的 +40% 理解为额外暴击伤害加成（如装备提供），做成输入量 extra_crit_dmg",
+                   "对野怪扑击伤害上限 300 未建模；不能对已有层数的单位施放、鼠标附近 100 范围优先英雄等施法细节和备注里的 bug 未建模"]
+  },
+  "R": {
+   "name": "Lamb's Respite", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 535, "cast_time": 0.264,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[160, 140, 120]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "respite_zone", "at": "cast_position"},
+      {"type": "state", "op": "set", "name": "respite_zone"},
+      {"type": "status", "kind": "min_health_threshold", "to": "all_units_in_area", "amount": "0.1 * t_max_hp", "duration": 4}
+    ]},
+    {"when": "custom", "state": "respite_zone", "desc": "区域内的单位生命值降到或处于阈值（10% 最大生命）时，只要还在区域内", "do": [
+      {"type": "status", "kind": "invulnerable", "to": "unit_at_threshold", "duration": null},
+      {"type": "status", "kind": "heal_immune", "to": "unit_at_threshold", "duration": null}
+    ]},
+    {"when": "expire", "state": "respite_zone", "do": [
+      {"type": "heal", "to": "all_units_in_area", "amount": "[225, 300, 375]"}
+    ]}
+   ],
+   "assumptions": ["区域对双方所有英雄、小兵、野怪都生效（不含守卫、防御塔、植物）；t_max_hp 在这里指区域内每个单位各自的最大生命",
+                   "处于阈值时不能被治疗但仍可自然回复；无敌和禁疗持续到离开区域或区域结束，所以持续时间写 null",
+                   "效果在施法前摇之前就生效（资料备注），所以挂在 cast 上；结束时的治疗只给可被选中的单位"]
+  }
+ }
+}

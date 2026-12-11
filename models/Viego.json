@@ -1,0 +1,168 @@
+{
+ "champion": "Viego",
+ "state": {
+  "wraith": {"kind": "entity", "duration": 8, "desc": "被击杀英雄尸体上出现的迷雾幽魂"},
+  "possess_windup": {"kind": "timer", "on": "self", "duration": 1, "desc": "攻击幽魂后的 1 秒起手，期间不可被选取（防御塔除外）且不能行动"},
+  "possession": {"kind": "buff", "on": "self", "duration": 10, "desc": "附身：变成对方英雄的样子"},
+  "blade_mark": {"kind": "mark", "on": "target", "duration": 4, "desc": "Q 被动：技能命中留下的标记，下次普攻消耗它打出第二击"},
+  "w_charge": {"kind": "timer", "on": "self", "duration": 3, "desc": "W 蓄力中"},
+  "mist": {"kind": "entity", "duration": 8, "desc": "E 留下的迷雾带"},
+  "mist_lockout": {"kind": "timer", "on": "self", "duration": 1, "desc": "普攻或放技能后 1 秒内不能再获得伪装和移速（打大型野怪为 2 秒）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Sovereign's Domination", "kind": "passive",
+   "inputs": {"damaged_within_3s": "参与击杀的英雄是否在 3 秒内被佛耶戈伤害过，且佛耶戈存活（1/0）", "attacks_wraith": "这次普攻的目标是否是迷雾幽魂（1/0）", "facing_enemy_champion": "是否面朝 2500 范围内的敌方英雄（1/0）"},
+   "events": [
+    {"when": "kill", "if": "damaged_within_3s", "do": [
+      {"type": "spawn", "entity": "wraith", "at": "target_corpse"},
+      {"type": "state", "op": "set", "name": "wraith"}
+    ]},
+    {"when": "attack_hit", "if": "wraith and attacks_wraith", "do": [
+      {"type": "state", "op": "set", "name": "possess_windup"},
+      {"type": "state", "op": "clear", "name": "possession"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 1},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 1}
+    ]},
+    {"when": "expire", "state": "possess_windup", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "wraith"},
+      {"type": "state", "op": "clear", "name": "wraith"},
+      {"type": "heal", "to": "self", "amount": "(0.02 + 0.025 * bAD / 100 + 0.02 * AP / 100 + 0.05 * b_AS) * t_max_hp"},
+      {"type": "state", "op": "set", "name": "possession"},
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "1.5"},
+      {"type": "lock", "what": ["item_actives", "consumables", "shop"], "duration": 10},
+      {"type": "special", "desc": "附身 10 秒：获得对方的普攻、基础技能（沿用对方的技能等级，不耗蓝）、装备和基础属性（按佛耶戈的等级），保留自己的 Q 被动，并获得一次免费的 R；变身前后当前生命百分比不变"}
+    ]},
+    {"when": "always", "if": "possession and facing_enemy_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.10 * MS"}
+    ]},
+    {"when": "expire", "state": "possession", "do": [
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "1.5"}
+    ]}
+   ],
+   "assumptions": [
+    "治疗量里“每 100% 额外攻速 5%”：b_AS 是小数（1.0 = 100%），所以写成 0.05 * b_AS；t_max_hp 指被附身英雄的最大生命值",
+    "附身结束方式：10 秒到期、施放 R（写在 R 里）、或攻击另一个幽魂；丢弃附身时如果 R 不在冷却中则进入 1.5 秒冷却（这里简化为直接把冷却设为 1.5 秒）",
+    "起手期间幽魂不会消失；佛耶戈死亡时幽魂消失，未建模",
+    "10% 移速写成 0.10 * MS（百分比加成）"
+   ]
+  },
+  "Q": {
+   "name": "Blade of the Ruined King", "kind": "active", "max_rank": 5,
+   "inputs": {"second_strike_post_dmg": "第二击实际造成的（减免后）伤害", "damaging": "这次技能命中是否造成了伤害（1/0）"},
+   "cast": {"targeting": "direction", "width": 125, "cast_time": 0.35,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[5, 4.5, 4, 3.5, 3]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "max([0.02, 0.03, 0.04, 0.05, 0.06] * t_cur_hp, [10, 15, 20, 25, 30])"}
+    ]},
+    {"when": "attack_hit", "if": "blade_mark", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.2 * AD + 0.15 * AP"},
+      {"type": "heal", "to": "self", "amount": "1.35 * second_strike_post_dmg"},
+      {"type": "state", "op": "clear", "name": "blade_mark"}
+    ]},
+    {"when": "ability_hit", "if": "damaging", "do": [
+      {"type": "state", "op": "set", "name": "blade_mark"}
+    ]},
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([15, 30, 45, 60, 75] + 0.7 * AD) * (1 + crit)"},
+      {"type": "damage", "dtype": "physical", "to": "monsters_hit", "amount": "15 * (1 + crit)"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Physical Damage": "最小伤害 × 2（100% 暴击率时 +100%），即 30/60/90/120/150 + 140% AD",
+    "Minimum Monster Damage": "最小伤害 + 对野怪的 15 点额外伤害，即 30/45/60/75/90 + 70% AD",
+    "Maximum Monster Damage": "（最小伤害 + 15）× 2，即 60/90/120/150/180 + 140% AD"
+   },
+   "assumptions": [
+    "施法前摇是佛耶戈普攻前摇的 140%，基础攻速下为 0.35 秒，这里取 0.35；刺击的长度（射程）资料没给",
+    "刺击伤害随暴击率线性从 +0% 到 +100%（crit 为 0~1）；从野怪的最大值表反推，15 点野怪额外伤害同样吃这个加成",
+    "被动的附加伤害吃暴击修正、对野怪 80 上限，都未建模",
+    "第二击附带攻击特效并可暴击（175% + 40%），未建模；治疗对野怪 145%、对小兵 50%，未建模",
+    "R 打中的主目标不会被挂上标记；附身期间第二击改为普攻附加伤害，不再附带攻击特效"
+   ]
+  },
+  "W": {
+   "name": "Spectral Maw", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "蓄力时间（秒）", "interrupted": "蓄力是否被打断（1/0）"},
+   "cast": {"targeting": "direction", "range": "500 + 400 * min(charge_time, 1)", "width": 120, "speed": 1300, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "w_charge"},
+      {"type": "cc", "kind": "slow", "to": "self", "strength": "0.1", "duration": 3},
+      {"type": "lock", "what": ["attack", "Q", "R"], "duration": 3}
+    ]},
+    {"when": "recast", "if": "w_charge", "do": [
+      {"type": "state", "op": "clear", "name": "w_charge"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": 300, "speed": 1000},
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 135, 190, 245, 300] + 1.0 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": "0.25 + 1.0 * min(charge_time, 1)"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "custom", "desc": "蓄力被打断时", "if": "interrupted and w_charge", "do": [
+      {"type": "state", "op": "clear", "name": "w_charge"},
+      {"type": "cooldown", "op": "set", "ability": "W", "amount": "3"}
+    ]}
+   ],
+   "assumptions": [
+    "迷雾弹射程 500→900、眩晕 0.25→1.25 秒按蓄力第 1 秒线性增长",
+    "射程一栏的 300 理解为冲刺的固定距离；两个速度 1000 / 1300 没说明对应关系，按“冲刺 / 迷雾弹”理解",
+    "蓄满 3 秒不放：技能取消并进入完整冷却（没有额外效果，所以没有 expire 事件）",
+    "蓄力期间不能普攻，Q 和 R 被禁用，E 可以用；冲刺途中可以施放任何技能；迷雾弹飞行时间未计入"
+   ]
+  },
+  "E": {
+   "name": "Harrowed Path", "kind": "active", "max_rank": 5,
+   "inputs": {"in_mist": "佛耶戈是否站在迷雾里（1/0）", "attacked_large_monster": "这次普攻的目标是否是大型野怪（1/0）"},
+   "cast": {"targeting": "direction", "width": 500, "speed": 1600, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[14, 12, 10, 8, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "mist", "at": "trail along target_direction"},
+      {"type": "state", "op": "set", "name": "mist"}
+    ]},
+    {"when": "always", "if": "mist and in_mist", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.30, 0.35, 0.40, 0.45, 0.50]"}
+    ]},
+    {"when": "always", "if": "mist and in_mist and not mist_lockout", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "([0.25, 0.275, 0.30, 0.325, 0.35] + 0.04 * AP / 100) * MS"},
+      {"type": "status", "kind": "camouflage", "to": "self"}
+    ]},
+    {"when": "custom", "desc": "佛耶戈宣告普攻或施放任意技能时（每次都会刷新）", "do": [
+      {"type": "state", "op": "set", "name": "mist_lockout", "amount": "2 if attacked_large_monster else 1"}
+    ]}
+   ],
+   "assumptions": [
+    "幽灵的飞行距离资料没给；撞到地形时迷雾会沿地形两侧扩散，未建模；宽度/速度各有两个数（500 / 500、1600 / 1200），含义不明，取前者",
+    "移速是百分比加成，写成比例 × MS",
+    "mist_lockout 的值表示锁定秒数（1 秒，打大型野怪 2 秒）",
+    "在 W 蓄力期间施放 E、或迷雾存在时开始 W 蓄力，同样 1 秒内拿不到伪装和移速；E 可以在任何技能期间施放"
+   ]
+  },
+  "R": {
+   "name": "Heartbreaker", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 500, "radius": 300, "cast_time": 0.5,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": 0.5},
+      {"type": "state", "op": "clear", "name": "possession"}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location"},
+      {"type": "damage", "dtype": "physical", "to": "most_wounded_champion_in_area", "amount": "([0.12, 0.16, 0.20] + 0.05 * bAD / 100) * t_missing_hp"},
+      {"type": "cc", "kind": "slow", "to": "most_wounded_champion_in_area", "strength": "0.99", "duration": 0.25},
+      {"type": "special", "desc": "对被斩击的英雄附带攻击特效"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "1.2 * (1 + crit) * AD"},
+      {"type": "move", "kind": "knockback", "who": "other_enemies_in_area", "distance": "up to 400, based on proximity", "speed": 1000}
+    ]}
+   ],
+   "assumptions": [
+    "所有被命中的目标受到 120%→240% AD 伤害，随暴击率线性变化（crit 为 0~1）",
+    "“最残血的敌方英雄”理解为范围内生命百分比最低的英雄；击退距离越近越远，最多 400，按 1000 速度计算浮空 0.1–0.4 秒",
+    "施放 R 会立刻结束附身；附身时获得的免费 R 见被动"
+   ]
+  }
+ }
+}

@@ -1,0 +1,154 @@
+{
+ "champion": "Swain",
+ "state": {
+  "soul_fragment": {"kind": "stack", "on": "self", "max": null, "duration": null, "desc": "已收集的灵魂碎片数，永久保留"},
+  "dropped_fragment": {"kind": "entity", "duration": 16, "desc": "敌方英雄死亡后留在地上的灵魂碎片"},
+  "eye": {"kind": "entity", "duration": 1.5, "desc": "W 的恶魔之眼，1.5 秒后爆炸"},
+  "nevermove_root": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "被 E 禁锢，期间可再次施放 E"},
+  "demonic": {"kind": "buff", "on": "self", "duration": null, "desc": "R 的恶魔形态，恶魔能量耗尽时结束"},
+  "demonic_energy": {"kind": "accumulator", "on": "self", "desc": "恶魔能量，上限 50"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Ravenous Flock", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "15 * soul_fragment"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "spawn", "entity": "dropped_fragment", "at": "敌方英雄死亡的位置"},
+      {"type": "state", "op": "set", "name": "dropped_fragment"}
+    ]},
+    {"when": "custom", "desc": "乌鸦把一个灵魂碎片带回给斯维因（捡起地上的碎片，或由 W / E 再次施放从敌方英雄身上扯出）", "do": [
+      {"type": "state", "op": "add", "name": "soul_fragment", "amount": "1"},
+      {"type": "heal", "to": "self", "amount": "lerp_level(0.03, 0.06) * HP"},
+      {"type": "vision", "duration": null}
+    ]}
+   ],
+   "assumptions": [
+    "治疗 3%→6% 最大生命按 1–18 级线性插值，资料没给曲线",
+    "任何敌方英雄死亡都会掉落碎片（不必由斯维因击杀），这里借用 kill 事件表示；碎片掉落 1 秒后才能被捡起，乌鸦的拾取范围（资料 radius 1100 / 250）和飞行时间未建模",
+    "W 和 E 再次施放里用 spawn soul_fragment_raven 表示扯出碎片，最终都通过这里的 custom 事件结算"
+   ]
+  },
+  "Q": {
+   "name": "Death's Hand", "kind": "active", "max_rank": 5,
+   "inputs": {"bolts_hit": "打中同一目标的闪电数（1–5）"},
+   "cast": {"targeting": "direction", "radius": 725, "angle": 32, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[7, 6, 5, 4, 3]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "([60, 90, 120, 150, 180] + 0.45 * AP) * (1 + 0.25 * (bolts_hit - 1))"}
+    ]}
+   ],
+   "derived": {
+    "Bonus Damage Per Bolt": "第一道之后每多中一道 +25% 伤害，即 15/22.5/30/37.5/45 + 11.25% AP",
+    "Total Damage": "五道全中：伤害 × (1 + 4 × 25%) = × 2，即 120/180/240/300/360 + 90% AP"
+   },
+   "assumptions": [
+    "五道闪电在 0.264 秒内放完，这里合并成施法前摇结束时的一次伤害",
+    "资料的 angle 32° 未说明是整个锥形还是单道闪电的角度"
+   ]
+  },
+  "W": {
+   "name": "Vision of Empire", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_minion": "目标是否为小兵（1/0）"},
+   "cast": {"targeting": "location", "range": "[5500, 6000, 6500, 7000, 7500]", "radius": 325, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[20, 19, 18, 17, 16]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "eye", "at": "target_location"},
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "hit", "t": 1.75, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([70, 105, 140, 175, 210] + 0.6 * AP) * (0.5 if target_is_minion else 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.50, 0.55, 0.60, 0.65, 0.70]", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "enemy_champions_hit", "duration": 6},
+      {"type": "spawn", "entity": "soul_fragment_raven", "at": "每个被命中的敌方英雄"}
+    ]}
+   ],
+   "derived": {"Minion Damage": "对小兵伤害减半，即 35/52.5/70/87.5/105 + 30% AP"},
+   "assumptions": [
+    "冷却用当前版本的 20/19/18/17/16，百科写的是 22/21/20/19/18",
+    "恶魔之眼 1.5 秒后爆炸，假设从施法前摇 0.25 秒结束后算起，所以 t = 1.75",
+    "有法术护盾的英雄不会被扯出碎片但仍会被显形，未建模"
+   ]
+  },
+  "E": {
+   "name": "Nevermove", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 850, "width": 180, "radius": 100, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 120, 160, 200, 240] + 0.7 * AP"},
+      {"type": "cc", "kind": "root", "to": "enemies_in_area", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "nevermove_root"}
+    ]},
+    {"when": "recast", "if": "nevermove_root", "do": [
+      {"type": "move", "kind": "pull", "who": "rooted_champions", "to": "self", "distance": 290},
+      {"type": "spawn", "entity": "soul_fragment_raven", "at": "每个被拉拽的敌方英雄"},
+      {"type": "state", "op": "clear", "name": "nevermove_root"}
+    ]}
+   ],
+   "assumptions": [
+    "法力消耗用当前版本的 50/55/60/65/70，百科写的是 60/65/70/75/80",
+    "魔爪先飞到最大距离再折返，折返途中碰到第一个敌人时爆炸；飞行速度随时间变化，命中时间无法确定，t 只写了施法前摇 0.25 秒",
+    "radius 100 推测为爆炸半径，资料没说明；只有英雄被禁锢时才能再次施放",
+    "拉拽若会把目标拉过斯维因，多出的距离改为击退，未建模"
+   ]
+  },
+  "R": {
+   "name": "Demonic Ascension", "kind": "active", "max_rank": 3,
+   "inputs": {"champions_drained": "正在被吸取的敌方英雄数", "others_drained": "正在被吸取的小兵和野怪数", "time_active": "恶魔形态已持续的秒数"},
+   "cast": {"targeting": "self_area", "radius": 650, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 120, 120]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "demonic"},
+      {"type": "state", "op": "set", "name": "demonic_energy", "amount": "50"},
+      {"type": "status", "kind": "ghost", "to": "self"}
+    ]},
+    {"when": "tick", "state": "demonic", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[7.5, 12.5, 17.5] + 0.025 * AP"},
+      {"type": "heal", "to": "self", "amount": "([7.5, 15, 22.5] + 0.025 * AP + 0.0075 * bHP) * (champions_drained + (1 - 0.9) * others_drained)"},
+      {"type": "state", "op": "accumulate", "name": "demonic_energy", "amount": "min((10 if champions_drained >= 1 else 0) - (5 if time_active < 5 else 7.5), 50 - demonic_energy)"}
+    ]},
+    {"when": "kill", "if": "demonic", "do": [
+      {"type": "state", "op": "set", "name": "demonic_energy", "amount": "50"}
+    ]},
+    {"when": "custom", "desc": "恶魔能量降到 0", "if": "demonic", "do": [
+      {"type": "state", "op": "clear", "name": "demonic"},
+      {"type": "state", "op": "clear", "name": "demonic_energy"}
+    ]}
+   ],
+   "derived": {"Reduced Heal per Tick": "对小兵和野怪治疗降低 90%，即每跳治疗 × 10%：0.75/1.5/2.25 + 0.25% AP + 0.075% 额外生命"},
+   "assumptions": [
+    "恶魔形态在施法前摇 0.5 秒结束时开始（前摇期间可移动）",
+    "恶魔能量每 0.5 秒 −5（5 秒后 −7.5），吸取至少一名敌方英雄时每 0.5 秒 +10，上限 50；参与击杀英雄回满（kill 事件只指英雄）",
+    "治疗按每个被吸取的目标各结算一次",
+    "2 秒后可以施放 Demonflare（R2），恶魔形态结束时自动施放一次，写在 R2 里；因斯维因死亡而结束时不会自动施放"
+   ]
+  },
+  "R2": {
+   "name": "Demonflare", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 675, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "0"}, "cooldown": "8", "window": [2, null]},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "demonic", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.75", "duration": 1.5, "decaying": true}
+    ]},
+    {"when": "expire", "state": "demonic", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.75", "duration": 1.5, "decaying": true}
+    ]}
+   ],
+   "assumptions": [
+    "只能在恶魔形态开始 2 秒后施放，冷却 8 秒取自资料的 cd 栏，无消耗；资料把 R 的当前版本冷却/消耗重复列在这里，未采用",
+    "恶魔形态结束时自动施放一次，用 demonic 状态结束（expire）表示",
+    "减速 75% 在 1.5 秒内衰减，曲线未建模；资料说最多可施放 100 次；width 60 / speed 3000 是新星弹道参数，未写入"
+   ]
+  }
+ }
+}

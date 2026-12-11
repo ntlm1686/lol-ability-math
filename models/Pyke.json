@@ -1,0 +1,137 @@
+{
+ "champion": "Pyke",
+ "state": {
+  "grey_health": {"kind": "accumulator", "on": "self", "duration": null, "desc": "灰色生命：受到敌方英雄伤害后存下的可回复量，没有时间限制"},
+  "q_charge": {"kind": "timer", "on": "self", "duration": 3, "desc": "Q 的蓄力"},
+  "dive": {"kind": "buff", "on": "self", "duration": 5, "desc": "W 潜水：伪装并加速"},
+  "phantom": {"kind": "entity", "duration": 1, "desc": "E 留在原地的幻影，1 秒后飞回 Pyke"},
+  "r_recast": {"kind": "timer", "on": "self", "duration": 20, "desc": "R 击杀后可免费再次施放的时间"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Gift of the Drowned Ones", "kind": "passive",
+   "inputs": {"from_enemy_champion": "伤害来自敌方英雄", "enemies_nearby": "附近可见的敌方英雄数量"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "0 - bHP", "desc": "最大生命只随等级成长，额外生命不生效"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "bHP / 14", "desc": "每 14 点额外生命换成 1 点额外攻击力"}
+    ]},
+    {"when": "custom", "desc": "Pyke 身处河道中", "do": [
+      {"type": "buff", "stat": "MS_flat", "to": "self", "amount": "1"}
+    ]},
+    {"when": "damage_taken", "if": "from_enemy_champion", "do": [
+      {"type": "state", "op": "accumulate", "name": "grey_health",
+       "amount": "min(((0.4 + 0.004 * lethality) if enemies_nearby >= 2 else (0.09 + 0.002 * lethality)) * dmg, min(80 + 8.0 * bAD, 0.55 * HP) - grey_health)"}
+    ]},
+    {"when": "custom", "if": "grey_health", "desc": "Pyke 不被敌方看见时，迅速把灰色生命回复成生命", "do": [
+      {"type": "heal", "to": "self", "amount": "grey_health"},
+      {"type": "state", "op": "clear", "name": "grey_health"}
+    ]}
+   ],
+   "assumptions": ["这里的 dmg 指减免后的实际伤害（资料写的是减免后）",
+                   "“附近”的范围按数据里的半径 1500 理解，资料没明说",
+                   "回复是“迅速”进行的，速率资料没给，这里按一次回完处理"]
+  },
+  "Q": {
+   "name": "Bone Skewer", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "松手前蓄力了多少秒", "hit_champion": "Q 命中了敌方英雄"},
+   "cast": {"targeting": "direction", "range": "400 + 700 * min(charge_time, 1)", "width": 140, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "q_charge"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "-0.2", "duration": 3, "desc": "蓄力期间自身减速，松手即结束"}
+    ]},
+    {"when": "recast", "t": 0.25, "if": "q_charge and charge_time < 0.4", "desc": "0.4 秒内松手：近身刺击，优先最近的敌方英雄", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[100, 150, 200, 250, 300] + 0.75 * bAD"}
+    ]},
+    {"when": "recast", "t": 0.25, "if": "q_charge and charge_time >= 0.4", "desc": "蓄力后松手：投出鱼叉，飞行期间无法行动", "do": [
+      {"type": "lock", "what": ["attack", "move", "W", "E", "R"], "duration": null},
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[100, 150, 200, 250, 300] + 0.75 * bAD"},
+      {"type": "move", "kind": "pull", "who": "first_hit", "to": "self"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": null, "desc": "被拉的过程中"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.9", "duration": 1}
+    ]},
+    {"when": "recast", "if": "q_charge and hit_champion", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[70, 75, 80, 85, 90]"}
+    ]},
+    {"when": "recast", "if": "q_charge", "do": [
+      {"type": "state", "op": "clear", "name": "q_charge"}
+    ]},
+    {"when": "expire", "state": "q_charge", "desc": "蓄满 3 秒没有松手，或蓄力被打断：技能取消，进入完整冷却", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "0.75 * [70, 75, 80, 85, 90]"}
+    ]}
+   ],
+   "assumptions": ["射程 400→1100 在蓄力的第 1 秒内线性增长",
+                   "近身刺击资料只写“造成同样的伤害”，所以没有写拉拽和减速",
+                   "拉拽的距离资料没给；宽度 140 / 200 没说明区别，取 140；半径 550 没说明含义",
+                   "松手后有 0.25 秒施法时间，没算鱼叉飞行时间"]
+  },
+  "W": {
+   "name": "Ghostwater Dive", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[65, 65, 65, 65, 65]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "dive"},
+      {"type": "status", "kind": "camouflage", "to": "self", "duration": 5},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.45 + 0.02 * lethality", "duration": 5, "desc": "在持续时间内逐渐衰减"}
+    ]},
+    {"when": "custom", "if": "dive", "desc": "潜水期间进行普攻或施放技能：潜水立刻结束", "do": [
+      {"type": "state", "op": "clear", "name": "dive"}
+    ]}
+   ],
+   "assumptions": ["移速衰减的曲线资料没给",
+                   "1500 范围内的敌方英雄会收到提示（Pyke 在附近、自己是否处于 R 的斩杀线下），只是提示，未建模"]
+  },
+  "E": {
+   "name": "Phantom Undertow", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "被幻影打中的是敌方英雄"},
+   "cast": {"targeting": "direction", "range": 550, "width": 110, "speed": 3000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[15, 14, 13, 12, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": 550, "speed": 3000},
+      {"type": "spawn", "entity": "phantom", "at": "cast_position"},
+      {"type": "state", "op": "set", "name": "phantom"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 1, "desc": "幻影存在期间"}
+    ]},
+    {"when": "expire", "state": "phantom", "desc": "1 秒后幻影飞回 Pyke，打中它身边和途中经过的敌人", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "1.25 + 0.1 * lethality / 10"}
+    ]},
+    {"when": "expire", "state": "phantom", "if": "target_is_champion", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[100, 150, 200, 250, 300] + 1.0 * bAD"}
+    ]}
+   ],
+   "assumptions": ["幻影飞回的耗时资料没给，眩晕和伤害统一写在 1 秒处；幽灵状态实际持续到幻影回到身上",
+                   "隔着地形施放时冲刺距离可延长到约 900（资料备注为估计值），未建模"]
+  },
+  "R": {
+   "name": "Death from Below", "kind": "active", "max_rank": 3,
+   "inputs": {"target_is_champion": "目标是敌方英雄", "champion_hit_or_died": "R 打中了敌方英雄，或有敌方英雄死在 X 范围内",
+              "champion_died_in_x": "有敌方英雄被处决，或在 X 范围内被友军击杀"},
+   "cast": {"targeting": "location", "range": 750, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 85, 70]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "if": "target_is_champion and t_cur_hp < lerp_level(250, 550) + 0.8 * bAD + 1.5 * lethality", "desc": "处决", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "t_cur_hp", "no_proc": true}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "not (target_is_champion and t_cur_hp < lerp_level(250, 550) + 0.8 * bAD + 1.5 * lethality)", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "0.5 * (lerp_level(250, 550) + 0.8 * bAD + 1.5 * lethality)"}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "champion_hit_or_died", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "X 的中心"}
+    ]},
+    {"when": "kill", "if": "champion_died_in_x", "do": [
+      {"type": "state", "op": "set", "name": "r_recast"},
+      {"type": "cooldown", "op": "reset", "ability": "R", "amount": "0", "desc": "20 秒内可以再次施放，不耗蓝"},
+      {"type": "special", "desc": "每次处决让最后一个助攻的友军获得一份“你的份”金币（代替普通助攻金币）；若是友军在施法时间内于 X 中击杀，则 Pyke 自己获得一份"}
+    ]}
+   ],
+   "assumptions": ["斩杀线 250→550 随等级按 1–18 级线性插值",
+                   "处决用“造成等于当前生命的真实伤害”表示；资料称之为 raw damage",
+                   "X 形范围的尺寸（数据里的 125 / 282.5 × 100）没有写进 cast",
+                   "“你的份”的金币数额资料没给，放在 special 里"]
+  }
+ }
+}

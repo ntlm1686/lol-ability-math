@@ -1,0 +1,154 @@
+{
+ "champion": "Velkoz",
+ "state": {
+  "deconstruction": {"kind": "stack", "on": "target", "max": 3, "duration": 7, "desc": "有机体解构层数；普攻和再次叠加都会刷新持续时间"},
+  "researched": {"kind": "mark", "on": "target", "duration": 7, "desc": "R 被动：被叠满 3 层解构的敌方英雄成为“已研究”，R 对其造成真实伤害"},
+  "fission_slow": {"kind": "timer", "on": "target", "duration": null, "desc": "Q 的减速；值 = 减速秒数（1–2.6），减速 70% 并在这段时间内衰减"},
+  "bolt": {"kind": "entity", "duration": null, "desc": "飞行中的 Q 等离子弹"},
+  "ray": {"kind": "timer", "on": "self", "duration": 2.6, "desc": "R 射线引导中"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Organic Deconstruction", "kind": "passive",
+   "inputs": {"from_r": "这次命中是否来自 R 的射线（R 自己按 0.7 秒一层叠加）"},
+   "events": [
+    {"when": "ability_hit", "if": "not from_r", "do": [
+      {"type": "state", "op": "add", "name": "deconstruction", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "deconstruction", "do": [
+      {"type": "state", "op": "add", "name": "deconstruction", "amount": "0"}
+    ]},
+    {"when": "state_max", "state": "deconstruction", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "lerp_level(35, 180) + 0.6 * AP"},
+      {"type": "state", "op": "clear", "name": "deconstruction"}
+    ]}
+   ],
+   "assumptions": [
+    "35→180 随等级的变化按 1–18 级线性插值",
+    "普攻只刷新层数持续时间不加层，用“加 0 层”表示",
+    "Q 的伤害先于被动的真实伤害结算"
+   ]
+  },
+  "Q": {
+   "name": "Plasma Fission", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 100, "speed": 1300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "bolt", "at": "self"},
+      {"type": "state", "op": "set", "name": "bolt"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 120, 160, 200, 240] + 0.9 * AP"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.7", "duration": "[1, 1.4, 1.8, 2.2, 2.6]"},
+      {"type": "state", "op": "set", "name": "fission_slow", "amount": "[1, 1.4, 1.8, 2.2, 2.6]"}
+    ]},
+    {"when": "recast", "if": "bolt", "window": [0.5, 2], "do": [
+      {"type": "state", "op": "clear", "name": "bolt"},
+      {"type": "spawn", "entity": "two_split_bolts", "at": "55 units ahead of bolt, perpendicular both ways", "delay": 0.25, "width": 90, "speed": 2100},
+      {"type": "special", "desc": "两枚分裂弹各自对命中的第一个敌人造成与主弹相同的伤害和减速（即 hit 事件的效果）；同一敌人不会被多枚弹命中"}
+    ]},
+    {"when": "kill", "limit": "3_per_cast", "do": [
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[20, 22.5, 25, 27.5, 30]"}
+    ]}
+   ],
+   "derived": {"Maximum Mana Restored": "每次击杀回复 × 3（主弹 + 两枚分裂弹最多 3 次击杀），即 60/67.5/75/82.5/90"},
+   "assumptions": [
+    "主弹射程资料没给；宽度 100 / 90、速度 1300 / 2100 资料没说明对应关系，按“主弹 / 分裂弹”理解",
+    "主弹命中敌人或飞到最大距离时会自动分裂（等同自动再次施放）；手动分裂要在弹体飞出 0.25 秒后（这里从前摇结束算起，即施放后 0.5 秒）",
+    "分裂过程耗时 0.25 秒；命中时间都没算飞行时间",
+    "70% 减速在持续时间内衰减，衰减曲线资料没给；时长同时写在 cc.duration 和 fission_slow 的值里（检查器不读 duration 字段）"
+   ]
+  },
+  "W": {
+   "name": "Void Rift", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 175, "speed": 1700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[1.5, 1.5, 1.5, 1.5, 1.5]",
+            "charges": {"max": 2, "recharge": "[19, 18, 17, 16, 15]"}},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 50, 70, 90, 110] + 0.2 * AP"}
+    ]},
+    {"when": "hit", "t": 1.0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[45, 75, 105, 135, 165] + 0.25 * AP"},
+      {"type": "vision", "duration": 0.25}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "裂开伤害 + 坍缩伤害，即 75/125/175/225/275 + 45% AP"},
+   "assumptions": [
+    "裂隙长度（射程）资料没给",
+    "裂隙在 0.25 秒后开始张开，并用 0.65 秒沿线蔓延，远处的敌人更晚受到第一段伤害；这里统一写成 0.25 秒",
+    "“0.75 秒后坍缩”理解为裂隙开始张开后 0.75 秒，即施放后 1.0 秒",
+    "两段伤害各自算一次技能命中，各叠一层被动"
+   ]
+  },
+  "E": {
+   "name": "Tectonic Disruption", "kind": "active", "max_rank": 5,
+   "inputs": {"cast_close": "是否贴近维克兹自己施放（1/0）"},
+   "cast": {"targeting": "location", "range": 800, "radius": 225, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 100, 130, 160, 190] + 0.3 * AP"},
+      {"type": "move", "kind": "knockup", "who": "enemies_in_area"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 0.75},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.75},
+      {"type": "vision", "duration": null}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "cast_close", "do": [
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "to": "cast_direction"}
+    ]}
+   ],
+   "assumptions": [
+    "落地时间随施放距离为 0.25→0.55 秒；这里取最近距离的情况：0.25 秒前摇 + 0.25 秒 = 0.5 秒（资料没说 0.25→0.55 是否已含前摇）",
+    "近身施放时的击退距离、判定“近身”的距离资料都没给",
+    "视野持续时间资料只说“短暂”",
+    "冷却用当前版本的 12/11.5/11/10.5/10，百科写的是 14/13.5/13/12.5/12"
+   ]
+  },
+  "R": {
+   "name": "Life Form Disintegration Ray", "kind": "channel", "max_rank": 3,
+   "inputs": {"target_is_champion": "叠满解构的目标是否是敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "width": 175, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "state_max", "state": "deconstruction", "if": "target_is_champion", "do": [
+      {"type": "state", "op": "set", "name": "researched"}
+    ]},
+    {"when": "attack_hit", "if": "researched", "do": [
+      {"type": "state", "op": "set", "name": "researched"}
+    ]},
+    {"when": "ability_hit", "if": "researched", "do": [
+      {"type": "state", "op": "set", "name": "researched"}
+    ]},
+    {"when": "after", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "ray"},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 2.6}
+    ]},
+    {"when": "tick", "state": "ray", "every": 0.2, "if": "not researched", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[34.62, 48.08, 61.54] + 0.0962 * AP"}
+    ]},
+    {"when": "tick", "state": "ray", "every": 0.2, "if": "researched", "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_hit", "amount": "[34.62, 48.08, 61.54] + 0.0962 * AP"}
+    ]},
+    {"when": "tick", "state": "ray", "every": 0.2, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.2", "duration": 1}
+    ]},
+    {"when": "tick", "state": "ray", "every": 0.7, "do": [
+      {"type": "state", "op": "add", "name": "deconstruction", "amount": "1"}
+    ]},
+    {"when": "recast", "if": "ray", "window": [1.2, 2.8], "do": [
+      {"type": "state", "op": "clear", "name": "ray"}
+    ]}
+   ],
+   "derived": {"Maximum Damage": "每跳伤害 × 13 跳（2.6 秒 ÷ 0.2 秒），即 450/625/800 + 125% AP"},
+   "assumptions": [
+    "射线长度（射程）资料没给",
+    "“引导 1 秒后可再次施放”从 0.2 秒延迟结束后算起，所以窗口是施放后 1.2–2.8 秒；持续时间结束时自动结束",
+    "引导期间不能移动、普攻、放技能，只能转动射线方向（转向有延迟）",
+    "“已研究”标记在普攻和技能命中时刷新，写成重新设置标记",
+    "R 的事件对 Sim 的单目标只是近似：真实伤害只针对已研究的敌人"
+   ]
+  }
+ }
+}

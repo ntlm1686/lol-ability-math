@@ -1,0 +1,477 @@
+{
+ "champion": "Zeri",
+ "state": {
+  "charge": {
+   "kind": "stack",
+   "on": "self",
+   "max": 100,
+   "duration": null,
+   "desc": "电量，最多 100；开局和复活时为满"
+  },
+  "lightning_rounds": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 5,
+   "desc": "E 之后的闪电弹：Q 附带魔法伤害并穿透"
+  },
+  "overcharged": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 5,
+   "desc": "R 命中英雄后的过载状态"
+  },
+  "hypercharged": {
+   "kind": "stack",
+   "on": "self",
+   "duration": 1.5,
+   "desc": "过载期间命中英雄积累的层数，每层 0.5% 移速"
+  }
+ },
+ "abilities": {
+  "P": {
+   "name": "Living Battery",
+   "kind": "passive",
+   "inputs": {
+    "units_moved": "这段时间内泽丽移动的距离（任何方式）"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "泽丽移动时（任何方式的位移都算）",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "charge",
+       "amount": "units_moved / 40"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "charge < 100",
+     "desc": "未满电的普攻",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "lerp_level(10, 25) + 0.03 * AP"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "charge",
+       "amount": "-10 if charge >= 10 else 0"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "charge < 100 and t_cur_hp < lerp_level(60, 150) + 0.18 * AP",
+     "desc": "斩杀生命低于阈值的目标",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "t_cur_hp",
+       "no_proc": true
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "charge >= 100",
+     "desc": "满电的普攻，消耗全部电量",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "lerp_level(75, 160) + 1.1 * AP + lerp_level(0.01, 0.11) * t_max_hp"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "charge",
+       "amount": "0"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "所有“随等级”的数值（10→25、60→150、75→160、1%→11%）按 1–18 级线性插值",
+    "泽丽的普攻本身不造成普通的物理普攻伤害，而是被这里的魔法伤害替换；它算技能伤害，不能暴击，不触发攻击特效和出手特效",
+    "斩杀写成一次等于目标当前生命的真实伤害；有护盾或无敌的目标不会被斩杀",
+    "施放 Q 获得 10 电量写在 Q 的事件里",
+    "满电伤害中按目标最大生命的部分对野怪上限 300，未建模",
+    "事件顺序：先判断未满电，再判断满电，避免满电清零后又触发未满电的事件"
+   ]
+  },
+  "Q": {
+   "name": "Burst Fire",
+   "kind": "active",
+   "max_rank": 5,
+   "cast": {
+    "targeting": "direction",
+    "width": 80,
+    "speed": 2600,
+    "overcharged_speed": 3400,
+    "cast_time": 0.237,
+    "cost": {
+     "resource": "mana",
+     "amount": "[0, 0, 0, 0, 0]"
+    },
+    "cooldown": "1 / min(AS, 1.5)"
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "special",
+       "desc": "攻击速度上限为 1.5；超出上限的攻击速度的 70% 转化为额外攻击力（换算单位资料没给）"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "charge",
+       "amount": "10"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.237,
+     "desc": "7 发子弹合计；当作一次普攻：可暴击、对第一个目标施加攻击特效、触发一次出手特效",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "first_hit",
+       "amount": "[15, 17, 19, 21, 23] + [1.04, 1.08, 1.12, 1.16, 1.20] * AD"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.237,
+     "if": "overcharged",
+     "desc": "R 的过载：改为 3 发更快的子弹，并连锁到目标 650 码内最近的可见敌人，最多再连 4 个",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "连锁到的敌人（最多 4 个）",
+       "amount": "0.4 * AD",
+       "no_proc": true
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "Physical Damage per Hit": "总伤害 ÷ 7 发，即 2.14/2.43/2.71/3/3.29 + 14.86/15.43/16/16.57/17.14% AD"
+   },
+   "assumptions": [
+    "冷却：当前版本数据是 0，实际冷却是 1 ÷ 攻击速度（攻速上限 1.5），所以写成公式，和版本数据不一致",
+    "施法时间等于泽丽的普攻前摇（基础攻速下 0.237 秒），随攻速缩短；过载时再缩短 20%",
+    "资料没给射程数值；资料里的角度 5°/2° 含义没说明，未记录",
+    "暴击造成（175% + 40%）伤害未写进表达式",
+    "超出攻速上限的部分 70% 转成攻击力，资料没给换算单位，只能写成 special",
+    "过载的连锁伤害受暴击加成影响，未建模",
+    "E 的闪电弹对 Q 的强化（附带魔法伤害、穿透）用到按 E 等级取值的数值，所以写在 E 的事件里"
+   ]
+  },
+  "W": {
+   "name": "Ultrashock Laser",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "hits_terrain": "电脉冲是否打到了墙（1/0）",
+    "bonus_crit_damage": "额外暴击伤害加成（1/0，资料写作 175% + 40%）",
+    "target_is_champion_or_monster": "目标是否是英雄或野怪（1/0）"
+   },
+   "cast": {
+    "targeting": "direction",
+    "width": 80,
+    "laser_width": 200,
+    "speed": 2500,
+    "cast_time": 0.55,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 60, 70, 80, 90]"
+    },
+    "cooldown": "[12, 11, 10, 9, 8]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.55,
+     "if": "not hits_terrain",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "first_hit",
+       "amount": "[30, 70, 110, 150, 190] + 1.3 * AD + 0.25 * AP"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "first_hit",
+       "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]",
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 1.4,
+     "if": "hits_terrain",
+     "desc": "打到墙后变成激光，0.85 秒后发射",
+     "do": [
+      {
+       "type": "vision",
+       "duration": 1.75
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_hit",
+       "amount": "([30, 70, 110, 150, 190] + 1.3 * AD + 0.25 * AP) * ((1.75 + 0.4 * bonus_crit_damage) if target_is_champion_or_monster else 1)"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]",
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "施法前摇随额外攻速从 0.55 秒降到 0.3 秒，这里固定取 0.55",
+    "激活栏写的是魔法伤害，正文写的是物理伤害，这里按正文的物理伤害",
+    "激光的时间按 0.55 秒前摇 + 0.85 秒延迟 = 1.4 秒算，没算脉冲飞到墙的时间",
+    "（175% + 40%）理解为暴击造成 175% 伤害、有额外暴击伤害加成时再 +40%；激光对英雄和野怪必定暴击",
+    "资料没给射程数值"
+   ]
+  },
+  "E": {
+   "name": "Spark Surge",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "champions_hit": "这次命中的敌方英雄数",
+    "crit_q_or_w": "这次命中是否来自暴击的 Q 或 W（1/0）",
+    "q_hit": "这次命中是否来自 Q（1/0）",
+    "q_damage": "这次 Q 对第一个目标造成的物理伤害（Q 的伤害表达式的值）"
+   },
+   "cast": {
+    "targeting": "direction",
+    "speed": "600 + 1.0 * MS",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 85, 80, 75, 70]"
+    },
+    "cooldown": "[24, 22.5, 21, 19.5, 18]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_direction"
+      },
+      {
+       "type": "attack_reset"
+      },
+      {
+       "type": "cooldown",
+       "op": "reset",
+       "ability": "Q",
+       "amount": "0"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "attack",
+        "move",
+        "Q"
+       ],
+       "duration": null
+      },
+      {
+       "type": "special",
+       "desc": "如果施放时 50 码内有地形，会越过地形冲得更远，期间获得周围 800 码的无遮挡视野；1500 码内有敌方英雄时自己会暴露"
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": 0,
+     "desc": "冲刺结束后",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "lightning_rounds"
+      }
+     ]
+    },
+    {
+     "when": "ability_hit",
+     "if": "lightning_rounds and q_hit",
+     "desc": "闪电弹期间的 Q：对第一个目标附带魔法伤害，并穿透打到后面的敌人",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "first_hit",
+       "amount": "([20, 22, 24, 26, 28] + 0.12 * bAD + 0.2 * AP) * (1 + 0.85 * crit)"
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "others_hit",
+       "amount": "[0.80, 0.85, 0.90, 0.95, 1.0] * q_damage",
+       "no_proc": true
+      }
+     ]
+    },
+    {
+     "when": "ability_hit",
+     "desc": "技能或满电普攻每命中一个英雄",
+     "do": [
+      {
+       "type": "cooldown",
+       "op": "reduce",
+       "ability": "E",
+       "amount": "(1.5 if crit_q_or_w else 0.5) * champions_hit"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "冷却用当前版本的 24/22.5/21/19.5/18，百科写的是 22/21/20/19/18",
+    "冲刺距离资料没给数值，所以冲刺结束（获得闪电弹）的时间也没法算，t 写 0",
+    "满电普攻命中英雄也减冷却，这里只挂在 ability_hit 上",
+    "冲刺途中可以施放 W 和 R",
+    "闪电弹附带伤害随暴击率提高 0%→85%，按暴击率线性是我补的（crit 取 0–1）",
+    "第一个目标之后的敌人受到 Q 伤害的 80%–100%，不施加攻击特效和生命偷取，但受暴击加成影响"
+   ]
+  },
+  "R": {
+   "name": "Lightning Crash",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "champions_hit": "这次命中的敌方英雄数",
+    "is_crit": "这次命中是否暴击（1/0）"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 825,
+    "cast_time": 0.25,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 100, 100]"
+    },
+    "cooldown": "[80, 75, 70]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[200, 300, 400] + 1.0 * bAD + 1.1 * AP"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.25,
+     "if": "champions_hit >= 1",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "overcharged"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "0.1",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "0.3",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "when": "ability_hit",
+     "if": "overcharged and champions_hit >= 1",
+     "desc": "过载期间技能或满电普攻命中英雄",
+     "do": [
+      {
+       "type": "special",
+       "desc": "过载的剩余时间延长 1.5 秒，但不超过原始的 5 秒"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "hypercharged",
+       "amount": "(3 if is_crit else 1) * champions_hit"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "0.005 * hypercharged",
+       "duration": 1.5
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "overcharged",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "hypercharged"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "过载的 30% 攻速可以突破攻速上限（上限相应提高）",
+    "过载对 Q 的强化（3 发、连锁 40% AD）写在 Q 的事件里",
+    "Q 只对第一个命中的目标给层数；层数没有实际上限",
+    "“延长 1.5 秒但不超过原始持续时间”现有词汇没法表达，写成 special",
+    "过载结束时清空层数是我补的"
+   ]
+  }
+ }
+}

@@ -1,0 +1,152 @@
+{
+ "champion": "Senna",
+ "state": {
+  "mist_mark": {"kind": "mark", "on": "target", "duration": 4, "desc": "敌方英雄身上的黑雾标记；赛娜开始对其普攻时改为 0.75 秒"},
+  "mist_immune": {"kind": "timer", "on": "target", "duration": null, "desc": "黑雾被收集后目标几秒内不会再被标记，资料只写“几秒”"},
+  "mist": {"kind": "accumulator", "on": "self", "duration": null, "desc": "已收集的黑雾层数，无上限"},
+  "wraith": {"kind": "entity", "duration": 8, "desc": "敌人死亡时可能留下的黑雾幽魂"},
+  "pd_slow": {"kind": "timer", "on": "target", "duration": null, "desc": "Q 减速的计时器，值=减速持续秒数（随技能等级）"},
+  "black_mist": {"kind": "mark", "on": "target", "duration": 1, "desc": "W 附着在目标身上的黑雾，1 秒后或目标死亡时扩散"},
+  "embrace_root": {"kind": "timer", "on": "target", "duration": null, "desc": "W 禁锢的计时器，值=禁锢持续秒数（随技能等级）"},
+  "curse": {"kind": "buff", "on": "self", "duration": null, "desc": "E 的黑雾光环，值=持续秒数（随技能等级）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Absolution", "kind": "passive",
+   "inputs": {
+    "target_is_champion": "命中的是敌方英雄",
+    "target_is_wraith": "命中的是黑雾幽魂",
+    "wraith_spawns": "这次死亡的敌人留下了幽魂（英雄和大型野怪必出，其余按几率）"
+   },
+   "cast": {"targeting": "auto", "radius": 2000},
+   "events": [
+    {"when": "attack_hit", "if": "target_is_champion and mist_mark", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(0.01, 0.10) * t_cur_hp"},
+      {"type": "state", "op": "add", "name": "mist", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "mist_mark"},
+      {"type": "state", "op": "set", "name": "mist_immune"}
+    ]},
+    {"when": "attack_hit", "if": "target_is_champion and not mist_mark and not mist_immune", "do": [
+      {"type": "state", "op": "set", "name": "mist_mark"}
+    ]},
+    {"when": "ability_hit", "if": "target_is_champion and mist_mark", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(0.01, 0.10) * t_cur_hp"},
+      {"type": "state", "op": "add", "name": "mist", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "mist_mark"},
+      {"type": "state", "op": "set", "name": "mist_immune"}
+    ]},
+    {"when": "ability_hit", "if": "target_is_champion and not mist_mark and not mist_immune", "limit": "once_per_target", "do": [
+      {"type": "state", "op": "set", "name": "mist_mark"}
+    ]},
+    {"when": "kill", "if": "wraith_spawns", "do": [
+      {"type": "spawn", "entity": "wraith", "at": "corpse"},
+      {"type": "state", "op": "set", "name": "wraith"}
+    ]},
+    {"when": "attack_hit", "if": "target_is_wraith", "do": [
+      {"type": "state", "op": "add", "name": "mist", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "wraith"},
+      {"type": "special", "desc": "幽魂被立即击杀，赛娜获得 8（资料未写单位，应为金币）；Q 和 R 命中幽魂也有同样效果"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.75 * mist"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "20 * floor(mist / 20)"},
+      {"type": "buff", "stat": "crit", "to": "self", "amount": "0.10 * floor(mist / 20)"},
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "0.35 * max(crit - 1, 0)"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.20 * AD"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "by_level([[1, 0.10], [6, 0.15], [11, 0.20]]) * t_MS", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "收集事件排在标记事件前面是有意的，避免同一次命中既收集又重新标记",
+    "当前生命比例伤害 1%–10% 随等级线性插值是我假设的；移速 10%/15%/20% 的分界点按 1/6/11 级填写，是我补的",
+    "幽魂的生成几率（小兵和小型野怪被赛娜击杀 10%、非赛娜击杀 28%、辅助装处决 8.4%、史诗野怪出 2 个等）用输入 wraith_spawns 概括，kill 在这里泛指附近敌人死亡",
+    "暴击几率超过 100% 的部分每 1% 转为 0.35% 生命偷取；crit 按小数（1 = 100%）计",
+    "资料表头的半径 2000 没说明含义，推测是“附近敌人死亡”的判定范围"
+   ]
+  },
+  "Q": {
+   "name": "Piercing Darkness", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 600, "width": 100, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100, 110]"}, "cooldown": "[15, 15, 15, 15, 15]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "heal", "to": "self", "amount": "[40, 55, 70, 85, 100] + 0.4 * bAD + 0.5 * AP"},
+      {"type": "heal", "to": "allies_hit", "amount": "[40, 55, 70, 85, 100] + 0.4 * bAD + 0.5 * AP"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[30, 60, 90, 120, 150] + 0.4 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.15 + 0.15 * bAD / 100 + 0.10 * AP / 100", "duration": "[1, 1.25, 1.5, 1.75, 2]"},
+      {"type": "state", "op": "set", "name": "pd_slow", "amount": "[1, 1.25, 1.5, 1.75, 2]"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "施法前摇是赛娜普攻前摇的 80%，基础攻速下为 0.4 秒，这里取 0.4",
+    "选取目标的距离 600，激光长度 1100；伤害线宽 100，治疗线宽 280",
+    "减速时长同时写在 pd_slow 计时器的数值里（值=秒数），因为效果的 duration 字段不参与数值核对",
+    "命中防御塔、守卫等视为一次普攻、对英雄附带攻击特效，未建模"
+   ]
+  },
+  "W": {
+   "name": "Last Embrace", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1300, "radius": 280, "width": 140, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[11, 11, 11, 11, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[70, 115, 160, 205, 250] + 0.7 * bAD"},
+      {"type": "state", "op": "set", "name": "black_mist"}
+    ]},
+    {"when": "expire", "state": "black_mist", "do": [
+      {"type": "cc", "kind": "root", "to": "target", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "cc", "kind": "root", "to": "enemies_in_area", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "state", "op": "set", "name": "embrace_root", "amount": "[1.25, 1.5, 1.75, 2, 2.25]"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算了施法前摇，没算飞行时间",
+    "目标在 1 秒内死亡时黑雾立刻扩散，这里只写了 1 秒到时的情况；扩散半径取 280",
+    "禁锢时长同时写在 embrace_root 计时器的数值里（值=秒数）"
+   ]
+  },
+  "E": {
+   "name": "Curse of the Black Mist", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 400, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[26, 24.5, 23, 21.5, 20]"},
+   "events": [
+    {"when": "hit", "t": 1, "do": [
+      {"type": "state", "op": "set", "name": "curse", "amount": "[6, 6.5, 7, 7.5, 8]"},
+      {"type": "status", "kind": "camouflage", "to": "self", "duration": "[6, 6.5, 7, 7.5, 8]"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.20 + 0.05 * AP / 100", "duration": "[6, 6.5, 7, 7.5, 8]"},
+      {"type": "status", "kind": "camouflage", "to": "allies_in_area", "duration": "curse 的剩余时间"},
+      {"type": "buff", "stat": "MS_pct", "to": "allies_in_area", "amount": "0.20 + 0.05 * AP / 100", "duration": "curse 的剩余时间"}
+    ]}
+   ],
+   "assumptions": [
+    "效果在 1 秒施法前摇结束时生效，是我假设的；施法期间赛娜可以移动",
+    "持续时间 6–8 秒写在 curse 状态的数值里（值=秒数）",
+    "打破伪装后 1.75 秒不做破隐动作可重新获得；友军在雾外移动时敌人只能看到模糊的幽魂形象；赛娜死亡时立刻结束，均未建模"
+   ]
+  },
+  "R": {
+   "name": "Dawning Shadow", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "range": "global", "width": 320, "speed": 20000, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 120, 100]"},
+   "events": [
+    {"when": "hit", "t": 1, "do": [
+      {"type": "vision", "duration": null},
+      {"type": "damage", "dtype": "physical", "to": "enemy_champions_hit", "amount": "[250, 400, 550] + 1.15 * bAD + 0.7 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemy_champions_hit", "duration": 3},
+      {"type": "shield", "to": "self", "amount": "[120, 160, 200] + 0.5 * AP + 1.5 * mist", "duration": 3},
+      {"type": "shield", "to": "allies_hit", "amount": "[120, 160, 200] + 0.5 * AP + 1.5 * mist", "duration": 3}
+    ]}
+   ],
+   "assumptions": [
+    "中间的伤害波宽 320，只伤害敌方英雄；外层的护盾波宽 2400",
+    "命中时间只算了 1 秒施法前摇，没算飞行时间（速度 20000）；沿途视野是短暂的，时长资料没给",
+    "中间的波也会命中所有幽魂并收集黑雾（见被动）"
+   ]
+  }
+ }
+}

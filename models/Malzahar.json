@@ -1,0 +1,148 @@
+{
+ "champion": "Malzahar",
+ "state": {
+  "void_shift": {"kind": "buff", "on": "self", "duration": null, "desc": "被动：虚空穿越生效中（免控 + 90% 减伤）"},
+  "void_shift_linger": {"kind": "timer", "on": "self", "duration": 0.25, "desc": "虚空穿越被触发后残留的 0.25 秒"},
+  "void_shift_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "虚空穿越的冷却，值 = 秒数（随等级 30/24/18/12），受到非小兵伤害或被控制时重新计时"},
+  "swarm": {"kind": "stack", "on": "self", "max": 2, "duration": null, "desc": "W 被动的层数：施放其他技能时获得"},
+  "voidling": {"kind": "entity", "duration": null, "desc": "W 召唤的虚空虫，值 = 存活秒数（随技能等级 8/8/9/9/10）"},
+  "visions": {"kind": "mark", "on": "target", "duration": 4, "desc": "E 的感染（持续伤害）"},
+  "grasp": {"kind": "buff", "on": "self", "duration": 2.5, "desc": "R 的引导"},
+  "null_zone": {"kind": "entity", "duration": 5, "desc": "R 在目标脚下开启的虚无区域"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Void Shift", "kind": "passive",
+   "inputs": {"from_minion": "这次伤害来自小兵（1/0）"},
+   "events": [
+    {"when": "expire", "state": "void_shift_cd", "do": [
+      {"type": "state", "op": "set", "name": "void_shift"},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": null},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "0.9", "duration": null}
+    ]},
+    {"when": "damage_taken", "if": "void_shift and not from_minion and not void_shift_linger", "do": [
+      {"type": "state", "op": "set", "name": "void_shift_linger"}
+    ]},
+    {"when": "expire", "state": "void_shift_linger", "do": [
+      {"type": "state", "op": "clear", "name": "void_shift"}
+    ]},
+    {"when": "damage_taken", "if": "not from_minion", "do": [
+      {"type": "state", "op": "set", "name": "void_shift_cd", "amount": "by_level([[1, 30], [6, 24], [11, 18], [16, 12]])"}
+    ]}
+   ],
+   "assumptions": ["冷却 30/24/18/12 秒取自资料的冷却字段，只说按等级变化，1/6/11/16 级这几个分界点是我补的",
+                   "抵消一次控制效果同样会触发 0.25 秒残留并重置冷却；格式里没有“受到控制”的触发器，这里只写了受到伤害的情况",
+                   "计时状态 void_shift_cd 的时长随等级变化，用 state 的 amount 表示秒数；复活时冷却重置，未建模",
+                   "不减免真实伤害（但效果仍被消耗）、护盾和法术护盾的优先级等备注细节未建模"]
+  },
+  "Q": {
+   "name": "Call of the Void", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 900, "radius": 200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "swarm", "amount": "1"},
+      {"type": "vision", "duration": 0.65}
+    ]},
+    {"when": "hit", "t": 0.65, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 105, 140, 175, 210] + 0.55 * AP"},
+      {"type": "cc", "kind": "silence", "to": "enemies_hit", "duration": "[1, 1.25, 1.5, 1.75, 2]", "amount": "[1, 1.25, 1.5, 1.75, 2]"}
+    ]},
+    {"when": "hit", "t": 0.65, "if": "visions", "do": [
+      {"type": "state", "op": "set", "name": "visions"}
+    ]}
+   ],
+   "assumptions": ["命中时间按 0.25 秒前摇 + 0.4 秒 = 0.65 秒处理；资料没明说 0.4 秒是否从前摇结束算起",
+                   "两个传送门以目标位置为中心，打中两门之间的敌人；资料的 radius=200 没有说明含义，门之间的宽度没给",
+                   "沉默时间随等级变化；校验器不读取 duration 字段里的数值，所以在同一个 cc 效果上额外加了 amount 字段重复这组秒数，两处是同一个量",
+                   "命中带 E 感染的目标会刷新感染的持续时间；施放时给 W 被动加 1 层"]
+  },
+  "W": {
+   "name": "Void Swarm", "kind": "active", "max_rank": 5,
+   "inputs": {"stacks_consumed": "施放时消耗的 W 被动层数（0–2）",
+              "target_is_infected_minion": "虚空虫攻击的是带 E 感染的敌方小兵（1/0）",
+              "target_is_epic": "虚空虫攻击的是史诗野怪（1/0）"},
+   "cast": {"targeting": "location", "range": 150, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "clear", "name": "swarm"}
+    ]},
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "spawn", "entity": "voidling", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "voidling", "amount": "[8, 8, 9, 9, 10]"}
+    ]},
+    {"when": "after", "t": 1.0, "if": "stacks_consumed >= 1", "do": [
+      {"type": "spawn", "entity": "voidling", "at": "target_location"}
+    ]},
+    {"when": "after", "t": 1.5, "if": "stacks_consumed >= 2", "do": [
+      {"type": "spawn", "entity": "voidling", "at": "target_location"}
+    ]},
+    {"when": "custom", "state": "voidling", "desc": "虚空虫每次普攻命中", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(per_level([5, 8.5, 12, 15.5, 19, 22.5, 26, 29.5, 33, 36.5, 40, 43.5, 47, 50.5, 54, 57.5, 61, 64.5]) + [12, 14, 16, 18, 20] + 0.4 * bAD + 0.2 * AP) * ((1 + 2.0) if target_is_infected_minion else 1) * (0.5 if target_is_epic else 1)"}
+    ]}
+   ],
+   "derived": {"Minion Damage": "对带 E 感染的小兵伤害提高 200%，即 ×3：5×3=15 … 64.5×3=193.5，12×3=36 … 20×3=60，40%×3=120% 额外AD，20%×3=60% AP"},
+   "assumptions": ["W 被动层数由 Q、E、R 的 cast 事件各加 1 层（上限 2）；马尔扎哈死亡时层数清空，未建模",
+                   "虚空虫存活时间 8/8/9/9/10 秒随技能等级变化，用 state 的 amount 表示秒数；每只虚空虫各自计时，这里只用一个实体状态表示",
+                   "虚空虫的攻击间隔、生命值等宠物属性资料没给（指向“宠物”页面），所以用 custom 事件表示“每次虚空虫攻击”",
+                   "伤害 = 按英雄等级的 5–64.5 + 按技能等级的 12–20 + 40% 额外AD + 20% AP"]
+  },
+  "E": {
+   "name": "Malefic Visions", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 650, "radius": 500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "swarm", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "visions"}
+    ]},
+    {"when": "tick", "state": "visions", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([80, 115, 150, 185, 220] + 0.8 * AP) / 16"}
+    ]},
+    {"when": "kill", "if": "visions", "do": [
+      {"type": "special", "desc": "带感染的目标死亡时，感染传染给最近的一个敌人（范围 500），持续时间重新计算"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "0.02 * max_mana"}
+    ]}
+   ],
+   "derived": {"Magic Damage Per Tick": "4 秒 ÷ 0.25 秒 = 16 跳，每跳 = 总伤害 ÷ 16：80÷16=5 … 220÷16=13.75，80%÷16=5% AP"},
+   "assumptions": ["kill 在这里指“目标在感染期间死亡”（不要求是马尔扎哈击杀）",
+                   "传染范围 500 取自资料的 radius 字段，正文只说“最近的附近敌人”",
+                   "对生命低于 10–30（按等级）的小兵直接处决，未建模；Q 和 R 造成伤害时刷新感染（写在 Q、R 里）"]
+  },
+  "R": {
+   "name": "Nether Grasp", "kind": "channel", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 700, "cast_time": 0.005,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 110, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "swarm", "amount": "1"},
+      {"type": "cc", "kind": "knockdown", "to": "target", "duration": null},
+      {"type": "cc", "kind": "suppress", "to": "target", "duration": 2.5},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 2.5},
+      {"type": "status", "kind": "revealed", "to": "self", "duration": 2.5},
+      {"type": "state", "op": "set", "name": "grasp"},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 2.5},
+      {"type": "spawn", "entity": "null_zone", "at": "目标施放瞬间所在的位置"},
+      {"type": "state", "op": "set", "name": "null_zone"}
+    ]},
+    {"when": "tick", "state": "grasp", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([125, 200, 275] + 0.8 * AP) / 10"}
+    ]},
+    {"when": "tick", "state": "grasp", "every": 0.25, "if": "visions", "do": [
+      {"type": "state", "op": "set", "name": "visions"}
+    ]},
+    {"when": "tick", "state": "null_zone", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([0.10, 0.15, 0.20] + 0.025 * AP / 100) * t_max_hp / 10"}
+    ]}
+   ],
+   "derived": {"Magic Damage Per Tick": "两处同名：引导 2.5 秒 ÷ 0.25 秒 = 10 跳，每跳 = 总伤害 ÷ 10：125÷10=12.5 … 275÷10=27.5，80%÷10=8% AP；虚无区域 5 秒 ÷ 0.5 秒 = 10 跳，每跳 = 总量 ÷ 10：10%÷10=1% … 20%÷10=2%，每 100 AP 2.5%÷10=0.25%"},
+   "assumptions": ["引导期间马尔扎哈不能行动（lock）是引导技能的常规表现，资料没有逐项列出",
+                   "只要连线没断就继续引导和造成伤害，即使压制被解除；连线被打断的距离资料没给",
+                   "虚无区域在引导被打断后仍然存在；区域半径资料没给；对小兵和野怪每跳上限 120 未建模",
+                   "每一跳伤害都会刷新 E 的感染"]
+  }
+ }
+}

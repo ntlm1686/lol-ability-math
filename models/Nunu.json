@@ -1,0 +1,164 @@
+{
+ "champion": "Nunu",
+ "state": {
+  "freljord": {"kind": "buff", "on": "self", "duration": 4, "desc": "弗雷尔卓德的呼唤：Nunu 和一名附近友军获得攻速和移速"},
+  "freljord_lock": {"kind": "timer", "on": "target", "duration": null, "desc": "同一个敌人不能再次触发被动的时间，资料只写了“一段时间”"},
+  "snowball": {"kind": "timer", "on": "self", "duration": 10, "desc": "W 推雪球的引导"},
+  "rolling_snowball": {"kind": "entity", "duration": null, "desc": "W 放手后自己向前滚的雪球"},
+  "barrage_window": {"kind": "timer", "on": "self", "duration": 3, "desc": "E 首次施放后的 3 秒：可再施放两次，结束时结算雪缚"},
+  "barrage_slowed": {"kind": "flag", "on": "target", "duration": null, "desc": "这次 E 已经减速过该目标"},
+  "snowbound": {"kind": "mark", "on": "target", "duration": 4, "desc": "雪缚标记（英雄和大型野怪）"},
+  "absolute_zero": {"kind": "timer", "on": "self", "duration": 3, "desc": "R 的引导"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Call of the Freljord", "kind": "passive",
+   "inputs": {"target_is_big": "受伤的是敌方英雄、大型野怪或建筑"},
+   "events": [
+    {"when": "damage_dealt", "if": "target_is_big and not freljord_lock and freljord", "do": [
+      {"type": "special", "desc": "呼唤已经生效时再次触发：剩余时间延长 4 秒（剩余时间最多 44 秒）"},
+      {"type": "state", "op": "set", "name": "freljord_lock"}
+    ]},
+    {"when": "damage_dealt", "if": "target_is_big and not freljord_lock and not freljord", "do": [
+      {"type": "state", "op": "set", "name": "freljord"},
+      {"type": "buff", "stat": "AS", "to": "self_and_one_nearby_ally", "amount": "0.2", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self_and_one_nearby_ally", "amount": "0.1", "duration": 4},
+      {"type": "state", "op": "set", "name": "freljord_lock"}
+    ]},
+    {"when": "attack_hit", "if": "freljord", "do": [
+      {"type": "damage", "dtype": "physical", "to": "other_enemies_in_cone", "amount": "0.3 * AD"}
+    ]}
+   ],
+   "assumptions": ["友军优先选攻速最高的；数据里的范围 1000 / 700 没说明各自含义，未使用",
+                   "延长持续时间无法用现有效果表达，放在 special 里；44 秒上限取自资料备注",
+                   "锥形溅射只来自 Willump 自己的普攻，获得呼唤的友军没有溅射"]
+  },
+  "Q": {
+   "name": "Consume", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "目标是敌方英雄"},
+   "cast": {"targeting": "unit", "range": 125, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "if": "target_is_champion", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 100, 140, 180, 220] + 0.65 * AP + 0.05 * bHP"},
+      {"type": "heal", "to": "self", "amount": "0.6 * ([65, 95, 125, 155, 185] + 0.9 * AP + 0.1 * bHP) * (1.5 if hp_pct < 0.5 else 1)"}
+    ]},
+    {"when": "hit", "t": 0.3, "if": "not target_is_champion", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[400, 600, 800, 1000, 1200]"},
+      {"type": "heal", "to": "self", "amount": "([65, 95, 125, 155, 185] + 0.9 * AP + 0.1 * bHP) * (1.5 if hp_pct < 0.5 else 1)"}
+    ]}
+   ],
+   "derived": {"Empowered Non-Champion Heal": "基础治疗 × 1.5（自身生命低于 50% 时）",
+               "Base Champion Heal": "基础治疗 × 60%，即 39/57/75/93/111 + 54% AP + 6% 额外生命",
+               "Empowered Champion Heal": "基础治疗 × 60% × 1.5"},
+   "assumptions": ["冷却用当前版本的 13/12/11/10/9，百科旧数据是 12/11/10/9/8",
+                   "能咬死小兵或中小型野怪时会在施法时间内眩晕并把它拉过来，未建模"]
+  },
+  "W": {
+   "name": "Biggest Snowball Ever!", "kind": "channel", "max_rank": 5,
+   "inputs": {"charge_time": "雪球爆炸/放手前已经滚了多少秒"},
+   "cast": {"targeting": "direction", "range": "750 + 1000 * min(charge_time / 5, 1)", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[14, 14, 14, 14, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "snowball"},
+      {"type": "status", "kind": "cleanse_slows", "to": "self"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 10},
+      {"type": "status", "kind": "slow_immune", "to": "self", "duration": 10},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "-0.5", "duration": 1, "desc": "不算减速，不会被减速免疫抵消"}
+    ]},
+    {"when": "tick", "state": "snowball", "every": 0.25, "desc": "经过一段延迟后才开始，直到上限", "do": [
+      {"type": "buff", "stat": "MS_flat", "to": "self", "amount": "14", "stacking": true}
+    ]},
+    {"when": "recast", "if": "snowball", "window": [0.5, 10], "desc": "手动放手；引导满 10 秒或被打断时也会自动触发", "do": [
+      {"type": "spawn", "entity": "rolling_snowball", "at": "身前，向前滚动最多 750→1750（随蓄力时间），期间不再变大"},
+      {"type": "state", "op": "set", "name": "rolling_snowball"},
+      {"type": "state", "op": "clear", "name": "snowball"}
+    ]},
+    {"when": "hit", "desc": "雪球撞到敌方英雄、大型宠物、中/大型野怪或地形（放手后是撞到任意敌人）时爆炸", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([36, 45, 54, 63, 72] + 0.3 * AP) * (1 + 4.0 * min(charge_time / 5, 1))"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": "0.5 + 0.25 * min(charge_time / 5, 1)"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "0.5 * min(charge_time / 5, 1)", "desc": "击飞结束后接着眩晕"},
+      {"type": "damage", "dtype": "magic", "to": "minions_and_small_monsters_rolled_over", "amount": "0.333 * ([36, 45, 54, 63, 72] + 0.3 * AP) * (1 + 4.0 * min(charge_time / 5, 1))"},
+      {"type": "state", "op": "clear", "name": "snowball"},
+      {"type": "state", "op": "clear", "name": "rolling_snowball"}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "滚满 5 秒时：最小伤害 × (1 + 400%) = 最小伤害 × 5",
+               "Minimum Reduced Damage": "最小伤害 × 33.3%（雪球碾过小兵和小型野怪）",
+               "Maximum Reduced Damage": "最大伤害 × 33.3%"},
+   "assumptions": ["伤害、击飞、眩晕、滚动距离“随蓄力时间”的变化，按雪球变大的前 5 秒线性增长处理",
+                   "开始获得移速前的延迟和移速上限资料都没给；每 0.25 秒 +14 是固定数值移速（数据里的速度 400 / 410–569 / 570 可能就是这段曲线）",
+                   "转向速率随时间变化的规则未建模",
+                   "碾过小兵的伤害其实发生在滚动途中，这里和爆炸写在同一个 hit 事件里"]
+  },
+  "E": {
+   "name": "Snowball Barrage", "kind": "active", "max_rank": 5,
+   "inputs": {"snowballs_hit": "这一轮 3 个雪球里打中目标的个数（0–3）", "total_hits": "这次技能（含再次施放）累计打中该目标的雪球数",
+              "target_is_big": "目标是敌方英雄或大型野怪"},
+   "cast": {"targeting": "direction", "range": 700, "width": 50, "speed": 2000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "barrage_window"}
+    ]},
+    {"when": "hit", "t": 0.4, "desc": "一轮 3 个雪球在 0.4 秒内陆续丢出", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "snowballs_hit * ([16, 24, 32, 40, 48] + 0.15 * AP)"}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "snowballs_hit >= 1 and target_is_big", "do": [
+      {"type": "state", "op": "set", "name": "snowbound"}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "total_hits >= 3 and not barrage_slowed", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 1},
+      {"type": "state", "op": "set", "name": "barrage_slowed"}
+    ]},
+    {"when": "recast", "if": "barrage_window", "limit": "twice_per_cast", "desc": "再丢一轮，效果与第一轮相同，不再耗蓝", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "snowballs_hit * ([16, 24, 32, 40, 48] + 0.15 * AP)"}
+    ]},
+    {"when": "recast", "if": "barrage_window and snowballs_hit >= 1 and target_is_big", "do": [
+      {"type": "state", "op": "set", "name": "snowbound"}
+    ]},
+    {"when": "recast", "if": "barrage_window and total_hits >= 3 and not barrage_slowed", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 1},
+      {"type": "state", "op": "set", "name": "barrage_slowed"}
+    ]},
+    {"when": "expire", "state": "barrage_window", "if": "snowbound", "desc": "首次施放 3 秒后：Willump 附近带雪缚的敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 30, 40, 50, 60] + 0.8 * AP"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": "lerp_level(0.5, 1.5)"},
+      {"type": "state", "op": "clear", "name": "snowbound"}
+    ]},
+    {"when": "expire", "state": "barrage_window", "do": [
+      {"type": "state", "op": "clear", "name": "barrage_slowed"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "一轮 3 个雪球全中：单个雪球伤害 × 3",
+               "Maximum Total Magic Damage": "三轮共 9 个雪球全中：单个雪球伤害 × 9"},
+   "assumptions": ["每个雪球的具体出手时间资料没给，一轮的伤害统一在 0.4 秒结算，并用输入表示打中了几个",
+                   "“被打中 3 次的敌人被减速”按整次技能累计计算（资料注明每个敌人只会被减速一次）",
+                   "两次再次施放之间的冷却资料没给数值",
+                   "禁锢 0.5→1.5 秒随等级按 1–18 级线性插值；“Willump 附近”的距离资料没给",
+                   "雪缚被结算后移除是我按文字理解补的"]
+  },
+  "R": {
+   "name": "Absolute Zero", "kind": "channel", "max_rank": 3,
+   "inputs": {"channel_time": "爆炸前已经引导了多少秒（0–3）"},
+   "cast": {"targeting": "self_area", "radius": 650, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 100, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "absolute_zero"},
+      {"type": "shield", "to": "self", "amount": "[65, 75, 85] + 1.5 * AP + [0.30, 0.40, 0.50] * bHP", "desc": "引导期间存在；爆炸后剩余部分在 3 秒内衰减"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.95 * min(channel_time / 3, 1)", "duration": 3, "desc": "引导期间对范围内敌人持续生效，强度随引导时间增长"}
+    ]},
+    {"when": "recast", "if": "absolute_zero", "window": [0.5, 3], "desc": "手动引爆；引导以任何方式结束时也会自动触发", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([625, 950, 1275] + 3.0 * AP) * min(channel_time / 3, 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.95 * min(channel_time / 3, 1)", "duration": "3 * min(channel_time / 3, 1)"},
+      {"type": "state", "op": "clear", "name": "absolute_zero"}
+    ]}
+   ],
+   "assumptions": ["减速强度 0→95%、伤害 0→100%、爆炸后减速时长 0→3 秒都按引导时间线性变化",
+                   "爆炸后减速保持当时的强度，资料只说“继续被减速”",
+                   "移动、攻击、施放其他技能都会打断引导，未建模"]
+  }
+ }
+}

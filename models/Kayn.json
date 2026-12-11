@@ -1,0 +1,183 @@
+{
+ "champion": "Kayn",
+ "state": {
+  "darkin": {"kind": "flag", "on": "self", "duration": null, "desc": "已变身为暗裔（拉亚斯特）形态，永久"},
+  "shadow_assassin": {"kind": "flag", "on": "self", "duration": null, "desc": "已变身为影流刺客形态，永久"},
+  "sa_empower": {"kind": "buff", "on": "self", "duration": 3, "desc": "影流刺客被动：进入战斗后 3 秒的额外魔法伤害"},
+  "sa_lockout": {"kind": "timer", "on": "self", "duration": 8, "desc": "影流刺客被动的再次触发限制：需要脱离与英雄的战斗超过 8 秒，这里近似成固定 8 秒"},
+  "reach_shadow": {"kind": "entity", "duration": 0.55, "desc": "影流刺客形态 W 在施法位置留下的替身"},
+  "shadow_step": {"kind": "buff", "on": "self", "duration": null, "desc": "E 的穿墙状态，持续时间随技能等级变化"},
+  "umbral_mark": {"kind": "mark", "on": "target", "duration": 3.15, "desc": "R 被动：最近被凯隐伤害过的敌方英雄"},
+  "trespass": {"kind": "timer", "on": "self", "duration": 2, "desc": "R 附身在目标体内的引导"}
+ },
+ "abilities": {
+  "P": {
+   "name": "The Darkin Scythe", "kind": "passive",
+   "inputs": {"from_ability": "这次伤害来自技能、目标是敌方英雄（1/0）"},
+   "events": [
+    {"when": "custom", "desc": "攒够能量球后在己方泉水附近选择暗裔形态", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 6},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 6},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 6},
+      {"type": "heal", "to": "self", "amount": "missing_hp"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "max_mana - mana"},
+      {"type": "state", "op": "set", "name": "darkin"}
+    ]},
+    {"when": "custom", "desc": "攒够能量球后在己方泉水附近选择影流刺客形态", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 6},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 6},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 6},
+      {"type": "heal", "to": "self", "amount": "missing_hp"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "max_mana - mana"},
+      {"type": "state", "op": "set", "name": "shadow_assassin"}
+    ]},
+    {"when": "damage_dealt", "if": "shadow_assassin and not sa_lockout and dmg_type != 'true'", "do": [
+      {"type": "state", "op": "set", "name": "sa_empower"},
+      {"type": "state", "op": "set", "name": "sa_lockout"}
+    ]},
+    {"when": "damage_dealt", "if": "sa_empower and dmg_type != 'true'", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(0.25, 0.45) * dmg", "no_proc": true}
+    ]},
+    {"when": "damage_dealt", "if": "darkin and from_ability and dmg_type == 'physical'", "do": [
+      {"type": "heal", "to": "self", "amount": "(0.25 + 0.005 * bHP / 100) * dmg"}
+    ]}
+   ],
+   "assumptions": [
+    "能量球进度（对英雄造成伤害和参与击杀获得，近战英雄给暗裔进度、远程英雄给影流刺客进度）没有数值，未建模；变身完成后的一次性家园卫士加速未建模",
+    "25%→45% 随等级按 1–18 级线性插值，资料没给具体曲线",
+    "额外魔法伤害和治疗都按减免后的伤害计算，这里的 dmg 应理解为减免后的数值；只对敌方英雄生效",
+    "影流刺客加成由“与敌方英雄进入战斗”触发（包括受到伤害），这里只写了造成伤害触发；触发它的那次伤害也享受加成",
+    "再次触发需要脱离与英雄的战斗超过 8 秒，这里近似成触发后固定 8 秒；R 再次施放会重置（见 R）"
+   ]
+  },
+  "Q": {
+   "name": "Reaping Slash", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是野怪（1/0）", "target_is_non_champion": "目标是小兵或野怪（1/0）"},
+   "cast": {"targeting": "direction", "range": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[7, 6.5, 6, 5.5, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "cast_direction", "distance": 350}
+    ]},
+    {"when": "hit", "t": 0, "if": "not darkin", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[75, 100, 125, 150, 175] + 0.85 * bAD + (40 if target_is_non_champion else 0)"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[75, 100, 125, 150, 175] + 0.85 * bAD + (40 if target_is_non_champion else 0)"}
+    ]},
+    {"when": "hit", "t": 0, "if": "darkin", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "(min(0.65 * AD + (0.06 + 0.035 * bAD / 100) * t_max_hp, [200, 250, 300, 350, 400]) if target_is_monster else 0.65 * AD + (0.06 + 0.035 * bAD / 100) * t_max_hp) + (40 if target_is_non_champion else 0)"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "(min(0.65 * AD + (0.06 + 0.035 * bAD / 100) * t_max_hp, [200, 250, 300, 350, 400]) if target_is_monster else 0.65 * AD + (0.06 + 0.035 * bAD / 100) * t_max_hp) + (40 if target_is_non_champion else 0)"}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "冲刺和挥砍两段都命中 = 单段伤害 × 2",
+    "Non-Champion Damage": "对小兵和野怪每段 +40，即 (75–175) + 40",
+    "Total Non-Champion Damage": "对小兵和野怪两段合计 = (单段 + 40) × 2",
+    "Total Capped Monster Damage": "暗裔形态对野怪每段上限 200–400，两段合计 × 2"
+   },
+   "assumptions": [
+    "法力消耗用当前版本的 40，百科数据是 50",
+    "第一段是冲刺穿过的敌人（enemies_hit），第二段是冲刺结束后挥砍附近的敌人（enemies_in_area）；冲刺时长资料没给，两段都写在 0 秒，实际挥砍在冲刺结束后（挥砍有 0.25 秒锁定，0.416 秒后才能移动）",
+    "冲刺被打断则不会挥砍，未建模；冲刺距离取射程 350",
+    "暗裔形态对野怪的上限不包含 +40 的额外伤害，所以 +40 加在上限之外；暗裔形态仍保留对小兵野怪的 +40 是按字面理解"
+   ]
+  },
+  "W": {
+   "name": "Blade's Reach", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 700, "cast_time": 0.55,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "cast", "if": "not shadow_assassin", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "E", "R"], "duration": 0.55}
+    ]},
+    {"when": "cast", "if": "shadow_assassin", "do": [
+      {"type": "spawn", "entity": "reach_shadow", "at": "cast_position"},
+      {"type": "state", "op": "set", "name": "reach_shadow"},
+      {"type": "status", "kind": "untargetable", "to": "reach_shadow", "duration": 0.55}
+    ]},
+    {"when": "hit", "t": 0.55, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[85, 130, 175, 220, 265] + 1.1 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.9", "duration": 1.5, "decay": true}
+    ]},
+    {"when": "hit", "t": 0.55, "if": "darkin", "do": [
+      {"type": "move", "kind": "knockup", "who": "enemies_hit", "duration": 1},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 1}
+    ]}
+   ],
+   "assumptions": [
+    "法力消耗用当前版本的 40/45/50/55/60，百科数据是 60/65/70/75/80",
+    "影流刺客形态：射程 +200（700 → 900），由留在施法位置的替身在 0.55 秒内完成挥砍，凯隐本人没有施法时间",
+    "90% 减速在 1.5 秒内衰减，衰减曲线资料没给；资料没给挥砍宽度"
+   ]
+  },
+  "E": {
+   "name": "Shadow Step", "kind": "active", "max_rank": 5,
+   "inputs": {"in_combat_recently": "最近 3 秒内与敌方英雄交战过（1/0）", "in_terrain": "凯隐已进入地形（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[90, 90, 90, 90, 90]"}, "cooldown": "[21, 19, 17, 15, 13] if not shadow_assassin else 10"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "shadow_step"},
+      {"type": "buff", "stat": "MS_total_pct", "to": "self", "amount": "0.7 if shadow_assassin and in_terrain else 0.4", "duration": "1.5 if in_combat_recently else [7, 7.5, 8, 8.5, 9]"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": "1.5 if in_combat_recently else [7, 7.5, 8, 8.5, 9]"},
+      {"type": "status", "kind": "ignore_terrain", "to": "self", "duration": "1.5 if in_combat_recently else [7, 7.5, 8, 8.5, 9]", "amount": "1.5 if in_combat_recently else [7, 7.5, 8, 8.5, 9]"}
+    ]},
+    {"when": "cast", "if": "shadow_assassin", "do": [
+      {"type": "status", "kind": "slow_immune", "to": "self", "duration": "1.5 if in_combat_recently else [7, 7.5, 8, 8.5, 9]"}
+    ]},
+    {"when": "custom", "desc": "本次施放后第一次进入地形", "if": "shadow_step", "limit": "once_per_cast", "do": [
+      {"type": "heal", "to": "self", "amount": "[90, 100, 110, 120, 130] + 0.45 * bAD"},
+      {"type": "vision", "duration": null}
+    ]},
+    {"when": "damage_dealt", "if": "shadow_step", "do": [
+      {"type": "special", "desc": "对敌方英雄造成伤害或受到敌方英雄伤害时，穿墙状态的剩余时间缩短到 1.5 秒"}
+    ]},
+    {"when": "damage_taken", "if": "shadow_step", "do": [
+      {"type": "special", "desc": "对敌方英雄造成伤害或受到敌方英雄伤害时，穿墙状态的剩余时间缩短到 1.5 秒"}
+    ]},
+    {"when": "attack_hit", "if": "shadow_step", "do": [
+      {"type": "state", "op": "clear", "name": "shadow_step"}
+    ]}
+   ],
+   "assumptions": [
+    "持续时间随技能等级变化，写在 duration 里；校验器不检查 duration 字段，所以在 ignore_terrain 的 amount 里重复了一份",
+    "影流刺客形态冷却固定 10 秒、获得 100% 减速抗性，进入地形后移速加成提高到 70%",
+    "40% 是总移速加成，与其他加速乘算",
+    "离开地形超过 1.5 秒、被定身或变形时状态立即结束，未写入事件；普攻会立即结束状态（这里挂在 attack_hit 上）",
+    "在地形内获得无遮挡视野，持续到离开地形"
+   ]
+  },
+  "R": {
+   "name": "Umbral Trespass", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 550, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "set", "name": "umbral_mark"}
+    ]},
+    {"when": "cast", "if": "umbral_mark", "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": null},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "duration": 0.25}
+    ]},
+    {"when": "after", "t": 0.75, "do": [
+      {"type": "state", "op": "set", "name": "trespass"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 2}
+    ]},
+    {"when": "recast", "if": "trespass", "window": [0.85, 2.75], "do": [
+      {"type": "state", "op": "clear", "name": "trespass"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(0.15 + 0.1 * bAD / 100) * t_max_hp if darkin else [150, 250, 350] + 1.5 * bAD"},
+      {"type": "heal", "to": "self", "amount": "(0.1125 + 0.075 * bAD / 100) * t_max_hp if darkin else 0"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction"}
+    ]},
+    {"when": "recast", "if": "shadow_assassin", "do": [
+      {"type": "state", "op": "clear", "name": "sa_lockout"}
+    ]}
+   ],
+   "assumptions": [
+    "时间线：0.25 秒冲到目标身上，到达后 0.5 秒开始最长 2 秒的引导，引导 0.1 秒后可再次施放；到时或被打断会自动再次施放（这里只写了 recast 事件）",
+    "再次施放后有 0.5–0.75 秒不固定的延迟才造成伤害并冲出，事件里没写这个延迟；冲出结束后才重新可被选中",
+    "影流刺客形态施放距离和冲出距离 +200（550 → 750）；冲出距离取半径 300 / 500，资料没明确说明",
+    "标记只施加给敌方英雄"
+   ]
+  }
+ }
+}

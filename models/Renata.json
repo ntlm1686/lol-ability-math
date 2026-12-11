@@ -1,0 +1,145 @@
+{
+ "champion": "Renata",
+ "state": {
+  "leverage": {"kind": "mark", "on": "target", "duration": 6, "desc": "被动的标记，再次命中刷新，攻击新目标时消失"},
+  "tether": {"kind": "timer", "on": "target", "duration": 1, "desc": "Q 命中后烈娜塔与目标之间的连接，持续时间等于禁锢时间"},
+  "bailout": {"kind": "buff", "on": "target", "duration": 5, "desc": "W 的强化（在烈娜塔自己或被选中的友军身上）"},
+  "bailout_burn": {"kind": "flag", "on": "target", "duration": null, "desc": "W 目标受到致命伤害后回满血并持续灼烧"},
+  "berserk": {"kind": "timer", "on": "target", "duration": null, "desc": "R 的狂暴计时器，值=狂暴持续秒数（随技能等级）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Leverage", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "not leverage", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(0.01, 0.02) + 0.02 * AP / 100) * t_max_hp"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "set", "name": "leverage"}
+    ]},
+    {"when": "custom", "desc": "友方英雄的伤害性普攻或技能命中带标记的目标", "if": "leverage", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(0.01, 0.02) + 0.02 * AP / 100) * t_max_hp"},
+      {"type": "state", "op": "clear", "name": "leverage"}
+    ]}
+   ],
+   "assumptions": [
+    "1%–2% 随等级 1–18 线性插值是我假设的",
+    "攻击新的敌人时旧标记消失，未写成事件",
+    "对史诗野怪伤害上限 150 未建模"
+   ]
+  },
+  "Q": {
+   "name": "Handshake", "kind": "active", "max_rank": 5,
+   "inputs": {"thrown_is_champion": "被甩出去的目标是英雄"},
+   "cast": {"targeting": "direction", "width": 140, "speed": 1450, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[16, 16, 16, 16, 16]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 125, 170, 215, 260] + 0.8 * AP"},
+      {"type": "cc", "kind": "root", "to": "first_hit", "duration": 1},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 1},
+      {"type": "state", "op": "set", "name": "tether"},
+      {"type": "lock", "what": ["attack"], "duration": 1},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "-0.30", "duration": 1}
+    ]},
+    {"when": "recast", "if": "tether", "do": [
+      {"type": "move", "kind": "knockback", "who": "target", "to": "target_direction"},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "[80, 125, 170, 215, 260] + 0.8 * AP"},
+      {"type": "state", "op": "clear", "name": "tether"}
+    ]},
+    {"when": "recast", "if": "thrown_is_champion", "do": [
+      {"type": "cc", "kind": "stun", "to": "others_hit", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "资料没给钩子的射程；命中时间只算了 0.25 秒施法前摇，没算飞行时间",
+    "连接只有在禁锢成功时才形成，时长与禁锢相同（受韧性影响），这里按 1 秒",
+    "再次施放时“被甩出去的目标是英雄”的判断发生在清除连接之后，所以第二个 recast 事件只用输入判断",
+    "甩出的距离资料没给，不能穿墙"
+   ]
+  },
+  "W": {
+   "name": "Bailout", "kind": "active", "max_rank": 5,
+   "inputs": {"elapsed": "W 强化已经持续的秒数（0–5）", "facing_enemy": "目标正面朝附近可见的敌方英雄或小兵", "ally_max_hp": "被强化目标的最大生命值", "bailout_fatal": "被强化目标受到了致命伤害"},
+   "cast": {"targeting": "unit", "range": 800, "radius": 1300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[28, 27, 26, 25, 24]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "bailout"}
+    ]},
+    {"when": "cast", "if": "facing_enemy", "do": [
+      {"type": "buff", "stat": "AS_pct", "to": "ally", "amount": "([0.10, 0.15, 0.20, 0.25, 0.30] + 0.01 * AP / 100) * (1 + min(elapsed, 5) / 5)", "duration": 5},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "([0.10, 0.125, 0.15, 0.175, 0.20] + 0.01 * AP / 100) * (1 + min(elapsed, 5) / 5)", "duration": 5}
+    ]},
+    {"when": "kill", "if": "bailout and not bailout_burn", "do": [
+      {"type": "state", "op": "set", "name": "bailout"}
+    ]},
+    {"when": "custom", "desc": "被强化的目标在 W 期间受到致命伤害（每次施加 W 只触发一次）", "if": "bailout and bailout_fatal and not bailout_burn", "do": [
+      {"type": "heal", "to": "ally", "amount": "1.0 * ally_max_hp"},
+      {"type": "state", "op": "set", "name": "bailout_burn"}
+    ]},
+    {"when": "tick", "state": "bailout_burn", "every": 0.264, "do": [
+      {"type": "damage", "dtype": "true", "to": "ally", "amount": "0.10 * ally_max_hp", "no_proc": true},
+      {"type": "state", "op": "set", "name": "bailout"}
+    ]},
+    {"when": "kill", "if": "bailout_burn", "do": [
+      {"type": "state", "op": "clear", "name": "bailout_burn"},
+      {"type": "special", "desc": "灼烧停止，目标当前生命值立刻设为最大生命值的 20%"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Bonus Attack Speed": "加成效果随时间从 +0% 涨到 +100%，满值 = 基础攻速加成 × 2，即 20/30/40/50/60% + 每 100 AP 2%",
+    "Maximum Bonus Movement Speed": "同上，基础移速加成 × 2，即 20/25/30/35/40% + 每 100 AP 2%"
+   },
+   "assumptions": [
+    "加成效果在 5 秒内从基础值线性涨到两倍，是我假设的；资料只写了随经过秒数 0%–100%",
+    "半径 1300 当作“附近敌人”的判定范围",
+    "击杀/助攻需发生在对该敌方英雄造成伤害后 6 秒内才重置持续时间或终止灼烧，这个 6 秒窗口未建模",
+    "灼烧期间资料写每 0.25 秒重置一次 W 持续时间，这里和 0.264 秒的灼烧跳数合并在同一个 tick 里；250 秒后停止刷新未建模",
+    "灼烧一直持续到目标生命归零；攻速/移速加成写成 AS_pct / MS_pct（百分比）"
+   ]
+  },
+  "E": {
+   "name": "Loyalty Program", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 800, "radius": 325, "width": 220, "speed": 1450, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100, 110]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "shield", "to": "self", "amount": "[50, 65, 80, 95, 110] + 0.5 * AP", "duration": 3},
+      {"type": "shield", "to": "allies_in_area", "amount": "[50, 65, 80, 95, 110] + 0.5 * AP", "duration": 3},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[65, 95, 125, 155, 185] + 0.55 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.679, "do": [
+      {"type": "shield", "to": "allies_hit", "amount": "[50, 65, 80, 95, 110] + 0.5 * AP", "duration": 3},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[65, 95, 125, 155, 185] + 0.55 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.3", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "第一个 hit 是火箭在身边瞬间命中（按 0.25 秒前摇结束时计）；第二个 hit 是 0.429 秒后合并的导弹开始飞向目标点，沿途和落点爆炸，t = 0.25 + 0.429，没算飞行时间",
+    "0.429 秒是否从前摇结束算起资料没说明",
+    "资料的半径 325 / 225 没说明哪个是身边范围、哪个是落点爆炸，cast 里取 325",
+    "同一单位被身边火箭和导弹先后命中时是否重复结算，资料没写，这里两段都写了"
+   ]
+  },
+  "R": {
+   "name": "Hostile Takeover", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 500, "speed": 650, "angle": 14, "cast_time": 0.75,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[150, 130, 110]"},
+   "events": [
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "vision", "duration": null},
+      {"type": "state", "op": "set", "name": "berserk", "amount": "[1.25, 1.75, 2.25]"},
+      {"type": "buff", "stat": "AS_pct", "to": "enemies_hit", "amount": "1.0", "duration": "[1.25, 1.75, 2.25]"},
+      {"type": "special", "desc": "命中的敌方英雄和小兵陷入狂暴：体型增大 25%，在其索敌范围内优先攻击最近的单位，顺序为己方英雄 > 己方非英雄 > 己方守卫 > 敌方单位（含野怪）"}
+    ]}
+   ],
+   "assumptions": [
+    "狂暴不在控制类型表里，用 berserk 计时器（值=持续秒数）加 special 描述",
+    "速度资料写 650 - 1000，这里取 650；半径 750 / 1000 未说明含义，没有写入",
+    "命中时间只算了 0.75 秒施法前摇，没算毒雾飞行时间；视野持续时间资料没给"
+   ]
+  }
+ }
+}

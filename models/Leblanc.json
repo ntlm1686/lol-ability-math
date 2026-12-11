@@ -1,0 +1,148 @@
+{
+ "champion": "Leblanc",
+ "state": {
+  "clone": {"kind": "entity", "duration": 8, "desc": "被动生成的分身"},
+  "mirror_cd": {"kind": "timer", "on": "self", "duration": 60, "desc": "被动的冷却"},
+  "sigil": {"kind": "mark", "on": "target", "duration": 3.5, "desc": "Q 的印记"},
+  "sigil_r": {"kind": "mark", "on": "target", "duration": 3.5, "desc": "R 模仿 Q 留下的印记"},
+  "return_pad": {"kind": "entity", "duration": 4, "desc": "W 在施放位置留下的返回点（冲刺结束后开始计时）"},
+  "return_pad_r": {"kind": "entity", "duration": 4, "desc": "R 模仿 W 留下的返回点，与 W 的相互独立"},
+  "chain": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "E 的锁链连接"},
+  "chain_r": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "R 模仿 E 的锁链连接，与 E 的相互独立"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Mirror Image", "kind": "passive",
+   "events": [
+    {"when": "damage_taken", "if": "hp_pct <= 0.4 and not mirror_cd", "do": [
+      {"type": "state", "op": "set", "name": "mirror_cd"},
+      {"type": "spawn", "entity": "clone", "at": "self"},
+      {"type": "state", "op": "set", "name": "clone"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 1},
+      {"type": "status", "kind": "stealth", "to": "clone", "duration": 1},
+      {"type": "move", "kind": "dash", "who": "clone", "to": "乐芙兰移动方向前方的随机方向", "distance": 1900}
+    ]}
+   ],
+   "assumptions": ["冷却 60 秒取自资料的冷却字段（正文只写“周期性”）",
+                   "分身是自己走过去（最多 1900 码），不是位移技能，这里借用 move 表示；分身的普攻没有效果；分身的牵引距离等宠物细节未建模",
+                   "隐身（invisible）用 stealth 表示；普攻会在前摇结束时打破隐身，未建模"]
+  },
+  "Q": {
+   "name": "Sigil of Malice", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_minion": "目标是小兵（1/0）"},
+   "cast": {"targeting": "unit", "range": 700, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "ability_hit", "if": "sigil", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[65, 90, 115, 140, 165] + 0.4 * AP"},
+      {"type": "state", "op": "clear", "name": "sigil"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[65, 90, 115, 140, 165] + 0.4 * AP"},
+      {"type": "state", "op": "set", "name": "sigil"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_minion", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(10, 146)"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "1.0 * 50"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.3"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "法球伤害 + 印记引爆的同等伤害：65×2=130 … 165×2=330，40%×2=80% AP"},
+   "assumptions": ["印记由乐芙兰的下一个伤害技能引爆（Q 自己这一发除外，所以 ability_hit 事件写在 hit 之前）；R 模仿的 Q 也能引爆它",
+                   "命中时间只算了 0.25 秒前摇，没算飞行时间",
+                   "对小兵的 10–146 额外伤害按等级 1–18 线性插值",
+                   "kill 事件指法球或印记引爆击杀目标：返还 100% 法力并减少 30% 的剩余冷却",
+                   "前摇期间目标死亡/不可选中/过远则取消且不进冷却、不耗蓝，未建模"]
+  },
+  "W": {
+   "name": "Distortion", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 600, "radius": 240, "speed": 1450, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[15, 13.75, 12.5, 11.25, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 1450},
+      {"type": "spawn", "entity": "return_pad", "at": "cast_position"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[75, 115, 155, 195, 235] + 0.7 * AP"},
+      {"type": "state", "op": "set", "name": "return_pad"}
+    ]},
+    {"when": "recast", "if": "return_pad", "window": [0.2, 4], "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "return_pad"},
+      {"type": "state", "op": "clear", "name": "return_pad"}
+    ]}
+   ],
+   "assumptions": ["伤害在冲刺到达时结算，冲刺时间 = 距离 ÷ 1450，没有固定值，所以 hit 没有写 t",
+                   "再次施放的窗口 [0.2, 4] 是相对冲刺结束的时间；返回不受距离限制",
+                   "技能缓冲（提前 0.3–0.5 秒按键）未建模"]
+  },
+  "E": {
+   "name": "Ethereal Chains", "kind": "active", "max_rank": 5,
+   "inputs": {"tether_broken": "锁链在 1.5 秒内被拉断（1/0）"},
+   "cast": {"targeting": "direction", "range": 950, "width": 110, "speed": 1750, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[14, 13.25, 12.5, 11.75, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[50, 70, 90, 110, 130] + 0.4 * AP"},
+      {"type": "state", "op": "set", "name": "chain"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "chain", "if": "not tether_broken", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 120, 160, 200, 240] + 0.85 * AP"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 1.5}
+    ]}
+   ],
+   "derived": {"Total Damage": "命中伤害 + 断裂伤害：50+80=130 … 130+240=370，40%+85%=125% AP"},
+   "assumptions": ["命中时间只算了 0.25 秒前摇，没算飞行时间",
+                   "锁链拉断的距离资料没给，用输入量 tether_broken 表示；锁链至少存在 0.25 秒（无论距离）未建模",
+                   "命中和断裂两段伤害都能引爆 Q 的印记（由 Q 的 ability_hit 事件处理）"]
+  },
+  "R": {
+   "name": "Mimic", "kind": "active", "max_rank": 3,
+   "inputs": {"last_ability": "乐芙兰最近使用的基础技能：'Q'、'W' 或 'E'（从未用过时默认 'Q'）",
+              "tether_broken": "模仿的锁链在 1.5 秒内被拉断（1/0）"},
+   "cast": {"targeting": "auto", "cast_time": null,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[45, 35, 25]"},
+   "events": [
+    {"when": "ability_hit", "if": "sigil_r", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[140, 280, 420] + 0.8 * AP"},
+      {"type": "state", "op": "clear", "name": "sigil_r"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "last_ability == 'Q'", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[70, 140, 210] + 0.4 * AP"},
+      {"type": "state", "op": "set", "name": "sigil_r"}
+    ]},
+    {"when": "cast", "if": "last_ability == 'W'", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 1450},
+      {"type": "spawn", "entity": "return_pad_r", "at": "cast_position"}
+    ]},
+    {"when": "hit", "if": "last_ability == 'W'", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 300, 450] + 0.75 * AP"},
+      {"type": "state", "op": "set", "name": "return_pad_r"}
+    ]},
+    {"when": "recast", "if": "return_pad_r", "window": [0.2, 4], "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "return_pad_r"},
+      {"type": "state", "op": "clear", "name": "return_pad_r"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "last_ability == 'E'", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[70, 140, 210] + 0.4 * AP"},
+      {"type": "state", "op": "set", "name": "chain_r"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "chain_r", "if": "not tether_broken", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[140, 280, 420] + 0.85 * AP"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 1.5}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "两处同名：模仿 Q = 法球 + 印记：70+140=210 … 210+420=630，40%+80%=120% AP；模仿 E = 命中 + 断裂：70+140=210 … 210+420=630，40%+85%=125% AP"},
+   "assumptions": ["施法方式、距离、前摇、弹道都与被模仿的技能相同（资料写“效果相同、伤害不同”），所以 targeting 写 auto，时间沿用 Q/W/E 的数值",
+                   "模仿 Q 的印记由下一个伤害技能引爆（模仿 Q 自己这一发除外）；Q 和模仿 Q 可以互相引爆对方的印记",
+                   "模仿 W 的再次施放窗口和返回点规则与 W 相同",
+                   "资料说印记引爆/锁链断裂的伤害是“两倍”，但给出的 AP 系数并不是严格两倍（80% 对 40%，85% 对 40%），以给出的数值为准"]
+  }
+ }
+}

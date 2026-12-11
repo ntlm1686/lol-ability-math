@@ -1,0 +1,141 @@
+{
+ "champion": "Smolder",
+ "state": {
+  "dragon_practice": {"kind": "stack", "on": "self", "max": null, "duration": null, "desc": "被动层数，永久保留，资料没有上限"},
+  "burn": {"kind": "mark", "on": "target", "duration": 3, "desc": "Q 在 225 层后附加的灼烧"},
+  "flight": {"kind": "buff", "on": "self", "duration": 1.25, "desc": "E 的飞行"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Dragon Practice", "kind": "passive",
+   "inputs": {"target_is_champion": "技能命中的是否为敌方英雄（1/0）"},
+   "events": [
+    {"when": "ability_hit", "if": "target_is_champion", "do": [
+      {"type": "state", "op": "add", "name": "dragon_practice", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "Q 击杀小兵或野怪获得层数写在 Q 的 kill 事件里",
+    "W 对每名敌方英雄只有第一次命中给层数、E 每次施放最多给一层，这些限制未建模",
+    "层数带来的额外魔法伤害（Q：40%–70% 层数，W：55% 层数，E：每发 12% 层数）写在各自技能里"
+   ]
+  },
+  "Q": {
+   "name": "Super Scorcher Breath", "kind": "active", "max_rank": 5,
+   "inputs": {"ie": "是否拥有无尽之刃（1/0），对应资料里括号中的附加项", "killed_minion_or_monster": "被 Q 击杀的是否为小兵或野怪（1/0）"},
+   "cast": {"targeting": "unit", "range": 550, "radius": 285, "speed": 1800, "cast_time": 0.261,
+            "cost": {"resource": "mana", "amount": "[25, 25, 25, 25, 25]"}, "cooldown": "[5.5, 5, 4.5, 4, 3.5]"},
+   "events": [
+    {"when": "hit", "t": 0.261, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([65, 80, 95, 110, 125] + 1.3 * bAD) * (1 + (0.75 + 0.4 * ie) * crit)", "applies_on_hit": true, "lifesteal_effectiveness": 0.5},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(0.4 + (0.3 + 0.16 * ie) * crit) * dragon_practice"}
+    ]},
+    {"when": "hit", "t": 0.261, "if": "dragon_practice >= 25", "do": [
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "([65, 80, 95, 110, 125] + 1.3 * bAD) * (1 + (0.75 + 0.4 * ie) * crit)", "applies_on_hit": true, "lifesteal_effectiveness": 0.5}
+    ]},
+    {"when": "hit", "t": 0.261, "if": "dragon_practice >= 125", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit_by_bolts", "amount": "0.5 * ([65, 80, 95, 110, 125] + 1.3 * bAD) * (1 + (0.75 + 0.4 * ie) * crit)", "bolts": "floor(2 + 0.8 * dragon_practice / 100)", "applies_on_hit": true, "lifesteal_effectiveness": 0.5}
+    ]},
+    {"when": "hit", "t": 0.261, "if": "dragon_practice >= 225", "do": [
+      {"type": "state", "op": "set", "name": "burn"}
+    ]},
+    {"when": "tick", "state": "burn", "every": 1, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "(0.025 * bAD / 100 + 0.005 * dragon_practice / 100) * t_max_hp / 3"}
+    ]},
+    {"when": "damage_dealt", "if": "burn and t_hp_pct < 0.065", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "t_cur_hp", "no_proc": true, "execute": true}
+    ]},
+    {"when": "kill", "limit": "once_per_cast", "do": [
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "15"}
+    ]},
+    {"when": "kill", "if": "killed_minion_or_monster", "do": [
+      {"type": "state", "op": "add", "name": "dragon_practice", "amount": "1"}
+    ]}
+   ],
+   "derived": {
+    "Physical Damage": "第一条 65/80/95/110/125 + 130% 额外AD 直接写在模型里；第二条（125 层后的火焰弹）是它的 50%，即 32.5/40/47.5/55/62.5 + 65% 额外AD",
+    "Maximum Physical Damage": "100% 暴击率时伤害 × (1 + 75%)；火焰弹再 × 50%",
+    "Maximum Damage with Infinity Edge": "100% 暴击率且有无尽之刃时伤害 × (1 + 75% + 40%) = × 2.15",
+    "Maximum Physical Damage with Infinity Edge": "火焰弹：50% × 伤害 × 2.15"
+   },
+   "assumptions": [
+    "施法前摇等于斯莫德的普攻前摇，这里取资料给的基础攻速下的 0.261 秒；射程 550 会随额外攻击距离增加",
+    "伤害随暴击率提升 0%–75%（有无尽之刃再 +0%–40%），假设与暴击率成线性（crit 为 0–1）；被动的层数伤害系数 40%–70%（+0%–16%）同理",
+    "Q 附带攻击特效、触发 on-attack 效果、生命偷取按 50% 生效，用 applies_on_hit 和 lifesteal_effectiveness 标注",
+    "25 层：火球命中后爆炸，对周围敌人（others_hit）造成同样的伤害；125 层：额外射出 2 + 每 100 层 0.8 发火焰弹（向下取整），在最大距离爆炸",
+    "225 层：灼烧 3 秒，共造成（每 100 额外AD 2.5% + 每 100 层 0.5%）最大生命的真实伤害，按每秒一跳共 3 跳；多次灼烧会叠加而不刷新时间（未建模），对野怪上限 300 未建模",
+    "斩杀：带有灼烧的敌方英雄在斯莫德的伤害使其低于 6.5% 最大生命时被处决，用造成等于当前生命的真实伤害表示",
+    "radius 285 / 150 和速度 1800 / 900 资料各给了两个值没说明，这里取前者；层数伤害是否也作用于爆炸和火焰弹资料没说明，只写在主目标上"
+   ]
+  },
+  "W": {
+   "name": "Achooo!", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "火球是否命中敌方英雄（1/0）", "explosion_mult": "同一目标被多次爆炸波及时的系数：第一次 1，之后每次是上一次的 75%"},
+   "cast": {"targeting": "direction", "width": 115, "speed": 2000, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[60, 70, 80, 90, 100] + 0.6 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.35", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "hit_champion", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "([10, 35, 60, 85, 110] + 0.65 * bAD + 0.8 * AP) * explosion_mult"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "0.55 * dragon_practice"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage On Champion Hit": "火球伤害 + 爆炸伤害，即 70/105/140/175/210 + 125% 额外AD + 80% AP"},
+   "assumptions": [
+    "命中时间只算了施法前摇 0.35 秒，没算飞行时间；火球飞出 1200 码后减速（速度 2000 → 400）",
+    "资料的 radius 385 没说明含义（推测为爆炸半径），射程资料未给，未写入 cast",
+    "火球穿过多名英雄会产生多次爆炸，同一目标后续每次爆炸只有上一次的 75%，用 explosion_mult 输入表示",
+    "施法后短时间内不能普攻，时长资料没给"
+   ]
+  },
+  "E": {
+   "name": "Flap, Flap, Flap", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "speed": 1800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[65, 65, 65, 65, 65]"}, "cooldown": "[24, 22, 20, 18, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "flight"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 1.25},
+      {"type": "status", "kind": "ignore_terrain", "to": "self", "duration": 1.25},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.75", "duration": 1.25},
+      {"type": "vision", "duration": 1.25}
+    ]},
+    {"when": "tick", "state": "flight", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[10, 15, 20, 25, 30] + 0.3 * AD"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.12 * dragon_practice"}
+    ]}
+   ],
+   "derived": {"Minimum Total Physical Damage": "基础 5 发全部命中：每发伤害 × 5，即 50/75/100/125/150 + 150% AD"},
+   "assumptions": [
+    "飞行 1.25 秒内自动发射 5 发火焰弹，资料没给间隔，这里假设平均每 0.25 秒一发",
+    "每 100 层被动额外多发射 1 发（向下取整），额外的发数没有体现在 tick 里",
+    "火焰弹自动瞄准最近且血量最低的可见敌人，优先英雄",
+    "飞行期间施放其他技能或被定身会立即结束，未建模；飞行期间攻击距离变为 0 未建模"
+   ]
+  },
+  "R": {
+   "name": "MMOOOMMMM!", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 125, "speed": 1700, "cast_time": 0.75,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "vision", "duration": null},
+      {"type": "heal", "to": "self", "amount": "[100, 135, 170] + 0.5 * bAD + 0.75 * AP"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_ring", "amount": "[200, 300, 400] + 1.1 * bAD + 1.0 * AP"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_inner", "amount": "1.5 * ([200, 300, 400] + 1.1 * bAD + 1.0 * AP)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_inner", "strength": "0.4", "duration": 2}
+    ]}
+   ],
+   "derived": {"Increased Physical Damage": "中心区域伤害 × 1.5，即 300/450/600 + 165% 额外AD + 150% AP"},
+   "assumptions": [
+    "enemies_in_inner 指火焰中心区域的敌人，enemies_in_ring 指边缘区域的敌人",
+    "火焰从斯莫德身后飞来，经过他时治疗他；这里把治疗和伤害都放在施法前摇 0.75 秒结束时，没算飞行时间",
+    "资料的 radius 1000 和 width 125 没说明含义，只写了 width；射程资料未给",
+    "对小兵和野怪只造成 50% 伤害未建模；施法前摇的前 0.4 秒不能移动未建模"
+   ]
+  }
+ }
+}

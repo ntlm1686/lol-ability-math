@@ -1,0 +1,153 @@
+{
+ "champion": "Irelia",
+ "state": {
+  "fervor": {"kind": "stack", "on": "self", "max": 4, "duration": 6, "desc": "Ionian Fervor 层数，每层加攻速，满层普攻附带魔法伤害"},
+  "unsteady": {"kind": "mark", "on": "target", "duration": 5, "desc": "Unsteady 印记：被 E 或 R 的初始飞刃打中的英雄和大型野怪，可被 Q 消耗"},
+  "dance": {"kind": "buff", "on": "self", "duration": 1.5, "desc": "W 蓄力中（最多 1.5 秒）"},
+  "blade": {"kind": "entity", "duration": 3.5, "desc": "E 放出的第一把刀，等待第二把"},
+  "perimeter": {"kind": "entity", "duration": 2.5, "desc": "R 展开后落地的刀墙"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Ionian Fervor", "kind": "passive",
+   "inputs": {"champions_hit": "这次技能打中的敌方英雄数", "refreshing_target": "普攻目标是否为敌方英雄、大型野怪或建筑"},
+   "events": [
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "add", "name": "fervor", "amount": "champions_hit if champions_hit >= 1 else 1"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "lerp_level(0.10, 0.25) * fervor", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "fervor and refreshing_target", "do": [
+      {"type": "state", "op": "add", "name": "fervor", "amount": "0", "desc": "只刷新持续时间"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "lerp_level(0.10, 0.25) * fervor", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "fervor >= 4", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(10, 61) + 0.2 * bAD"}
+    ]}
+   ],
+   "assumptions": [
+    "10%→25% 和 10→61 随等级的变化按 1–18 级线性插值，资料没给具体曲线",
+    "每打中一个敌方英雄叠一层；只打中非英雄时一次技能叠一层",
+    "技能命中小兵等不会刷新持续时间（只有命中英雄、大型野怪、建筑才刷新），这里技能命中一律刷新",
+    "满层附加伤害对建筑减半未建模；Unsteady 印记在 E 和 R 里施加"
+   ]
+  },
+  "Q": {
+   "name": "Bladesurge", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_minion": "目标是否为小兵（1/0）"},
+   "cast": {"targeting": "unit", "range": 600, "speed": 1400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[15, 15, 15, 15, 15]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "100 units beyond target"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 25, 45, 65, 85] + 0.7 * AD + target_is_minion * lerp_level(50, 237)"},
+      {"type": "special", "desc": "这次伤害附带攻击特效（on-hit），相当于一次普攻命中"},
+      {"type": "heal", "to": "self", "amount": "[0.09, 0.10, 0.11, 0.12, 0.13] * AD"}
+    ]},
+    {"when": "hit", "t": 0, "if": "unsteady", "do": [
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "0.2"},
+      {"type": "state", "op": "clear", "name": "unsteady"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间取决于冲刺距离（速度 1400 + 100% 移速），这里记为 0",
+    "对小兵的额外伤害 50→237 按 1–18 级线性插值",
+    "“附带攻击特效”词表里没有对应效果，用了 special",
+    "冲刺期间可以施放 E，未建模"
+   ]
+  },
+  "W": {
+   "name": "Defiant Dance", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "松开时已经蓄力的秒数（0–1.5，伤害在前 0.75 秒内涨满）"},
+   "cast": {"targeting": "direction", "radius": 300, "width": 240, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "dance"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "lerp_level(0.40, 0.70) + 0.07 * AP / 100", "duration": 1.5, "desc": "只减免物理伤害"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "lerp_level(0.20, 0.35) + 0.035 * AP / 100", "duration": 1.5, "desc": "只减免魔法伤害"},
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": 1.5, "desc": "蓄力不会被控制打断（仍会受到控制效果）"}
+    ]},
+    {"when": "recast", "if": "dance", "t": 0.25, "desc": "松开：0.25 秒出手，打周围和前方一条线上的敌人", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "([10, 20, 30, 40, 50] + 0.4 * AD + 0.4 * AP) * (1 + 2.0 * min(charge_time, 0.75) / 0.75)"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "lerp_level(0.40, 0.70) + 0.07 * AP / 100", "duration": 0.5, "desc": "物理减伤多保留 0.5 秒"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "lerp_level(0.20, 0.35) + 0.035 * AP / 100", "duration": 0.5, "desc": "魔法减伤多保留 0.5 秒"},
+      {"type": "state", "op": "clear", "name": "dance"}
+    ]},
+    {"when": "expire", "state": "dance", "desc": "蓄满 1.5 秒自动释放", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "3 * ([10, 20, 30, 40, 50] + 0.4 * AD + 0.4 * AP)"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "lerp_level(0.40, 0.70) + 0.07 * AP / 100", "duration": 0.5, "desc": "物理减伤"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "lerp_level(0.20, 0.35) + 0.035 * AP / 100", "duration": 0.5, "desc": "魔法减伤"}
+    ]}
+   ],
+   "derived": {"Maximum Physical Damage": "蓄力 0.75 秒后伤害 +200%，即最小伤害 × 3 = 30/60/90/120/150 + 120% AD + 120% AP"},
+   "assumptions": [
+    "减伤 40%→70%、20%→35% 随等级的变化按 1–18 级线性插值；伤害在前 0.75 秒内从 +0% 线性涨到 +200%",
+    "线上的敌人比周围的敌人晚 0.066 秒受到伤害，未区分",
+    "蓄力期间 Ionian Fervor 的持续时间暂停，未建模；被限制施法时也能松开，未建模",
+    "资料给了两个半径 300/120，这里取 300 作为周围范围；线的长度资料没给"
+   ]
+  },
+  "E": {
+   "name": "Flawless Duet", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 775, "speed": 2000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "blade", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "blade"}
+    ]},
+    {"when": "recast", "if": "blade", "window": [0.15, 3.5], "t": 0.514, "desc": "放第二把刀（飞行 0.264 秒），两把刀到位后用 0.25 秒互相靠拢，然后对连线上的敌人结算", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 110, 150, 190, 230] + 0.8 * AP"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 0.75},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 0.75},
+      {"type": "state", "op": "set", "name": "unsteady", "desc": "只对英雄和大型野怪"},
+      {"type": "state", "op": "clear", "name": "blade"}
+    ]},
+    {"when": "expire", "state": "blade", "desc": "3.5 秒到时自动再次施放，第二把刀落在艾瑞莉娅当前位置；之后同样 0.264 + 0.25 秒后结算", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 110, 150, 190, 230] + 0.8 * AP"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 0.75},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 0.75},
+      {"type": "state", "op": "set", "name": "unsteady", "desc": "只对英雄和大型野怪"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 16/14.5/13/11.5/10，百科数据是 16/15/14/13/12",
+    "recast 事件里的 t = 0.264（第二把刀飞行）+ 0.25（靠拢）秒，从再次施放算起；自动施放的情况没有写这段延迟",
+    "不能施放技能时不会自动再次施放，未建模；再次施放可在 Q 冲刺和 R 施法期间使用，未建模"
+   ]
+  },
+  "R": {
+   "name": "Vanguard's Edge", "kind": "active", "max_rank": 3,
+   "inputs": {"hit_champion": "飞刃是否打中了敌方英雄（打中才会展开成刀墙）"},
+   "cast": {"targeting": "direction", "range": 1000, "width": 320, "speed": 2000, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[125, 105, 85]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[125, 200, 275] + 0.7 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 1},
+      {"type": "state", "op": "set", "name": "unsteady", "desc": "只对英雄和大型野怪"}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "hit_champion", "do": [
+      {"type": "move", "kind": "knockback", "who": "enemies_near_blades", "desc": "把敌人从刀刃处推开，不算击飞"},
+      {"type": "spawn", "entity": "perimeter", "at": "around_champion_hit"},
+      {"type": "state", "op": "set", "name": "perimeter"},
+      {"type": "vision", "duration": 2.5}
+    ]},
+    {"when": "custom", "desc": "敌人第一次穿过刀墙", "if": "perimeter", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[125, 200, 275] + 0.7 * AP"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.9", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算了施法时间 0.4 秒，没算飞刃飞行时间（速度 2000）",
+    "“敌人穿过刀墙”词表里没有对应触发，用了 custom；穿过刀墙不会被标记 Unsteady",
+    "推开的距离资料没给"
+   ]
+  }
+ }
+}

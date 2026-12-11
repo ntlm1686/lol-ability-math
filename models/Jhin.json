@@ -1,0 +1,166 @@
+{
+ "champion": "Jhin",
+ "state": {
+  "shots_fired": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "本弹匣已打出的子弹数，打出第 4 发后装填"},
+  "caught_out": {"kind": "mark", "on": "target", "duration": 4, "desc": "W 被动的标记：被烬或友方英雄伤害、或触发莲花陷阱的敌方英雄"},
+  "lotus_trap": {"kind": "entity", "duration": 180, "desc": "E 放置的莲花陷阱"},
+  "lotus_bloom": {"kind": "timer", "on": "target", "duration": 2, "desc": "陷阱绽放到爆炸之间的 2 秒"},
+  "curtain_call": {"kind": "buff", "on": "self", "duration": 10, "desc": "R 引导期间，可再次施放开枪"},
+  "curtain_shots": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "R 已开出的枪数"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Whisper", "kind": "passive",
+   "inputs": {"bonus_as": "额外攻击速度（小数，0.5 表示 50%）", "is_crit": "这次普攻是否暴击（1/0）"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD_pct", "to": "self", "amount": "lerp_level(0.04, 0.44) + 0.35 * crit + 0.3 * bonus_as"}
+    ]},
+    {"when": "attack_hit", "if": "is_crit or shots_fired >= 3", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.14 + 0.4 * bonus_as", "duration": 2}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "shots_fired", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "shots_fired", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "by_level([[1, 0.15], [6, 0.20], [11, 0.25]]) * t_missing_hp"},
+      {"type": "special", "desc": "第 4 发必定暴击（对建筑也是），前摇不可取消"},
+      {"type": "state", "op": "clear", "name": "shots_fired"},
+      {"type": "lock", "what": ["attack"], "duration": 2.5}
+    ]}
+   ],
+   "assumptions": [
+    "4%→44% 随等级按 1–18 级线性插值，资料没给具体曲线",
+    "15%/20%/25% 已损生命值随等级变化，1/6/11 级这三个分界点是我补的",
+    "额外攻击力百分比按资料写作“AD”的百分比，资料没说明是基础还是总攻击力；crit 取 0–1 的小数",
+    "脱战 10 秒且未被控制时自动装填（可被攻击或施法打断）未写入事件",
+    "已损生命值伤害对野怪上限 800 未建模；暴击伤害惩罚（见备注）未建模"
+   ]
+  },
+  "Q": {
+   "name": "Dancing Grenade", "kind": "active", "max_rank": 5,
+   "inputs": {"deaths_before": "榴弹命中当前目标之前，此前被它命中的目标中已死亡的次数（0–3）"},
+   "cast": {"targeting": "unit", "range": 550, "radius": 450, "speed": 1800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[7, 6.5, 6, 5.5, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([44, 69, 94, 119, 144] + [0.44, 0.515, 0.59, 0.665, 0.74] * AD + 0.6 * AP) * (1 + 0.35 * min(deaths_before, 3))"},
+      {"type": "special", "desc": "榴弹最多再弹跳到 3 个附近敌人（半径 450），优先最近且未被命中的敌人"}
+    ]}
+   ],
+   "derived": {
+    "Bonus Damage per Target Death": "基础伤害 × 35%，即 15.4/24.15/32.9/41.65/50.4 + 15.4–25.9% AD + 21% AP",
+    "Maximum Final Bounce Physical Damage": "前 3 个目标都死亡时第 4 击 = 基础伤害 × (1 + 3 × 35%) = × 2.05"
+   },
+   "assumptions": [
+    "每次死亡的 35% 增伤按加法叠加（由资料的最大值 = 基础 × 2.05 推出）",
+    "命中时间只算施法前摇 0.25 秒，没算飞行和弹跳时间；资料给了两个速度 1800 / 600，未说明各自含义，这里取 1800",
+    "施法前摇期间目标消失则技能取消且不进冷却，未建模"
+   ]
+  },
+  "W": {
+   "name": "Deadly Flourish", "kind": "active", "max_rank": 5,
+   "inputs": {"bonus_as": "额外攻击速度（小数）"},
+   "cast": {"targeting": "direction", "width": 90, "cast_time": 0.75,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.75, "if": "caught_out", "do": [
+      {"type": "cc", "kind": "root", "to": "first_hit", "duration": "[1.25, 1.5, 1.75, 2, 2.25]", "amount": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.14 + 0.4 * bonus_as", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[60, 95, 130, 165, 200] + 0.5 * AD"},
+      {"type": "damage", "dtype": "physical", "to": "minions_before_champion", "amount": "0.75 * ([60, 95, 130, 165, 200] + 0.5 * AD)"}
+    ]},
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "set", "name": "caught_out"}
+    ]}
+   ],
+   "derived": {"Minion Damage": "对小兵伤害 = 基础伤害 × 75%"},
+   "assumptions": [
+    "first_hit 指这一枪撞到的第一个敌方英雄；沿途的非英雄单位都会受伤，小兵为 75%",
+    "标记也会由友方英雄造成伤害或敌人触发莲花陷阱施加，这里只写了烬自己造成伤害的情况；只标记敌方英雄",
+    "资料没给射程数值",
+    "禁锢时长随技能等级变化，写在 cc 的 duration 里；校验器不检查 duration 字段，所以在 amount 里重复了一份",
+    "移速加成沿用被动的 14% + 每 1% 额外攻速 0.4%，持续 2 秒"
+   ]
+  },
+  "E": {
+   "name": "Captive Audience", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_by_other_trap": "目标是小兵，或在最近 1 秒内被另一个莲花陷阱打中过（1/0）"},
+   "cast": {"targeting": "location", "range": 750, "radius": 260, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[2, 2, 2, 2, 2]",
+            "charges": {"max": 2, "recharge": "[24, 21.5, 19, 16.5, 14]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "lotus_trap", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "lotus_trap"}
+    ]},
+    {"when": "after", "t": 1.25, "do": [
+      {"type": "status", "kind": "stealth", "to": "lotus_trap", "duration": 180}
+    ]},
+    {"when": "hit", "if": "lotus_trap", "do": [
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 4},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.35", "duration": 2},
+      {"type": "state", "op": "set", "name": "caught_out"},
+      {"type": "state", "op": "set", "name": "lotus_bloom"},
+      {"type": "state", "op": "clear", "name": "lotus_trap"}
+    ]},
+    {"when": "expire", "state": "lotus_bloom", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([20, 80, 140, 200, 260] + 1.2 * AD + 1.0 * AP) * (0.65 if hit_by_other_trap else 1)"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "spawn", "entity": "blooming_lotus_trap", "at": "target_corpse"},
+      {"type": "state", "op": "set", "name": "lotus_bloom"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "基础伤害 × 65%，即 13/52/91/130/169 + 78% AD + 65% AP"},
+   "assumptions": [
+    "冷却 2 秒是两次施放之间的间隔，真正的限制是充能时间 24/21.5/19/16.5/14 秒，最多 2 层",
+    "hit 事件表示敌人踩中陷阱使其绽放，时间取决于敌人，没有固定延迟",
+    "陷阱落地后 1 秒完成布置并隐形，这里从施法开始算 0.25 + 1 秒，没算飞行时间",
+    "击杀敌方英雄（不含分身）时在尸体上生成直接绽放的陷阱，不消耗充能；kill 事件未区分是否英雄",
+    "陷阱提供视野未单独写出"
+   ]
+  },
+  "R": {
+   "name": "Curtain Call", "kind": "channel", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 160, "angle": 60, "speed": 5000, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 105, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "curtain_call"},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E"], "duration": 10}
+    ]},
+    {"when": "recast", "if": "curtain_call and curtain_shots < 4", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([64, 128, 192] + 0.25 * AD) * (1 + 3 * (1 - t_hp_pct)) * (2 if curtain_shots >= 3 else 1)"},
+      {"type": "cc", "kind": "slow", "to": "first_champion_hit", "strength": "0.8", "duration": 0.5},
+      {"type": "status", "kind": "revealed", "to": "first_champion_hit", "duration": 2},
+      {"type": "vision", "duration": 0.5},
+      {"type": "lock", "what": ["R"], "duration": 1},
+      {"type": "state", "op": "add", "name": "curtain_shots", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "curtain_shots", "do": [
+      {"type": "state", "op": "clear", "name": "curtain_call"},
+      {"type": "state", "op": "clear", "name": "curtain_shots"}
+    ]},
+    {"when": "expire", "state": "curtain_call", "do": [
+      {"type": "state", "op": "clear", "name": "curtain_shots"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Physical Damage per Bullet": "目标生命值为 0 时增伤 300%，即最小伤害 × 4",
+    "Minimum Fourth Shot Damage": "第 4 发暴击，最小伤害 × 2",
+    "Maximum Fourth Shot Damage": "第 4 发暴击且增伤 300%，最小伤害 × 2 × 4"
+   },
+   "assumptions": [
+    "0%→300% 增伤按目标已损生命值比例线性增长",
+    "每发子弹在再次施放前摇 0.25 秒中的第 0.2 秒射出，事件里没写这个延迟",
+    "第 4 发的 (200% + 40%) 中 40% 是额外暴击伤害来源的加成，这里只按 200% 计算",
+    "子弹会伤害沿途敌人，撞到敌方英雄后停止；减速和显形只作用于该英雄",
+    "引导期间不能移动、攻击和用其他技能是我补的；资料没给射程数值",
+    "每次再次施放之间有 1 秒固定冷却，用 lock 表示"
+   ]
+  }
+ }
+}

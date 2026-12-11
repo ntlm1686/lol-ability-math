@@ -1,0 +1,190 @@
+{
+ "champion": "Gwen",
+ "state": {
+  "snippy": {"kind": "stack", "on": "self", "max": 4, "duration": 6, "desc": "普攻叠加的 Snippy 层数，Q 消耗后每层多剪一下"},
+  "mist": {"kind": "entity", "duration": 4, "desc": "W 的圣雾区域"},
+  "skip_buff": {"kind": "buff", "on": "self", "duration": 4, "desc": "E 冲刺后的普攻强化"},
+  "skip_first_attack": {"kind": "flag", "on": "self", "duration": 4, "desc": "E 强化期间的第一次普攻还没打出"},
+  "needle_stage": {"kind": "stack", "on": "self", "max": 3, "duration": 6, "desc": "R 已施放的次数（1 或 2），每次施放刷新 6 秒窗口"}
+ },
+ "abilities": {
+  "P": {
+   "name": "A Thousand Cuts", "kind": "passive",
+   "inputs": {"post_dmg": "这次被动伤害经魔抗减免后的实际数值", "target_is_champion": "目标是否为英雄", "target_is_minion": "目标是否为小兵", "target_is_monster": "目标是否为野怪", "center_or_needle": "这次技能命中是否是 Q 的中心区域或 R 的针"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "min((0.01 + 0.0055 * AP / 100) * t_max_hp, 5 + 0.1 * AP) if target_is_monster else (0.01 + 0.0055 * AP / 100) * t_max_hp"}
+    ]},
+    {"when": "attack_hit", "if": "target_is_minion and t_hp_pct < 0.4", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(8, 30)"}
+    ]},
+    {"when": "attack_hit", "if": "target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "min(0.5 * post_dmg, lerp_level(10, 25) + 0.065 * AP)"}
+    ]},
+    {"when": "ability_hit", "if": "center_or_needle and target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "min(0.5 * post_dmg, lerp_level(10, 25) + 0.065 * AP)"}
+    ]}
+   ],
+   "assumptions": ["10→25 和 8→30 随等级的变化按 1–18 级线性插值，资料没给具体曲线", "Q 中心和 R 的针附带的被动伤害直接写在 Q、R 的伤害式里，这里只写了它们触发的回复", "对建筑不造成被动伤害，未建模"]
+  },
+  "Q": {
+   "name": "Snip Snip!", "kind": "active", "max_rank": 5,
+   "inputs": {"in_center": "目标是否在剪刀的中心区域（1/0）"},
+   "cast": {"targeting": "direction", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[6.5, 5.75, 5, 4.25, 3.5]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "snippy", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.13, "desc": "第一剪", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "([10, 15, 20, 25, 30] + 0.02 * AP) * (1 - 0.5 * in_center) + in_center * (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "damage", "dtype": "true", "to": "enemies_in_cone", "amount": "0.5 * in_center * ([10, 15, 20, 25, 30] + 0.02 * AP)"}
+    ]},
+    {"when": "hit", "t": 0.23, "if": "snippy >= 4", "desc": "第 4 层 Snippy 的额外一剪", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "([10, 15, 20, 25, 30] + 0.02 * AP) * (1 - 0.5 * in_center) + in_center * (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "damage", "dtype": "true", "to": "enemies_in_cone", "amount": "0.5 * in_center * ([10, 15, 20, 25, 30] + 0.02 * AP)"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "snippy >= 3", "desc": "第 3 层 Snippy 的额外一剪", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "([10, 15, 20, 25, 30] + 0.02 * AP) * (1 - 0.5 * in_center) + in_center * (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "damage", "dtype": "true", "to": "enemies_in_cone", "amount": "0.5 * in_center * ([10, 15, 20, 25, 30] + 0.02 * AP)"}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "snippy >= 2", "desc": "第 2 层 Snippy 的额外一剪", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "([10, 15, 20, 25, 30] + 0.02 * AP) * (1 - 0.5 * in_center) + in_center * (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "damage", "dtype": "true", "to": "enemies_in_cone", "amount": "0.5 * in_center * ([10, 15, 20, 25, 30] + 0.02 * AP)"}
+    ]},
+    {"when": "hit", "t": 0.45, "if": "snippy >= 1", "desc": "第 1 层 Snippy 的额外一剪", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "([10, 15, 20, 25, 30] + 0.02 * AP) * (1 - 0.5 * in_center) + in_center * (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "damage", "dtype": "true", "to": "enemies_in_cone", "amount": "0.5 * in_center * ([10, 15, 20, 25, 30] + 0.02 * AP)"}
+    ]},
+    {"when": "hit", "t": 0.5, "desc": "最后一剪，伤害更高；并消耗所有 Snippy", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "([60, 85, 110, 135, 160] + 0.35 * AP) * (1 - 0.5 * in_center) + in_center * (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "damage", "dtype": "true", "to": "enemies_in_cone", "amount": "0.5 * in_center * ([60, 85, 110, 135, 160] + 0.35 * AP)"},
+      {"type": "state", "op": "clear", "name": "snippy"}
+    ]}
+   ],
+   "derived": {
+    "Minimum Damage": "0 层时共 2 剪：1 普通剪 + 最后一剪 = 70/100/130/160/190 + 37% AP",
+    "Minimum Center Damage": "同上，中心区域再加 2 次被动（2% + 1.1%/100AP 最大生命值）",
+    "Maximum Damage": "4 层时共 6 剪：5 普通剪 + 最后一剪 = 110/160/210/260/310 + 45% AP",
+    "Maximum Center Damage": "同上，中心区域再加 6 次被动（6% + 3.3%/100AP 最大生命值）"
+   },
+   "assumptions": [
+    "资料说额外的剪分别发生在 0.45、0.4、0.35、0.23 秒，没说哪一层对应哪个时间；这里假设第 1 层对应 0.45 秒，依次往前",
+    "中心区域“50% 伤害转为真实伤害”只转换剪的伤害本身，被动的最大生命值伤害仍是魔法伤害，这是我的理解",
+    "对小兵 75% 伤害、小兵低于 20% 生命直接处决，未建模",
+    "扇形的范围和角度资料没给"
+   ]
+  },
+  "W": {
+   "name": "Hallowed Mist", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 480, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[22, 21, 20, 19, 18]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "mist", "at": "self_position"},
+      {"type": "state", "op": "set", "name": "mist"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 4, "desc": "只对雾外的敌人不可选取；防御塔和野怪除外"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "22 + 0.07 * AP", "duration": 4},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "22 + 0.07 * AP", "duration": 4}
+    ]},
+    {"when": "recast", "if": "mist", "window": [0.5, 4], "desc": "手动再次施放，或格温试图离开区域时自动触发", "do": [
+      {"type": "move", "kind": "blink", "who": "mist", "to": "self_position"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 22/21/20/19/18，百科数据是 24/22.5/21/19.5/18",
+    "幽灵、不可选取和双抗只在格温处于雾中时生效，这里按整个 4 秒都在雾里处理",
+    "资料没说再次施放能用几次，也没说雾移动要多久；这里把雾的移动记成瞬间移到格温脚下",
+    "雾外野怪的攻击被完全抵消、雾外英雄射向格温的指向性投射物被摧毁，未建模"
+   ]
+  },
+  "E": {
+   "name": "Skip 'n Slash", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[35, 35, 35, 35, 35]"}, "cooldown": "[13, 12.5, 12, 11.5, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"},
+      {"type": "attack_reset"},
+      {"type": "state", "op": "set", "name": "skip_buff"},
+      {"type": "state", "op": "set", "name": "skip_first_attack"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.20, 0.35, 0.50, 0.65, 0.80]", "duration": 4},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "skip_buff", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[8, 11, 14, 17, 20] + 0.25 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "skip_first_attack", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "E", "amount": "0.5"},
+      {"type": "state", "op": "clear", "name": "skip_first_attack"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 13/12.5/12/11.5/11，百科数据是 12/11/10/9/8",
+    "资料给了两个距离 350/450 没说明区别，这里取 350 作为冲刺距离",
+    "强化在冲刺结束后才开始，冲刺耗时资料没给，这里记在施放瞬间",
+    "可以在其他技能施放期间使用，未建模"
+   ]
+  },
+  "R": {
+   "name": "Needlework", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 240, "speed": 1800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "desc": "第一次施放：1 根针", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.6", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "needle_stage", "amount": "1"}
+    ]},
+    {"when": "recast", "if": "needle_stage == 2", "t": 0.264, "window": [1, 6], "desc": "第三次施放的第 1 根针（共 5 根，施法时间 0.5 秒）", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.6", "duration": 1.5}
+    ]},
+    {"when": "recast", "if": "needle_stage == 2", "t": 0.33, "desc": "第三次施放的第 2 根针", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.25", "duration": 1.5}
+    ]},
+    {"when": "recast", "if": "needle_stage == 2", "t": 0.396, "desc": "第三次施放的第 3 根针", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.25", "duration": 1.5}
+    ]},
+    {"when": "recast", "if": "needle_stage == 2", "t": 0.462, "desc": "第三次施放的第 4 根针", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.25", "duration": 1.5}
+    ]},
+    {"when": "recast", "if": "needle_stage == 2", "t": 0.528, "desc": "第三次施放的第 5 根针；之后不能再施放", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.25", "duration": 1.5},
+      {"type": "state", "op": "clear", "name": "needle_stage"}
+    ]},
+    {"when": "recast", "if": "needle_stage == 1", "t": 0.264, "window": [1, 6], "desc": "第二次施放的第 1 根针（共 3 根，施法时间 0.5 秒）", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.6", "duration": 1.5}
+    ]},
+    {"when": "recast", "if": "needle_stage == 1", "t": 0.396, "desc": "第二次施放的第 2 根针（第 1 根之后 0.132 秒）", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.25", "duration": 1.5}
+    ]},
+    {"when": "recast", "if": "needle_stage == 1", "t": 0.495, "desc": "第二次施放的第 3 根针（第 1 根之后 0.231 秒）；窗口刷新为 6 秒", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[30, 60, 90] + 0.08 * AP + (0.01 + 0.0055 * AP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.25", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "needle_stage", "amount": "2"}
+    ]}
+   ],
+   "derived": {
+    "Second Cast Total Damage": "3 根针 × 单针伤害（含被动），即 90/180/270 + 24% AP + 3%(+1.65%/100AP) 最大生命值",
+    "Third Cast Total Damage": "5 根针 × 单针伤害（含被动）",
+    "Maximum Total Damage": "三次施放共 1 + 3 + 5 = 9 根针 × 单针伤害（含被动）"
+   },
+   "assumptions": [
+    "recast 事件里的 t 是从该次再次施放开始算的延迟（针的发射时间），没算针的飞行时间",
+    "两次施放之间 1 秒固定冷却、总窗口 6 秒，用 window [1, 6] 表示（相对上一次施放）",
+    "第三次施放的事件排在第二次前面，只是为了让阶段判断不在同一次再次施放里连续触发",
+    "“第一根之后的针对每个目标只减速 25%”的减速持续时间资料没单独给，按 1.5 秒处理",
+    "资料给的宽度是 240 到 30（逐渐变窄），这里记 240；射程资料没给",
+    "施法期间可以移动、施法中死亡则剩余的针不再发射，未建模"
+   ]
+  }
+ }
+}

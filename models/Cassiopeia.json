@@ -1,0 +1,101 @@
+{
+ "champion": "Cassiopeia",
+ "state": {
+  "noxious": {"kind": "mark", "on": "target", "duration": 3, "desc": "Q 的中毒"},
+  "miasma": {"kind": "entity", "duration": 5, "desc": "W 的毒云区域"},
+  "miasma_poison": {"kind": "mark", "on": "target", "duration": null, "desc": "站在 W 毒云里的敌人处于中毒状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Serpentine Grace", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "4 * level"},
+      {"type": "special", "desc": "卡西奥佩娅不能购买鞋类装备"}
+    ]}
+   ],
+   "assumptions": ["4→72 随等级：按 1–18 级线性变化正好是每级 4 点，所以写成 4 × 等级；资料没明确给曲线", "“诺克萨斯祝福”加成（额外 1→18，总计 5→90）是特定模式下的效果，未建模"]
+  },
+  "Q": {
+   "name": "Noxious Blast", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "命中了敌方英雄（1/0）"},
+   "cast": {"targeting": "location", "range": 850, "radius": 200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[3.5, 3.5, 3.5, 3.5, 3.5]"},
+   "events": [
+    {"when": "hit", "t": 0.65, "do": [
+      {"type": "state", "op": "set", "name": "noxious"}
+    ]},
+    {"when": "hit", "t": 0.65, "if": "hit_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 3, "note": "在 3 秒内逐渐衰减"}
+    ]},
+    {"when": "tick", "state": "noxious", "every": 0.429, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([75, 110, 145, 180, 215] + 0.65 * AP) / 7"}
+    ]}
+   ],
+   "derived": {"Magic Damage Per Tick": "总伤害 ÷ 7 跳：10.71/15.71/20.71/25.71/30.71 + 9.29% AP"},
+   "assumptions": ["爆炸时间 = 0.25 秒施法 + 0.4 秒延迟 = 0.65 秒；0.4 秒是否已含施法时间资料没说", "3 秒内每 0.429 秒一跳，共 7 跳，每跳为总伤害的 1/7（资料备注；实际每跳向下取整）", "移速加成的衰减曲线资料没给"]
+  },
+  "W": {
+   "name": "Miasma", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 700, "radius": 200, "speed": 3000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[24, 22, 20, 18, 16]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "miasma", "at": "target_location（7 团毒液排成弧形）"},
+      {"type": "state", "op": "set", "name": "miasma"}
+    ]},
+    {"when": "tick", "state": "miasma", "every": 0.263, "do": [
+      {"type": "state", "op": "set", "name": "miasma_poison"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([20, 25, 30, 35, 40] + 0.1 * AP) / 4"},
+      {"type": "cc", "kind": "ground", "to": "enemies_in_area", "duration": null},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.50, 0.60, 0.70, 0.80]", "duration": null, "note": "减速强度随毒云的持续时间逐渐衰减"}
+    ]},
+    {"when": "expire", "state": "miasma", "do": [
+      {"type": "state", "op": "clear", "name": "miasma_poison"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "每秒伤害 × 5 秒：100/125/150/175/200 + 50% AP（资料备注说实际只有 19 跳，略少于此）"},
+   "assumptions": ["每跳伤害 = 每秒伤害 ÷ 4（资料备注：每跳 5/6.25/7.5/8.75/10 + 2.5% AP）", "命中时间只算了 0.25 秒施法前摇，没算毒液飞行时间（速度 3000）", "缚地和减速只在敌人站在毒云里时持续，没有固定秒数；减速衰减到多少资料没给", "敌人离开毒云后中毒状态什么时候结束资料没说，这里只在毒云消失时清除"]
+  },
+  "E": {
+   "name": "Twin Fang", "kind": "active", "max_rank": 5,
+   "inputs": {"small_target": "目标是小兵或中小型野怪（1/0）"},
+   "cast": {"targeting": "unit", "range": 700, "speed": 2500, "cast_time": 0.125,
+            "cost": {"resource": "mana", "amount": "[45, 45, 45, 45, 45]"}, "cooldown": "[0.75, 0.75, 0.75, 0.75, 0.75]"},
+   "events": [
+    {"when": "hit", "t": 0.125, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "per_level([52, 56, 60, 64, 68, 72, 76, 80, 84, 88, 92, 96, 100, 104, 108, 112, 116, 120]) + 0.1 * AP"}
+    ]},
+    {"when": "hit", "t": 0.125, "if": "noxious or miasma_poison", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 40, 60, 80, 100] + 0.55 * AP"},
+      {"type": "heal", "to": "self", "amount": "[0.10, 0.115, 0.13, 0.145, 0.16] * AP * (0.25 if small_target else 1)"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "45"}
+    ]}
+   ],
+   "derived": {
+    "Total Enhanced Damage": "基础伤害 + 对中毒目标的额外伤害：52–120（随等级）+ 20/40/60/80/100，系数 10% + 55% = 65% AP",
+    "Reduced Heal": "治疗 × 25%（对小兵和中小型野怪减少 75%）：2.5/2.875/3.25/3.625/4% AP"
+   },
+   "assumptions": ["法力消耗用当前版本的 45，百科是 40", "基础伤害 52→120 用资料“强化总伤害”里给出的 18 级逐级数值", "命中时间只算了 0.125 秒施法前摇，没算飞行时间（速度 2500）", "这一击击杀目标时返还法力消耗"]
+  },
+  "R": {
+   "name": "Petrifying Gaze", "kind": "active", "max_rank": 3,
+   "inputs": {"facing": "敌人面朝卡西奥佩娅（1/0）"},
+   "cast": {"targeting": "direction", "radius": 850, "angle": 80, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[150, 250, 350] + 0.5 * AP"}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "facing", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_in_cone", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "not facing", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_cone", "strength": "0.4", "duration": 2}
+    ]}
+   ]
+  }
+ }
+}

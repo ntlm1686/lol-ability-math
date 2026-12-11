@@ -1,0 +1,93 @@
+{
+ "champion": "Chogath",
+ "state": {
+  "feast": {"kind": "accumulator", "on": "self", "desc": "盛宴层数（用 R 击杀获得；小兵和非史诗野怪最多提供 6 层）"},
+  "vorpal": {"kind": "stack", "on": "self", "max": 3, "duration": 6, "desc": "E 强化的普攻剩余次数"},
+  "scream_silence": {"kind": "timer", "on": "target", "duration": null, "desc": "W 的沉默计时，数值=持续秒数（随技能等级 1.6–2）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Carnivore", "kind": "passive",
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "heal", "to": "self", "amount": "lerp_level(18, 52)"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "lerp_level(4.72, 9.48)"}
+    ]}
+   ],
+   "assumptions": ["18→52 和 4.72→9.48 随等级的变化按 1–18 级线性插值，资料没给曲线", "这里的击杀指科加斯亲手杀死任意敌方单位，摧毁防御塔也算（资料备注）"]
+  },
+  "Q": {
+   "name": "Rupture", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 950, "radius": 250, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "vision", "duration": 0.627}
+    ]},
+    {"when": "hit", "t": 1.127, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 135, 190, 245, 300] + 1.0 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1}
+    ]},
+    {"when": "after", "t": 2.127, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.6", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["破裂时间 = 0.5 秒施法 + 0.627 秒延迟 = 1.127 秒（资料备注：延迟不含施法时间）", "减速在 1 秒击飞结束后才开始，所以写在 2.127 秒", "视野持续时间资料没给，按延迟期间 0.627 秒算"]
+  },
+  "W": {
+   "name": "Feral Scream", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "被命中的是敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "range": 650, "angle": 60, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[11, 10.5, 10, 9.5, 9]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[80, 130, 180, 230, 280] + 0.7 * AP"}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "target_is_champion", "do": [
+      {"type": "state", "op": "set", "name": "scream_silence", "amount": "[1.6, 1.7, 1.8, 1.9, 2]"},
+      {"type": "cc", "kind": "silence", "to": "enemies_in_cone", "duration": "[1.6, 1.7, 1.8, 1.9, 2]"}
+    ]}
+   ],
+   "assumptions": ["沉默持续时间随技能等级变化；检查程序不读 duration 字段，所以同一个列表也写进了 scream_silence 计时器的数值里", "沉默只对敌方英雄生效（迅捷蟹也会被沉默，未建模）"]
+  },
+  "E": {
+   "name": "Vorpal Spikes", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "width": "340–500（随体型）", "speed": 1475, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[8, 7, 6, 5, 4]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "vorpal", "amount": "3"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "vorpal >= 1", "do": [
+      {"type": "state", "op": "add", "name": "vorpal", "amount": "-1"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[20, 40, 60, 80, 100] + 0.3 * AP + ([0.025, 0.0285, 0.032, 0.0355, 0.039] + 0.005 * feast) * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 1.5, "note": "在 1.5 秒内逐渐衰减"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "3 次强化普攻的伤害之和：3 × (20/40/60/80/100 + 30% AP + 2.5–3.9%（每层盛宴 +0.5%）目标最大生命值)"},
+   "assumptions": ["尖刺在普攻出手时（on-attack）朝目标方向射出，这里放在 attack_hit；飞行时间（速度 1475）没算", "尖刺是一条直线范围，宽度 340–500 随科加斯体型变大", "按生命值计算的那部分伤害对野怪上限 200，未建模", "减速的衰减曲线资料没给", "模拟器里层数减到 0 时状态不会自动清除，条件用 vorpal >= 1 判断"]
+  },
+  "R": {
+   "name": "Feast", "kind": "active", "max_rank": 3,
+   "inputs": {"target_is_champion": "目标是英雄（1/0）"},
+   "cast": {"targeting": "unit", "range": "175 + min(2.5 * feast, 25)", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[80, 70, 60]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "[80, 120, 160] * feast"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "min([4.7, 6.2, 7.7] * feast, 75)"},
+      {"type": "buff", "stat": "size_pct", "to": "self", "amount": "min([0.06, 0.08, 0.10] * feast, 1.0)"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "([300, 475, 650] if target_is_champion else 1200) + 0.5 * AP + 0.1 * bHP"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "state", "op": "add", "name": "feast", "amount": "1"}
+    ]}
+   ],
+   "assumptions": ["施法距离每层 +2.5，10 层时最多 +25", "小兵和非史诗野怪最多只能提供 6 层，未写成条件", "额外生命值会反过来提高本技能里“10% 额外生命值”的伤害（资料备注：每层 +8/12/16 伤害）", "施法期间目标死亡或不可选中会取消且不进冷却，未建模"]
+  }
+ }
+}

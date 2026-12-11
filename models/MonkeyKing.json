@@ -1,0 +1,140 @@
+{
+ "champion": "MonkeyKing",
+ "state": {
+  "stone": {"kind": "stack", "on": "self", "max": 5, "duration": 5, "desc": "Strength of Stone 层数；持续时间结束后每秒掉一层"},
+  "crushing": {"kind": "flag", "on": "self", "duration": 5, "desc": "Q 强化的下一次普攻"},
+  "clone": {"kind": "entity", "duration": 3.25, "desc": "W 留在原地的分身，会自动普攻"},
+  "nimbus_as": {"kind": "buff", "on": "self", "duration": 5, "desc": "E 的攻速加成"},
+  "cyclone": {"kind": "buff", "on": "self", "duration": 2, "desc": "R 旋转中"},
+  "cyclone_second": {"kind": "timer", "on": "self", "duration": 8, "desc": "第一次 R 之后可以放第二次的窗口"},
+  "cyclone_knocked": {"kind": "mark", "on": "target", "duration": 8, "desc": "已被这一轮 R 击飞过，不会再被击飞"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Stone Skin", "kind": "passive",
+   "inputs": {"vs_champion_or_monster": "受到伤害的是敌方英雄或野怪（1/0）"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "lerp_level(6, 10) * (1 + stone)"},
+      {"type": "buff", "stat": "hp_regen_per_5s", "to": "self", "amount": "0.0035 * HP * (1 + stone)"}
+    ]},
+    {"when": "damage_dealt", "if": "vs_champion_or_monster", "do": [
+      {"type": "state", "op": "add", "name": "stone", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "护甲 6→10 按 1–18 级线性插值；5 层时共 6 倍，即 36→60 护甲、每 5 秒 2.1% 最大生命值，与资料一致",
+    "分身造成伤害也叠层；持续时间结束后每秒掉一层（而不是一次清空），事件里没有单独表示"
+   ]
+  },
+  "Q": {
+   "name": "Crushing Blow", "kind": "active", "max_rank": 5, "mimicked_by": ["clone"],
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "crushing"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "[135, 145, 155, 165, 175]", "duration": 5}
+    ]},
+    {"when": "attack_hit", "if": "crushing", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[20, 45, 70, 95, 120] + 0.55 * bAD"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-[0.10, 0.15, 0.20, 0.25, 0.30] * t_armor", "duration": 3},
+      {"type": "state", "op": "clear", "name": "crushing"}
+    ]},
+    {"when": "damage_dealt", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "0.5"}
+    ]}
+   ],
+   "assumptions": [
+    "额外攻击距离只对这一次强化普攻有效，这里写成持续到强化失效（最多 5 秒）",
+    "分身造成伤害同样减少 Q 冷却；Q 也重置分身的普攻计时",
+    "对建筑和守卫可触发但不减护甲，未建模"
+   ]
+  },
+  "W": {
+   "name": "Warrior Trickster", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 300, "speed": 900, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 55, 50, 45, 40]"}, "cooldown": "[22, 21, 20, 19, 18]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 1},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": 300, "speed": 900},
+      {"type": "spawn", "entity": "clone", "at": "cast_position"},
+      {"type": "state", "op": "set", "name": "clone"}
+    ]},
+    {"when": "custom", "desc": "分身的普攻命中（分身自动攻击，优先打悟空最后伤害的敌人）", "if": "clone", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[0.35, 0.40, 0.45, 0.50, 0.55] * AD"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 22/21/20/19/18，百科是 20/19/18/17/16",
+    "资料的射程 100 / 300 没说明区别，按冲刺距离 300 处理",
+    "分身所有输出伤害都乘 35–55%（包括它模仿的 Q 和 R），这里只把分身普攻写成事件，模仿关系用 Q、R 的 mimicked_by 表示",
+    "分身也获得 E 的攻速加成；防御塔一击杀死分身；普攻前摇结束时破隐，未建模"
+   ]
+  },
+  "E": {
+   "name": "Nimbus Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 625, "radius": 187.5, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[10, 9.25, 8.5, 7.75, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target（停在距目标 75 处）"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 110, 140, 170, 200] + 1.0 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "up_to_2_other_enemies_near_target", "amount": "[80, 110, 140, 170, 200] + 1.0 * AP"},
+      {"type": "state", "op": "set", "name": "nimbus_as"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "[0.35, 0.40, 0.45, 0.50, 0.55]", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "冲刺速度资料没给，命中时间 t 记 0",
+    "半径 187.5 理解为寻找另外两个目标的范围；AS_pct 表示百分比额外攻速"
+   ]
+  },
+  "R": {
+   "name": "Cyclone", "kind": "active", "max_rank": 3, "mimicked_by": ["clone"],
+   "cast": {"targeting": "self_area", "radius": 162.5, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 120, 110]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "cyclone"},
+      {"type": "state", "op": "set", "name": "cyclone_second"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 2},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.2", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0, "if": "not cyclone_knocked", "limit": "once_per_target", "do": [
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 0.6},
+      {"type": "state", "op": "set", "name": "cyclone_knocked"}
+    ]},
+    {"when": "tick", "state": "cyclone", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[0.01, 0.015, 0.02] * t_max_hp + 0.34375 * AD"}
+    ]},
+    {"when": "tick", "state": "cyclone", "every": 0.25, "if": "nimbus_as", "do": [
+      {"type": "state", "op": "set", "name": "nimbus_as"}
+    ]},
+    {"when": "recast", "if": "cyclone", "window": [0.5, 2], "do": [
+      {"type": "state", "op": "clear", "name": "cyclone"}
+    ]},
+    {"when": "recast", "if": "cyclone_second and not cyclone", "window": [1, 8], "limit": "once_per_cast", "do": [
+      {"type": "state", "op": "set", "name": "cyclone"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 2},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.2", "duration": 2}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "每跳伤害 × 8 跳（2 秒 ÷ 0.25 秒）：8/12/16% 目标最大生命值 + 275% AD",
+    "Maximum Total Physical Damage": "两次施放共 16 跳：16/24/32% 目标最大生命值 + 550% AD"
+   },
+   "assumptions": [
+    "冷却用当前版本的 130/120/110，百科是 130/110/90",
+    "击飞在本体或分身第一次打中该目标时触发，两次施放合计每个目标只击飞一次，用 cyclone_knocked 标记（持续时间按第二次施放窗口 8 秒填）",
+    "第二次施放：第一次结束 1 秒后、且在第一次施放后 8 秒内，这里把窗口近似写成 [1, 8]",
+    "施放其他基础技能会打断旋转；旋转期间攻击距离降低；对野怪每秒伤害上限 200/400/600（按等级），未建模",
+    "MS_pct 表示百分比移速"
+   ]
+  }
+ }
+}

@@ -1,0 +1,107 @@
+{
+ "champion": "Janna",
+ "state": {
+  "gale": {"kind": "entity", "duration": 3, "desc": "Q 召出的旋风，原地蓄力最多 3 秒"},
+  "eye_shield": {"kind": "buff", "on": "ally", "duration": 4, "desc": "E 的护盾还在（护盾存在期间目标获得额外攻击力）"},
+  "monsoon": {"kind": "buff", "on": "self", "duration": 3, "desc": "R 的引导期，最多 3 秒"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Tailwind", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "MS", "to": "nearby_allied_champions_facing_self", "amount": "0.06"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.3 * b_MS"}
+    ]}
+   ],
+   "assumptions": ["移速加成只给附近（资料 radius 1200）且面朝迦娜方向的友方英雄", "b_MS 指迦娜的额外移动速度；W 的同样加成直接写在 W 的伤害式里"]
+  },
+  "Q": {
+   "name": "Howling Gale", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_seconds": "释放时旋风已经蓄力的秒数（0–3）"},
+   "cast": {"targeting": "direction", "width": 240, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[90, 95, 100, 105, 110]"}, "cooldown": "[14, 14, 14, 14, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "gale", "at": "self_position"},
+      {"type": "state", "op": "set", "name": "gale"}
+    ]},
+    {"when": "recast", "if": "gale", "desc": "放出旋风，沿施放时选定的方向飞行 1.25 秒", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[55, 90, 125, 160, 195] + 0.5 * AP + floor(min(charge_seconds, 3)) * ([10, 15, 20, 25, 30] + 0.1 * AP)"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": "0.5 + (1.25 - 0.5) * floor(min(charge_seconds, 3)) / 3"},
+      {"type": "state", "op": "clear", "name": "gale"}
+    ]},
+    {"when": "expire", "state": "gale", "desc": "蓄满 3 秒自动放出", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[55, 90, 125, 160, 195] + 0.5 * AP + 3 * ([10, 15, 20, 25, 30] + 0.1 * AP)"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 1.25}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "最小伤害 + 3 秒 × 每秒加成 = 85/135/185/235/285 + 80% AP"},
+   "assumptions": [
+    "伤害和击飞时间每蓄满 1 秒提高一档；击飞时间 0.5→1.25 秒按每秒 0.25 秒线性增加是我补的",
+    "旋风飞行 1.25 秒，命中时间取决于敌人位置，没有给具体秒数；射程和速度（880→1408）随蓄力增加，具体射程资料没给",
+    "蓄力中的旋风不会影响站在上面的敌人"
+   ]
+  },
+  "W": {
+   "name": "Zephyr", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 550, "speed": 1600, "cast_time": 0.245,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "status", "kind": "ghost", "to": "self"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.06, 0.07, 0.08, 0.09, 0.10] + 0.02 * AP / 100"}
+    ]},
+    {"when": "hit", "t": 0.245, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[55, 85, 115, 145, 175] + 0.5 * AP + 0.3 * b_MS"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "min([0.20, 0.24, 0.28, 0.32, 0.36] + 0.06 * AP / 100, 0.99)", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了施法前摇 0.245 秒，没算飞行时间（速度 1600）", "资料没说被动在技能冷却期间是否失效，这里按一直生效处理", "施法期间目标死亡、不可选取或离开视野则技能取消且不进冷却，未建模"]
+  },
+  "E": {
+   "name": "Eye of the Storm", "kind": "active", "max_rank": 5,
+   "inputs": {"cc_on_champion": "这次技能是否减速或击飞了至少一个敌方英雄"},
+   "cast": {"targeting": "unit", "range": 800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "ability_hit", "if": "cc_on_champion", "limit": "once_per_cast", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "E", "amount": "0.2"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "ally", "amount": "[80, 120, 160, 200, 240] + 0.55 * AP", "duration": 4},
+      {"type": "state", "op": "set", "name": "eye_shield"},
+      {"type": "buff", "stat": "AD", "to": "ally", "amount": "[10, 15, 20, 25, 30] + 0.1 * AP", "duration": 4}
+    ]}
+   ],
+   "assumptions": [
+    "目标可以是友方英雄、友方防御塔或迦娜自己，这里统一写成 ally",
+    "攻击力加成只在护盾还在时有效，护盾被打破就提前结束，这里按 4 秒写",
+    "资料写“返还 E 冷却的 20%”，没说是总冷却还是剩余冷却，这里用 reduce_pct 0.2 表示"
+   ]
+  },
+  "R": {
+   "name": "Monsoon", "kind": "channel", "max_rank": 3,
+   "inputs": {"proximity": "敌人离迦娜的接近程度比例（0–1），越近被推得越远"},
+   "cast": {"targeting": "self_area", "radius": 700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 115, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": "875 * proximity", "duration": 0.5},
+      {"type": "state", "op": "set", "name": "monsoon"}
+    ]},
+    {"when": "tick", "state": "monsoon", "every": 0.25, "do": [
+      {"type": "heal", "to": "self", "amount": "[25, 37.5, 50] + 0.125 * AP"},
+      {"type": "heal", "to": "allies_in_area", "amount": "[25, 37.5, 50] + 0.125 * AP"}
+    ]}
+   ],
+   "derived": {"Total Heal": "3 秒内每 0.25 秒一跳，共 12 跳 × 每跳治疗 = 300/450/600 + 150% AP"},
+   "assumptions": [
+    "击退距离“最多 875，取决于接近程度”，按越近推得越远、线性处理是我补的；不能推过地形",
+    "引导会被移动、攻击、施放技能和控制打断，打断后治疗停止，未建模"
+   ]
+  }
+ }
+}

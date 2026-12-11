@@ -1,0 +1,139 @@
+{
+ "champion": "Taric",
+ "state": {
+  "bravado": {"kind": "stack", "on": "self", "max": 2, "duration": 5, "desc": "施放技能后剩余的强化普攻次数；第一次强化普攻会刷新 5 秒"},
+  "q_charges": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "Q 的充能层数，上限等于 Q 的等级"},
+  "q_stock": {"kind": "timer", "on": "self", "duration": null, "desc": "Q 学会后一直存在的充能计时"},
+  "bastion": {"kind": "entity", "duration": null, "desc": "W 绑定的友军；链接存在时塔里克的技能会在该友军身上复制一份"},
+  "star": {"kind": "timer", "on": "self", "duration": 2.5, "desc": "R 的星辰下落过程"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Bravado", "kind": "passive",
+   "events": [
+    {"when": "always", "if": "bravado >= 1", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "1.0", "desc": "强化普攻获得 100% 总攻击速度"}
+    ]},
+    {"when": "attack_hit", "if": "bravado >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(25, 93) + 0.15 * b_armor"},
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "min(1 + ability_haste / 100, 2)"},
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "min(1 + ability_haste / 100, 2)"},
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "min(1 + ability_haste / 100, 2)"},
+      {"type": "state", "op": "add", "name": "q_charges", "amount": "1"},
+      {"type": "state", "op": "add", "name": "bravado", "amount": "0 - 1"}
+    ]}
+   ],
+   "assumptions": [
+    "“施放技能后获得两次强化普攻”写在 Q/W/E/R 各自的施放事件里（把 bravado 设为 2）",
+    "25→93 随等级按 1–18 级线性插值，资料没给曲线",
+    "冷却缩减 1→2 秒“取决于技能急速”，资料没给公式；这里假设为 1 + 技能急速/100、上限 2 秒",
+    "强化普攻给 Q 一层充能（资料写在 Q 里），实际受 Q 最大充能数限制",
+    "bravado 减到 0 后状态仍在计时但不再有效果；add 同时刷新 5 秒持续时间，对应“第一次攻击刷新持续时间”",
+    "额外伤害对建筑无效，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Starlight's Touch", "kind": "active", "max_rank": 5, "mimicked_by": ["bastion"],
+   "cast": {"targeting": "self_area", "radius": 325, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[3, 3, 3, 3, 3]",
+            "charges": {"max": "[1, 2, 3, 4, 5]", "recharge": "[15, 15, 15, 15, 15]"}},
+   "events": [
+    {"when": "tick", "state": "q_stock", "every": 15, "if": "q_charges < [1, 2, 3, 4, 5]", "do": [
+      {"type": "state", "op": "add", "name": "q_charges", "amount": "1"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "bravado", "amount": "2"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "heal", "to": "self", "amount": "min(q_charges, [1, 2, 3, 4, 5]) * (25 + 0.15 * AP + 0.01 * HP)"},
+      {"type": "heal", "to": "allies_in_area", "amount": "min(q_charges, [1, 2, 3, 4, 5]) * (25 + 0.15 * AP + 0.01 * HP)"},
+      {"type": "state", "op": "set", "name": "q_charges", "amount": "0"}
+    ]}
+   ],
+   "assumptions": [
+    "充能时间取数据里的 recharge 15 秒，正文只写“周期性”；是否受技能急速影响资料没说",
+    "治疗在 0.25 秒施法时间结束时生效，施放会用掉全部充能",
+    "5 层时最多回复 125 + 75% 法强 + 5% 最大生命，即单层数值 × 5",
+    "绑定的友军周围也会放出一次治疗，同一单位不叠加"
+   ]
+  },
+  "W": {
+   "name": "Bastion", "kind": "active", "max_rank": 5,
+   "inputs": {"self_cast": "对自己施放"},
+   "cast": {"targeting": "unit", "range": 800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[15, 15, 15, 15, 15]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[0.06, 0.07, 0.08, 0.09, 0.10] * armor"}
+    ]},
+    {"when": "always", "if": "bastion", "do": [
+      {"type": "buff", "stat": "armor", "to": "ally", "amount": "[0.06, 0.07, 0.08, 0.09, 0.10] * armor"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "bravado", "amount": "2"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "shield", "to": "self", "amount": "[0.07, 0.08, 0.09, 0.10, 0.11] * HP", "duration": 2.5}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not self_cast", "do": [
+      {"type": "spawn", "entity": "bastion", "at": "ally"},
+      {"type": "state", "op": "set", "name": "bastion"},
+      {"type": "shield", "to": "ally", "amount": "[0.07, 0.08, 0.09, 0.10, 0.11] * t_max_hp", "duration": 2.5}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "self_cast and bastion", "do": [
+      {"type": "shield", "to": "ally", "amount": "[0.07, 0.08, 0.09, 0.10, 0.11] * t_max_hp", "duration": 2.5}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "self_cast and not bastion", "do": [
+      {"type": "spawn", "entity": "bastion", "at": "nearest_ally"},
+      {"type": "state", "op": "set", "name": "bastion"}
+    ]}
+   ],
+   "assumptions": [
+    "护盾按“被盾者自己的最大生命”计算：塔里克用 HP，友军用 t_max_hp（这里的 t_ 指 W 的友方目标）",
+    "护甲加成按塔里克自己的护甲百分比计算，链接存在时友军获得同样数值",
+    "链接的最大距离和断开条件资料没给；一次只能绑定一名友军，新目标覆盖旧目标",
+    "未绑定时对自己施放会绑定最近的友军，这种情况下友军是否得到护盾资料没说，这里按不给",
+    "护盾在 0.25 秒施法时间结束时生效"
+   ]
+  },
+  "E": {
+   "name": "Dazzle", "kind": "active", "max_rank": 5, "mimicked_by": ["bastion"],
+   "cast": {"targeting": "direction", "width": 140, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "bravado", "amount": "2"},
+      {"type": "status", "kind": "ghost", "to": "nearby_units", "duration": 1}
+    ]},
+    {"when": "hit", "t": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[90, 130, 170, 210, 250] + 0.5 * AP + 0.5 * b_armor"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "光束长度（射程）资料没给",
+    "1 秒蓄力期间塔里克可以移动；光束方向在施放时确定",
+    "绑定的友军身上会同时放出一道，同一敌人不重复受效果"
+   ]
+  },
+  "R": {
+   "name": "Cosmic Radiance", "kind": "active", "max_rank": 3, "mimicked_by": ["bastion"],
+   "cast": {"targeting": "self_area", "radius": 400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[180, 150, 120]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "bravado", "amount": "2"},
+      {"type": "state", "op": "set", "name": "star"}
+    ]},
+    {"when": "expire", "state": "star", "do": [
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 2.5},
+      {"type": "status", "kind": "invulnerable", "to": "allies_in_area", "duration": 2.5}
+    ]}
+   ],
+   "assumptions": [
+    "2.5 秒下落时间从施放开始算，资料没说是否包含 0.25 秒施法时间",
+    "对不可选取的友军无效，未建模"
+   ]
+  }
+ }
+}

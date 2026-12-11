@@ -1,0 +1,213 @@
+{
+ "champion": "Sion",
+ "state": {
+  "reanimating": {"kind": "timer", "on": "self", "duration": 1.5, "desc": "受到致命伤害后的 1.5 秒凝滞"},
+  "glory": {"kind": "buff", "on": "self", "duration": 60, "desc": "被动的亡者狂暴状态，最长 60 秒"},
+  "glory_ticks": {"kind": "accumulator", "on": "self", "desc": "狂暴状态下已经发生的生命流失次数"},
+  "q_charge": {"kind": "timer", "on": "self", "duration": 2, "desc": "Q 蓄力中"},
+  "soul_shield": {"kind": "buff", "on": "self", "duration": 6, "desc": "W 的护盾"},
+  "onslaught": {"kind": "timer", "on": "self", "duration": 8, "desc": "R 冲锋中"},
+  "onslaught_leap": {"kind": "timer", "on": "self", "duration": 0.55, "desc": "R 结束时向前跃出 300 码，0.55 秒后落地"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Glory in Death", "kind": "passive",
+   "inputs": {"fatal": "这次伤害是否致命（1/0）"},
+   "events": [
+    {"when": "damage_taken", "if": "fatal and not glory", "do": [
+      {"type": "status", "kind": "stasis", "to": "self", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "reanimating"}
+    ]},
+    {"when": "expire", "state": "reanimating", "do": [
+      {"type": "heal", "to": "self", "amount": "1.0 * HP"},
+      {"type": "state", "op": "set", "name": "glory"},
+      {"type": "state", "op": "set", "name": "glory_ticks", "amount": "0"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "1.75", "mode": "set"},
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "1.0"},
+      {"type": "status", "kind": "ghost", "to": "self"},
+      {"type": "status", "kind": "healing_immune", "to": "self"},
+      {"type": "lock", "what": ["Q", "W", "E", "R"], "duration": null}
+    ]},
+    {"when": "tick", "state": "glory", "every": 0.264, "do": [
+      {"type": "resource", "op": "spend", "resource": "health", "amount": "lerp_level(2.3, 24.4) * (1 + 0.7 * glory_ticks)"},
+      {"type": "state", "op": "accumulate", "name": "glory_ticks", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "glory", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.1 * t_max_hp"}
+    ]}
+   ],
+   "assumptions": [
+    "生命流失 2.3→24.4 按 1–18 级线性插值；每跳比上一跳多基础值的 70%（即 1.61→17.08）",
+    "攻速固定为 1.75（下限和上限都是 1.75），用 mode=set 表示",
+    "healing_immune 表示生命回复和除生命偷取外的一切治疗都无效",
+    "狂暴状态下只能移动、普攻、用装备主动，所有技能被替换为一次 Death Surge（P2）",
+    "对非英雄的附加伤害上限 75、对建筑伤害降为 40% 未建模；生命耗尽后真正死亡未写事件"
+   ]
+  },
+  "P2": {
+   "name": "Death Surge", "kind": "active",
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "none", "amount": "0"}, "cooldown": "100"},
+   "events": [
+    {"when": "cast", "if": "glory", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.67", "duration": 2.376, "decaying": true}
+    ]}
+   ],
+   "assumptions": [
+    "只能在被动的狂暴状态下施放，任意技能键都可以，且共用冷却；冷却 100 秒取自资料的 cd 栏，死亡时重置（未建模）",
+    "移速加成在 2.376 秒内衰减到 0，衰减曲线未建模；加速在短暂延迟后才生效，延迟资料没给数值"
+   ]
+  },
+  "Q": {
+   "name": "Decimating Smash", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "蓄力时间，0–2 秒", "is_monster": "目标是否为野怪（1/0）", "is_minion": "目标是否为小兵（1/0）"},
+   "cast": {"targeting": "direction", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[45, 45, 45, 45, 45]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "q_charge"}
+    ]},
+    {"when": "recast", "if": "q_charge", "do": [
+      {"type": "state", "op": "clear", "name": "q_charge"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([40, 60, 80, 100, 120] * (1 + [1.25, 1.5833, 1.75, 1.85, 1.9167] * floor(charge_time / 0.25) / 8) + [0.40, 0.50, 0.60, 0.70, 0.80] * AD * (1 + 2.0 * floor(charge_time / 0.25) / 8)) * (1.5 if is_monster else (0.6 if is_minion else 1))"},
+      {"type": "lock", "what": ["move", "attack", "E", "R"], "duration": 0.25}
+    ]},
+    {"when": "recast", "if": "charge_time < 1", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.5", "duration": 0.25}
+    ]},
+    {"when": "recast", "if": "charge_time >= 1", "do": [
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": "0.5 + 0.5 * (charge_time - 1)"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "1.25 + 1.0 * (charge_time - 1)"}
+    ]},
+    {"when": "custom", "desc": "蓄力被打断", "if": "q_charge", "do": [
+      {"type": "state", "op": "clear", "name": "q_charge"},
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "2"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Physical Damage": "蓄满 2 秒：基础伤害 × (1 + 最大基础增幅)，AD 加成 × (1 + 200%)，即 90/155/220/285/350 + 120/150/180/210/240% AD",
+    "Minimum Monster Damage": "最小伤害 × 150%",
+    "Maximum Monster Damage": "最大伤害 × 150%",
+    "Minimum Minion Damage": "最小伤害 × 60%",
+    "Maximum Minion Damage": "最大伤害 × 60%"
+   },
+   "assumptions": [
+    "伤害每 0.25 秒提升一次，2 秒共 8 档；假设每档等量递增（基础伤害增幅和 200% 加成增幅都除以 8）",
+    "蓄满 2 秒会自动释放，等同于 charge_time = 2 的再次施放，没有单独写事件",
+    "击飞 0.5→1 秒、眩晕 1.25→2.25 秒随蓄力时间变化，假设在蓄力 1 秒到 2 秒之间线性增长；眩晕与击飞的先后关系资料没说明",
+    "蓄力不足 1 秒时只减速 50% 持续 0.25 秒，不击飞不眩晕",
+    "射程和范围随蓄力增大，资料的 cast 数据没给具体数值，未写入",
+    "释放后 0.25 秒内不能行动（W 仍可施放）"
+   ]
+  },
+  "W": {
+   "name": "Soul Furnace", "kind": "active", "max_rank": 5,
+   "inputs": {"big_kill": "击杀的是否为大型单位或参与击杀敌方英雄（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 525, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[75, 80, 85, 90, 95]"}, "cooldown": "[15, 14, 13, 12, 11]"},
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "15 if big_kill else 4", "stacking": true}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "self", "amount": "[60, 75, 90, 105, 120] + 0.4 * AP + [0.08, 0.10, 0.12, 0.14, 0.16] * HP", "duration": 6},
+      {"type": "state", "op": "set", "name": "soul_shield"}
+    ]},
+    {"when": "recast", "if": "soul_shield", "window": [3, 6], "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[40, 65, 90, 115, 140] + 0.4 * AP + 0.14 * t_max_hp"},
+      {"type": "state", "op": "clear", "name": "soul_shield"}
+    ]},
+    {"when": "expire", "state": "soul_shield", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[40, 65, 90, 115, 140] + 0.4 * AP + 0.14 * t_max_hp"}
+    ]}
+   ],
+   "assumptions": [
+    "法力消耗用当前版本的 75/80/85/90/95，百科写的是 65/70/75/80/85",
+    "击杀获得的额外生命永久叠加，用 stacking 标注",
+    "6 秒到期时若护盾还在会自动引爆；护盾提前被打破则不能引爆，soul_shield 状态应随护盾破裂而清除（未写事件）",
+    "对小兵和野怪的伤害上限 400 未建模；冷却从护盾结束时开始计算未建模"
+   ]
+  },
+  "E": {
+   "name": "Roar of the Slayer", "kind": "active", "max_rank": 5,
+   "inputs": {"is_small_unit": "首个命中的目标是否为小兵或非史诗野怪（1/0）"},
+   "cast": {"targeting": "direction", "width": 160, "radius": 130, "speed": 1800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[35, 40, 45, 50, 55]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[65, 100, 135, 170, 205] + 0.55 * AP"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 2.5},
+      {"type": "buff", "stat": "armor", "to": "first_hit", "amount": "-0.2 * t_armor", "duration": 4}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "is_small_unit", "do": [
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 0.75},
+      {"type": "move", "kind": "knockback", "who": "first_hit", "distance": 1350},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "[65, 100, 135, 170, 205] + 0.55 * AP"},
+      {"type": "cc", "kind": "slow", "to": "others_hit", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 2.5},
+      {"type": "buff", "stat": "armor", "to": "others_hit", "amount": "-0.2 * t_armor", "duration": 4},
+      {"type": "vision", "duration": null}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算了施法前摇 0.25 秒，没算飞行时间；射程资料未给，radius 130 的含义资料未说明",
+    "被击退的小兵/野怪最多飞 1350 码、不能穿墙，沿途经过的敌人（others_hit）受到同样的伤害、减速和减甲",
+    "沿途视野的持续时间资料只说“短暂”"
+   ]
+  },
+  "R": {
+   "name": "Unstoppable Onslaught", "kind": "channel", "max_rank": 3,
+   "inputs": {"charge_ratio": "冲锋时间带来的加成比例，0（刚起步）到 1（达到上限）"},
+   "cast": {"targeting": "direction", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 100, 60]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "onslaught"},
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": 8},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 8}
+    ]},
+    {"when": "tick", "state": "onslaught", "every": 0.1, "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "40", "stacking": true, "cap_total": 950}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_passed", "amount": "[150, 300, 450] * (1 + 1.6667 * charge_ratio) + 0.4 * bAD * (1 + 1.0 * charge_ratio)"}
+    ]},
+    {"when": "recast", "if": "onslaught", "window": [0.4, 8], "do": [
+      {"type": "state", "op": "clear", "name": "onslaught"},
+      {"type": "move", "kind": "dash", "who": "self", "distance": 300, "duration": 0.55},
+      {"type": "state", "op": "set", "name": "onslaught_leap"}
+    ]},
+    {"when": "expire", "state": "onslaught", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 300, "duration": 0.55},
+      {"type": "state", "op": "set", "name": "onslaught_leap"}
+    ]},
+    {"when": "expire", "state": "onslaught_leap", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[150, 300, 450] * (1 + 1.6667 * charge_ratio) + 0.4 * bAD * (1 + 1.0 * charge_ratio)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50]", "duration": 3},
+      {"type": "move", "kind": "pull", "who": "enemies_in_inner", "to": "self", "duration": 0.5},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_inner", "duration": "0.25 + 1.5 * charge_ratio"}
+    ]},
+    {"when": "custom", "desc": "冲锋途中撞到敌方英雄：立即停下并猛击地面（不经过 300 码跳跃）", "if": "onslaught", "do": [
+      {"type": "state", "op": "clear", "name": "onslaught"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[150, 300, 450] * (1 + 1.6667 * charge_ratio) + 0.4 * bAD * (1 + 1.0 * charge_ratio)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50]", "duration": 3},
+      {"type": "move", "kind": "pull", "who": "enemies_in_inner", "to": "self", "duration": 0.5},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_inner", "duration": "0.25 + 1.5 * charge_ratio"}
+    ]},
+    {"when": "custom", "desc": "冲锋途中撞到地形：立即停下并猛击地面，赛恩自己被眩晕", "if": "onslaught", "do": [
+      {"type": "state", "op": "clear", "name": "onslaught"},
+      {"type": "cc", "kind": "stun", "to": "self", "duration": 0.5},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[150, 300, 450] * (1 + 1.6667 * charge_ratio) + 0.4 * bAD * (1 + 1.0 * charge_ratio)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50]", "duration": 3}
+    ]}
+   ],
+   "derived": {"Maximum Physical Damage": "charge_ratio = 1 时：基础伤害 × (1 + 166.67%)，额外AD 加成 × (1 + 100%)，即 400/800/1200 + 80% 额外AD"},
+   "assumptions": [
+    "伤害增幅（基础 0%–166.67%、加成 0%–100%）和眩晕 0.25–1.75 秒都随冲锋时间变化，资料没说多久达到上限，用 charge_ratio 输入表示并假设线性",
+    "移速每 0.1 秒 +40，总移速上限 950；起步前的“短暂延迟”资料没给数值",
+    "unstoppable 表示免疫控制；冲锋期间只能缓慢转向",
+    "hit 事件表示冲锋途中撞到的敌人（enemies_passed）受到伤害，没有固定时间点",
+    "撞到地形时的猛击不拉拽、不眩晕敌人（依据资料备注）；猛击范围和内圈半径资料未给",
+    "拉拽后“短暂延迟”才眩晕，延迟数值资料未给；猛击对防御塔也有效未建模"
+   ]
+  }
+ }
+}

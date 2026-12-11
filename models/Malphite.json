@@ -1,0 +1,107 @@
+{
+ "champion": "Malphite",
+ "state": {
+  "granite": {"kind": "flag", "on": "self", "duration": null, "desc": "被动护盾存在中（直到被打破）"},
+  "granite_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动护盾的刷新计时，值 = 需要多少秒不受伤害（随等级 8/7/6 秒），受到伤害会重置"},
+  "thunderclap": {"kind": "flag", "on": "self", "duration": 6, "desc": "W 强化的下一次普攻"},
+  "aftershock": {"kind": "buff", "on": "self", "duration": 5, "desc": "W 之后 5 秒内普攻附带锥形溅射"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Granite Shield", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "size_pct", "to": "self", "amount": "min(0.08 * armor / 100, 0.35)"}
+    ]},
+    {"when": "damage_taken", "do": [
+      {"type": "state", "op": "set", "name": "granite_cd", "amount": "by_level([[1, 8], [7, 7], [13, 6]])"}
+    ]},
+    {"when": "expire", "state": "granite_cd", "do": [
+      {"type": "shield", "to": "self", "amount": "0.1 * HP", "duration": null},
+      {"type": "state", "op": "set", "name": "granite"}
+    ]},
+    {"when": "custom", "desc": "被动护盾被伤害打破", "do": [
+      {"type": "state", "op": "clear", "name": "granite"}
+    ]}
+   ],
+   "assumptions": ["体型加成 = 总护甲的 8%（单位是百分比），上限 35%（437.5 护甲时达到）；不计 W 的护甲加成、护甲为负时变成缩小，未建模",
+                   "正文只说“几秒不受伤害后刷新”，8/7/6 秒取自资料的冷却字段；它只说按等级变化，1/7/13 级这三个分界点是我补的",
+                   "计时状态 granite_cd 的时长随等级变化，用 state 的 amount 表示秒数；被护盾吸收的伤害不会重置计时（备注），未建模",
+                   "开局默认带着护盾；格式里没有“护盾被打破”的触发器，用 custom 表示"]
+  },
+  "Q": {
+   "name": "Seismic Shard", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 625, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[70, 120, 170, 220, 270] + 0.6 * AP"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 3},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40] * t_MS", "duration": 3}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了 0.25 秒前摇，没算飞行时间",
+                   "墨菲特获得的移速 = 目标因这次减速实际损失的移速；这里按 减速比例 × 目标当前移速 计算，目标已被减速或有减速抗性时实际更少"]
+  },
+  "W": {
+   "name": "Thunderclap", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[0.10, 0.15, 0.20, 0.25, 0.30] * armor * (3 if granite else 1)"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "thunderclap"},
+      {"type": "state", "op": "set", "name": "aftershock"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "thunderclap", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[30, 40, 50, 60, 70] + 0.2 * AP + 0.15 * armor"},
+      {"type": "state", "op": "clear", "name": "thunderclap"}
+    ]},
+    {"when": "attack_hit", "if": "aftershock", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[15, 25, 35, 45, 55] + 0.3 * AP + 0.15 * armor"}
+    ]}
+   ],
+   "derived": {"Increased Bonus Armor": "被动护盾存在时护甲加成变为 3 倍：10%×3=30% … 30%×3=90%"},
+   "assumptions": ["被动的护甲加成按百分比乘在护甲上；表达式里的 armor 指加成之前的护甲",
+                   "强化普攻的前摇不可取消，期间不能施放 Q 和 E，未建模",
+                   "锥形溅射朝目标方向、从墨菲特位置开始，角度和长度资料没给；普攻目标如果在锥形范围外则不受这段伤害",
+                   "强化的那一次普攻也会触发锥形溅射（备注）"]
+  },
+  "E": {
+   "name": "Ground Slam", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 400, "cast_time": 0.2419,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.2419, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 110, 150, 190, 230] + 0.6 * AP + 0.4 * armor"},
+      {"type": "buff", "stat": "AS", "to": "enemies_in_area", "amount": "-[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 3}
+    ]}
+   ],
+   "assumptions": ["消耗用当前版本的 50/55/60/65/70，百科写的是各级 50",
+                   "“致残”（cripple）是降低攻速，这里写成负的攻速 buff；与其他攻速降低效果乘算"]
+  },
+  "R": {
+   "name": "Unstoppable Force", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 1000, "radius": 325, "speed": "1500 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 115, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": "1500 + 1.0 * MS"},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": null}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 300, 400] + 0.9 * AP"},
+      {"type": "move", "kind": "knockup", "who": "enemies_in_area", "duration": 1.5},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 130/115/100，百科写的是 130/105/80",
+                   "伤害在冲刺到达时结算，冲刺时间 = 距离 ÷ (1500 + 移速)，没有固定值，所以 hit 没有写 t；免疫位移持续到冲刺结束",
+                   "冲刺中死亡则技能取消；冲刺被打断（未死亡）则在停下的位置生效，未建模"]
+  }
+ }
+}

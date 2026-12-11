@@ -1,0 +1,464 @@
+{
+ "champion": "Quinn",
+ "state": {
+  "vulnerable": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 4,
+   "desc": "易损标记：目标被揭示，Quinn 的下一次普攻消耗它造成额外伤害"
+  },
+  "harrier_cd": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "Valor 自动标记的冷却：8 × 0.99^(暴击率%) 秒"
+  },
+  "harrier_proc": {
+   "kind": "flag",
+   "on": "self",
+   "duration": 2,
+   "desc": "这次普攻打的是易损目标（供 W 的被动使用）"
+  },
+  "bel_channel": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 2,
+   "desc": "R 召唤 Valor 的 2 秒引导"
+  },
+  "bel": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "R 生效中：Quinn 与 Valor 合体"
+  }
+ },
+ "abilities": {
+  "P": {
+   "name": "Harrier",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "custom",
+     "if": "not harrier_cd and not bel",
+     "desc": "场上已有 1 秒没有易损目标：Valor 标记附近一个可见的敌人",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "vulnerable"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "target",
+       "duration": 4
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "harrier_cd"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "vulnerable and not bel",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "lerp_level(10, 95) + lerp_level(0.16, 0.50) * AD"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "vulnerable"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "harrier_proc"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "10→95 和 16%→50% AD 随等级按 1–18 级线性插值",
+    "冷却公式 8 × 0.99^暴击率% 用现有表达式写不出（没有乘方），只写在状态说明里",
+    "自动标记的范围按数据里的半径 525 理解；选目标的优先级（资料备注）未建模",
+    "Q、E、R2 施加的标记写在各自技能里；R 生效期间被动关闭、所有标记被移除"
+   ]
+  },
+  "Q": {
+   "name": "Blinding Assault",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "target_is_champion": "第一个被打中的目标是英雄"
+   },
+   "cast": {
+    "targeting": "direction",
+    "range": 1050,
+    "radius": 210,
+    "width": 120,
+    "speed": 1550,
+    "cast_time": 0.25,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 55, 60, 65, 70]"
+    },
+    "cooldown": "[11, 10.5, 10, 9.5, 9]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "[65, 100, 135, 170, 205] + [0.80, 0.90, 1.00, 1.10, 1.20] * bAD + 0.5 * AP"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "vulnerable"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "first_hit",
+       "duration": 4
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.25,
+     "if": "target_is_champion",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "nearsight",
+       "to": "first_hit",
+       "duration": 1.75
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.25,
+     "if": "not target_is_champion",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "first_hit",
+       "duration": 1.75
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "命中时间只算了施法前摇 0.25 秒，没算飞行时间",
+    "易损标记只给第一个被打中的目标，范围内其他敌人只受伤害"
+   ]
+  },
+  "W": {
+   "name": "Heightened Senses",
+   "kind": "active",
+   "max_rank": 5,
+   "cast": {
+    "targeting": "self",
+    "radius": 2100,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[0, 0, 0, 0, 0]"
+    },
+    "cooldown": "[50, 45, 40, 35, 30]"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "if": "harrier_proc",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[0.28, 0.41, 0.54, 0.67, 0.80]",
+       "duration": 2
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]",
+       "duration": 2
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "harrier_proc"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "vision",
+       "duration": 2,
+       "radius": 2100
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "enemy_champions_in_area",
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "被动在“对易损目标出手（on-attack）或消耗标记”时触发，这里统一接在消耗标记的那次普攻命中上"
+   ]
+  },
+  "E": {
+   "name": "Vault",
+   "kind": "active",
+   "max_rank": 5,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "speed": 2500,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 50, 50, 50, 50]"
+    },
+    "cooldown": "[12, 11, 10, 9, 8]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target",
+       "speed": 2500
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[40, 65, 90, 115, 140] + 0.2 * bAD"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "vulnerable"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "target",
+       "duration": 4
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "target",
+       "distance": "极短距离",
+       "duration": 0.5
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.5",
+       "duration": 1.5,
+       "desc": "在 1.5 秒内逐渐衰减"
+      },
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "从目标身上向后跳开",
+       "distance": 525
+      },
+      {
+       "type": "attack_reset"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "冲刺耗时取决于距离（速度 2500），hit 事件没写固定延迟；第二个速度 850 应是后跳的速度，资料没明说",
+    "普攻重置和标记实际发生在第一段冲刺结束后 0.25–0.5 秒（资料备注），这里没有拆开",
+    "目标跑出 1200 以外时只冲到原位置、不生效，未建模；两段冲刺途中都可以施放 W",
+    "击退距离资料只写了“极短距离”，没有数值"
+   ]
+  },
+  "R": {
+   "name": "Behind Enemy Lines",
+   "kind": "channel",
+   "max_rank": 3,
+   "inputs": {
+    "from_non_minion": "伤害来自小兵以外的单位"
+   },
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.25,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 25, 0]"
+    },
+    "cooldown": "[3, 3, 3]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bel_channel"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "bel_channel",
+     "window": [
+      0.5,
+      2
+     ],
+     "desc": "取消引导，R 进入冷却",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "bel_channel"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "bel_channel",
+     "desc": "引导完成，Valor 把 Quinn 接走",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bel"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "[0.70, 1.00, 1.30]",
+       "desc": "按总移速的比例提高，持续到 R 结束"
+      },
+      {
+       "type": "status",
+       "kind": "ghost",
+       "to": "self"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "vulnerable"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "(bel or bel_channel) and from_non_minion",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "0 - [0.70, 1.00, 1.30]",
+       "duration": 3,
+       "desc": "失去 R 的移速加成 3 秒"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "if": "bel",
+     "desc": "被定身、缚地或沉默：R 立刻结束并进入冷却，不触发 Skystrike",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "bel"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "法力消耗用当前版本的 50/25/0，百科旧数据是 100/50/0",
+    "学了 R 之后，复活或回到泉水会让 Valor 立刻出现（不用引导），未建模",
+    "冷却 3 秒从 R 结束（或取消）时开始计，资料没明说起点"
+   ]
+  },
+  "R2": {
+   "name": "Skystrike",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 700,
+    "cast_time": 0,
+    "cost": {
+     "resource": "none",
+     "amount": "[0, 0, 0]"
+    },
+    "cooldown": "[3, 3, 3]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "if": "bel",
+     "desc": "手动施放；R 期间宣告普攻或施放 Q、E 也会自动触发",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "bel"
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "0.7 * AD"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "vulnerable"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "enemies_in_area",
+       "duration": 4
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没给这个形态自己的冷却和消耗：按无消耗处理，施放后 R 进入它的 3 秒冷却",
+    "R 期间用 E 时，Skystrike 在后跳结束后于目标位置触发（资料备注），未建模"
+   ]
+  }
+ }
+}

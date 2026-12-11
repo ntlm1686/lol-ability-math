@@ -1,0 +1,136 @@
+{
+ "champion": "Neeko",
+ "state": {
+  "disguise": {"kind": "flag", "on": "self", "duration": null, "desc": "正伪装成友方英雄或已收集的 Sho'Ma 单位"},
+  "shoma": {"kind": "flag", "on": "self", "duration": null, "desc": "已收集一个非英雄单位的 Sho'Ma（只能存一个）"},
+  "w_stacks": {"kind": "stack", "on": "self", "max": 2, "duration": null, "desc": "Shapesplitter 被动层数，2 层时下一次普攻被强化"},
+  "clone": {"kind": "entity", "duration": 3, "desc": "W 的分身"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Inherent Glamour", "kind": "passive",
+   "inputs": {"from_champion_or_turret": "这次伤害来自英雄或防御塔（1/0）", "use_shoma": "这次选择的是 Sho'Ma 伪装（1/0）"},
+   "events": [
+    {"when": "custom", "desc": "选择一个友方英雄或 Sho'Ma 作为新伪装（选择自己则取消伪装）", "do": [
+      {"type": "state", "op": "set", "name": "disguise"},
+      {"type": "cooldown", "op": "set", "ability": "P", "amount": "1 if use_shoma else 0.5"}
+    ]},
+    {"when": "damage_taken", "if": "from_champion_or_turret", "do": [
+      {"type": "cooldown", "op": "set", "ability": "P", "amount": "2"}
+    ]},
+    {"when": "custom", "desc": "未伪装时站在最近的可见友方/中立非英雄非建筑单位旁边满 2 秒", "if": "not disguise", "do": [
+      {"type": "state", "op": "set", "name": "shoma"}
+    ]},
+    {"when": "custom", "desc": "伪装被打破：使用造成伤害的技能/召唤师技能/主动装备、被定身、受到足以杀死伪装形态的伤害、进入敌方泉水、开始回城以外的引导、以非英雄形态伤害建筑、死亡", "if": "disguise", "do": [
+      {"type": "state", "op": "clear", "name": "disguise"}
+    ]}
+   ],
+   "assumptions": [
+    "伪装本身（外观、可保持形态普攻）无法用数值效果表达，只记录了状态和冷却：切换/取消 0.5 秒，启用 Sho'Ma 伪装 1 秒，受到英雄或防御塔伤害后 2 秒",
+    "可收集 Sho'Ma 的单位：非史诗野怪、小兵、陷阱、守卫、宠物、丛林植物；丢弃或消耗 Sho'Ma 未建模",
+    "R 施放后 0.5 秒伪装才解除，写在 R 的事件里；无法施放技能时不能启用伪装"
+   ]
+  },
+  "Q": {
+   "name": "Blooming Burst", "kind": "active", "max_rank": 5,
+   "inputs": {"reblooms": "再次绽放的次数（0–2）：每次绽放击杀敌人或命中英雄/大型野怪就再绽放一次", "is_monster": "目标是野怪（1/0）"},
+   "cast": {"targeting": "location", "radius": 250, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[9, 8.5, 8, 7.5, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 110, 160, 210, 260] + 0.6 * AP + ([35, 50, 65, 80, 95] if is_monster else 0)"}
+    ]},
+    {"when": "after", "t": 1.0, "if": "reblooms >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[35, 60, 85, 110, 135] + 0.25 * AP + ([35, 50, 65, 80, 95] if is_monster else 0)"}
+    ]},
+    {"when": "after", "t": 1.75, "if": "reblooms >= 2", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[35, 60, 85, 110, 135] + 0.25 * AP + ([35, 50, 65, 80, 95] if is_monster else 0)"}
+    ]}
+   ],
+   "derived": {"Total Maximum Magic Damage": "首次绽放 + 2 次再绽放：130/230/330/430/530 + 110% AP"},
+   "assumptions": [
+    "射程资料没给；首次绽放只算施法前摇 0.25 秒，没算种子飞行时间",
+    "再次绽放在上一次绽放 0.75 秒后发生，所以记在 1.0 和 1.75 秒"
+   ]
+  },
+  "W": {
+   "name": "Shapesplitter", "kind": "active", "max_rank": 5,
+   "inputs": {"is_monster": "目标是野怪（1/0）"},
+   "cast": {"targeting": "direction", "range": 900, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "attack_hit", "if": "w_stacks >= 2", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[30, 65, 100, 135, 170] + 0.6 * AP + (75 if is_monster else 0)"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.10, 0.175, 0.25, 0.325, 0.40]", "duration": 1},
+      {"type": "state", "op": "clear", "name": "w_stacks"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "w_stacks", "amount": "1"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "clone", "at": "self"},
+      {"type": "state", "op": "set", "name": "clone"},
+      {"type": "status", "kind": "stealth", "to": "self_and_clone", "duration": 0.5},
+      {"type": "buff", "stat": "MS_pct", "to": "self_and_clone", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 3},
+      {"type": "status", "kind": "untargetable", "to": "clone", "duration": 0.5}
+    ]},
+    {"when": "recast", "if": "clone", "window": [0, 3], "do": [
+      {"type": "special", "desc": "命令分身走向目标位置（分身正在播放表情或回城动作时无效）"}
+    ]},
+    {"when": "custom", "desc": "分身受到伤害", "if": "clone", "do": [
+      {"type": "special", "desc": "分身在 0.5 秒后提前消失"}
+    ]}
+   ],
+   "assumptions": [
+    "两个 attack_hit 事件按书写顺序结算：满 2 层的那次普攻先消耗层数并打出强化效果，然后这次普攻命中再叠 1 层（资料写的是攻击时消耗、命中时叠层）",
+    "被动层数“后续攻击刷新”，但持续时间资料没给",
+    "分身朝目标方向跑固定距离（数值没给，射程 900 记在 cast.range）；分身对友军不可选中，对敌人只在最初 0.5 秒不可选中",
+    "分身会模仿妮蔻施放 Q、E、R 的动作（无实际效果）以及表情/回城动作，未建模；MS_pct 表示百分比移速"
+   ]
+  },
+  "E": {
+   "name": "Tangle-Barbs", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 140, "speed": 1300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 105, 140, 175, 210] + 0.65 * AP"},
+      {"type": "cc", "kind": "root", "to": "first_hit", "duration": "[0.7, 0.9, 1.1, 1.3, 1.5]"},
+      {"type": "special", "desc": "命中第一个敌人后螺旋变大变快：宽度 140 → 200，速度 1300 → 1500"},
+      {"type": "cc", "kind": "root", "to": "others_hit", "duration": "[1.8, 2.1, 2.4, 2.7, 3]"}
+    ]}
+   ],
+   "derived": {
+    "Root Duration": "不是推导值：0.7/0.9/1.1/1.3/1.5 秒已原样写在 first_hit 的 root 效果 duration 表达式里（检查器不扫描 duration）",
+    "Empowered Root Duration": "不是推导值：1.8/2.1/2.4/2.7/3 秒已原样写在 others_hit 的 root 效果 duration 表达式里（检查器不扫描 duration）"
+   },
+   "assumptions": [
+    "第一个被命中的敌人受普通禁锢，之后被强化螺旋命中的敌人受强化禁锢；资料没明说第一个目标是否也享受强化时长",
+    "射程资料没给；宽度 140 / 200、速度 1300 / 1500 理解为强化前 / 后",
+    "命中时间只算施法前摇 0.25 秒，没算飞行时间"
+   ]
+  },
+  "R": {
+   "name": "Pop Blossom", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 600, "cast_time": 0.6,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 105, 90]"},
+   "events": [
+    {"when": "after", "t": 0.5, "if": "disguise", "do": [
+      {"type": "state", "op": "clear", "name": "disguise"}
+    ]},
+    {"when": "after", "t": 1.25, "do": [
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 0.6},
+      {"type": "state", "op": "clear", "name": "clone"}
+    ]},
+    {"when": "hit", "t": 1.85, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 350, 550] + 1.2 * AP"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": [
+    "时间线：先蓄力 1.25 秒（范围对敌人可见，伪装时不可见），然后 0.6 秒施法前摇开始并跃起击飞，1.85 秒落地造成伤害和眩晕",
+    "资料的半径 590 / 600 没说明区别，取 600；施法前摇开始时最近的 W 分身消失（notes）"
+   ]
+  }
+ }
+}

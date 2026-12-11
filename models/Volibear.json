@@ -1,0 +1,145 @@
+{
+ "champion": "Volibear",
+ "state": {
+  "storm": {"kind": "stack", "on": "self", "max": 5, "duration": 6, "desc": "被动层数；5 层时获得闪电之爪"},
+  "smash": {"kind": "buff", "on": "self", "duration": 4, "desc": "Q 状态：加速并强化下一次普攻"},
+  "wounded": {"kind": "mark", "on": "target", "duration": 8, "desc": "W 留下的创伤标记"},
+  "stormbringer": {"kind": "buff", "on": "self", "duration": 12, "desc": "R 风暴使者状态"},
+  "tower_disabled": {"kind": "timer", "on": "target", "duration": null, "desc": "被 R 瘫痪的防御塔；值 = 瘫痪秒数 2/3/4"}
+ },
+ "abilities": {
+  "P": {
+   "name": "The Relentless Storm", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "storm * (0.05 + 0.04 * AP / 100)"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "storm", "amount": "1"}
+    ]},
+    {"when": "ability_hit", "limit": "once_per_cast", "do": [
+      {"type": "state", "op": "add", "name": "storm", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "storm >= 5", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(11, 60) + 0.5 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "chain_targets", "amount": "lerp_level(11, 60) + 0.5 * AP", "radius": 450, "max_targets": 4}
+    ]}
+   ],
+   "assumptions": [
+    "闪电伤害 11→60 按 1–18 级线性插值",
+    "每次普攻或技能只要伤害到至少一个敌人就加 1 层（一次技能命中多人也只加 1 层）",
+    "叠层事件排在闪电之爪之前：4 层时让层数到 5 的那一下已经带闪电（资料注释）",
+    "闪电从目标弹向 450 范围内最近的可见敌人，最多再弹 4 个，每个受到同样的伤害"
+   ]
+  },
+  "Q": {
+   "name": "Thundering Smash", "kind": "active", "max_rank": 5,
+   "inputs": {"facing_enemy_champion": "是否面朝附近（2000 范围内）可见的敌方英雄（1/0）", "immobilized": "Q 期间被敌人定身或变形（1/0）"},
+   "cast": {"targeting": "self", "radius": 2000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "smash"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.12, 0.16, 0.20, 0.24, 0.28] * (2 if facing_enemy_champion else 1) * MS", "duration": 4},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "duration": 4},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "smash", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[10, 30, 50, 70, 90] + 1.2 * bAD"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1},
+      {"type": "state", "op": "clear", "name": "smash"}
+    ]},
+    {"when": "custom", "desc": "Q 期间被敌人定身或变形", "if": "smash and immobilized", "do": [
+      {"type": "state", "op": "clear", "name": "smash"},
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"}
+    ]}
+   ],
+   "derived": {"Increased Bonus Movement Speed": "移速加成 × 2（面朝敌方英雄时翻倍），即 24/32/40/48/56%"},
+   "assumptions": [
+    "冷却用当前版本的 12/11.5/11/10.5/10，百科写的是 14/13/12/11/10",
+    "移速是百分比加成，写成比例 × MS；强化普攻会扑向目标、前摇不可取消，额外伤害按 100% 吃生命偷取",
+    "R 跃起期间 Q 的持续时间暂停，未建模"
+   ]
+  },
+  "W": {
+   "name": "Frenzied Maul", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": "325 + 25 * stormbringer", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[20, 25, 30, 35, 40]"}, "cooldown": "[5, 5, 5, 5, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "wounded", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(1 + 0.5 + 0.15 * bAD / 100) * ([5, 30, 55, 80, 105] + 1.0 * AD + 0.06 * bHP)"},
+      {"type": "heal", "to": "self", "amount": "[20, 35, 50, 65, 80] + [0.08, 0.11, 0.14, 0.17, 0.20] * missing_hp"},
+      {"type": "special", "desc": "附带攻击特效并触发“攻击时”效果，按 100% 吃生命偷取"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not wounded", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 30, 55, 80, 105] + 1.0 * AD + 0.06 * bHP"},
+      {"type": "special", "desc": "附带攻击特效并触发“攻击时”效果，按 100% 吃生命偷取"},
+      {"type": "state", "op": "set", "name": "wounded"}
+    ]}
+   ],
+   "derived": {"Minion Heal": "治疗量的一半（对小兵减半），即 10/17.5/25/32.5/40 + 4/5.5/7/8.5/10% 已损失生命值"},
+   "assumptions": [
+    "耗蓝用当前版本的 20/25/30/35/40，百科写的是 30/35/40/45/50",
+    "事件顺序：先判断目标是否已有创伤（撕咬分支），否则才是普通爪击并挂上创伤；撕咬是否刷新创伤标记资料没写，这里按不刷新",
+    "资料的两个射程 325 / 350：350 是 R 期间 +25 后的值",
+    "是否算创伤以前摇结束时为准（资料注释）"
+   ]
+  },
+  "E": {
+   "name": "Sky Splitter", "kind": "active", "max_rank": 5,
+   "inputs": {"self_in_area": "落雷时沃利贝尔自己是否在范围内（1/0）"},
+   "cast": {"targeting": "location", "range": 1200, "radius": 325, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[16, 16, 16, 16, 16]"},
+   "events": [
+    {"when": "after", "t": 1, "do": [
+      {"type": "vision", "duration": 1}
+    ]},
+    {"when": "hit", "t": 2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 110, 140, 170, 200] + 0.8 * AP + [0.11, 0.12, 0.13, 0.14, 0.15] * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 2}
+    ]},
+    {"when": "hit", "t": 2, "if": "self_in_area", "do": [
+      {"type": "shield", "to": "self", "amount": "0.14 * HP + 0.75 * AP", "duration": 3}
+    ]}
+   ],
+   "assumptions": [
+    "冷却和耗蓝用当前版本的 16 秒 / 50，百科写的是 14 秒 / 60",
+    "资料给了两个半径 325 / 425，没说明区别，取 325",
+    "对非英雄 650 伤害上限未建模；前 1 秒敌人看不到落点"
+   ]
+  },
+  "R": {
+   "name": "Stormbringer", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 700, "radius": 700, "inner_radius": 300, "speed": 750, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[160, 135, 110]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "stormbringer"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 12},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "[175, 350, 525]", "duration": 12},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 12},
+      {"type": "buff", "stat": "W_range", "to": "self", "amount": "25", "duration": 12},
+      {"type": "buff", "stat": "size_pct", "to": "self", "amount": "0.35", "duration": 12},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "duration": 1},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": 1},
+      {"type": "vision", "duration": 1, "radius": 500}
+    ]},
+    {"when": "hit", "t": 1, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.5", "duration": 1},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_inner", "amount": "[300, 500, 700] + 2.5 * bAD + 1.25 * AP"},
+      {"type": "damage", "dtype": "physical", "to": "turrets_in_area", "amount": "[300, 500, 700] + 2.5 * bAD + 1.25 * AP"},
+      {"type": "cc", "kind": "disarm", "to": "turrets_in_area", "duration": "[2, 3, 4]"},
+      {"type": "state", "op": "set", "name": "tower_disabled", "amount": "[2, 3, 4]"}
+    ]}
+   ],
+   "assumptions": [
+    "三个半径 300 / 500 / 700 按“造成伤害的中心 / 飞行途中的视野 / 减速和瘫痪防御塔的范围”理解，资料只明确了 500 是视野",
+    "跃起固定耗时 1 秒，与距离和移速无关",
+    "50% 减速在 1 秒内衰减",
+    "防御塔瘫痪写成 disarm；时长同时写在 cc.duration 和 tower_disabled 的值里（检查器不读 duration 字段）",
+    "体型增大 35%、W 射程 +25 用自定义属性 size_pct / W_range 表示"
+   ]
+  }
+ }
+}

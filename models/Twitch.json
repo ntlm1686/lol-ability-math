@@ -1,0 +1,130 @@
+{
+ "champion": "Twitch",
+ "state": {
+  "venom": {"kind": "stack", "on": "target", "max": 6, "duration": 6, "desc": "致命毒液层数，再次施加会刷新"},
+  "ambush_delay": {"kind": "timer", "on": "self", "duration": 1, "desc": "Q 进入伪装前的 1 秒延迟"},
+  "camo": {"kind": "buff", "on": "self", "duration": null, "desc": "Q 的伪装，持续 10/11/12/13/14 秒"},
+  "cask": {"kind": "entity", "duration": 3, "desc": "W 留下的毒液区域"},
+  "spray": {"kind": "buff", "on": "self", "duration": 6, "desc": "R 期间普攻变成贯穿弩箭"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Deadly Venom", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "venom", "amount": "1"}
+    ]},
+    {"when": "tick", "state": "venom", "every": 1, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "venom * (by_level([[1, 1], [5, 2], [9, 3], [13, 4], [17, 5]]) + 0.03 * AP)", "no_proc": true}
+    ]}
+   ],
+   "assumptions": [
+    "资料只写每层每秒 1/2/3/4/5 随等级变化，1/5/9/13/17 级这五个分界点是我补的",
+    "每秒一跳、6 秒共 6 跳：单层总计 6–30 + 18% 法强，6 层每跳 6–30 + 18% 法强、总计 36–180 + 108% 法强",
+    "毒液算作毒；对建筑无效，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Ambush", "kind": "active", "max_rank": 5,
+   "inputs": {"facing_unseeing_enemy": "正面朝着 1000 范围内看不见他的敌方英雄", "target_is_champion": "死亡的是敌方英雄"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[16, 16, 16, 16, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "ambush_delay"}
+    ]},
+    {"when": "expire", "state": "ambush_delay", "do": [
+      {"type": "state", "op": "set", "name": "camo"},
+      {"type": "status", "kind": "camouflage", "to": "self", "duration": "[10, 11, 12, 13, 14]"}
+    ]},
+    {"when": "always", "if": "camo", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.3 if facing_unseeing_enemy else 0.1"}
+    ]},
+    {"when": "attack_hit", "if": "camo", "do": [
+      {"type": "state", "op": "clear", "name": "camo"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.45, 0.50, 0.55, 0.60, 0.65]", "duration": 6}
+    ]},
+    {"when": "custom", "desc": "伪装期间施放 W 或 E，或伪装时间到", "if": "camo", "do": [
+      {"type": "state", "op": "clear", "name": "camo"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.45, 0.50, 0.55, 0.60, 0.65]", "duration": 6}
+    ]},
+    {"when": "kill", "if": "target_is_champion and venom >= 1", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"}
+    ]}
+   ],
+   "derived": {
+    "Stealth Duration": "不是推导值：10/11/12/13/14 已原样写在伪装效果的 duration 表达式里，校验器不读取 duration 字段，所以登记在这里"
+   },
+   "assumptions": [
+    "普攻在前摇开始时就打破伪装，这里用 attack_hit 表示",
+    "施放 W/E 破隐和伪装到时间没有对应触发器（camo 的持续时间随等级变化，写不成固定的 expire），用 custom 表示",
+    "kill 事件指带有毒液的敌方英雄死亡，不要求是图奇击杀",
+    "1 秒延迟期间可以正常行动"
+   ]
+  },
+  "W": {
+   "name": "Venom Cask", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 950, "radius": 300, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "add", "name": "venom", "amount": "1"},
+      {"type": "vision", "duration": 3},
+      {"type": "spawn", "entity": "cask", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "cask"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50] + 0.06 * AP / 100", "duration": 3}
+    ]},
+    {"when": "tick", "state": "cask", "every": 1, "do": [
+      {"type": "state", "op": "add", "name": "venom", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算了 0.25 秒施法时间，没算毒瓶飞行时间（速度 1400）",
+    "落地叠 1 层，之后 3 秒每秒再叠 1 层，每个敌人每次施放最多 4 层（与备注一致）",
+    "减速只在敌人处于区域内时生效，最长 3 秒；视野持续时间资料没给，按区域的 3 秒",
+    "数据栏没有伤害类型，技能本身不造成伤害"
+   ]
+  },
+  "E": {
+   "name": "Contaminate", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "venom >= 1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[20, 30, 40, 50, 60] + venom * ([15, 20, 25, 30, 35] + 0.35 * bAD)"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "venom * 0.35 * AP"}
+    ]}
+   ],
+   "derived": {
+    "Minimum Mixed Damage": "1 层毒液：基础 + 1 × 每层伤害 = 35–95 + 35% 额外AD + 35% 法强",
+    "Maximum Mixed Damage": "6 层毒液：基础 + 6 × 每层伤害 = 110–270 + 210% 额外AD + 210% 法强"
+   },
+   "assumptions": [
+    "只对范围内带有毒液的敌人生效；层数按施法开始时计算，这里按结算时读取",
+    "附近必须有带毒液的敌人才能施放",
+    "技能不消耗毒液层数（资料没提到消耗）"
+   ]
+  },
+  "R": {
+   "name": "Spray and Pray", "kind": "active", "max_rank": 3,
+   "inputs": {"hit_index": "该敌人是这支弩箭穿过的第几个目标（1 为第一个）"},
+   "cast": {"targeting": "self", "width": 120, "speed": 5000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[90, 90, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "spray"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[30, 45, 60]", "duration": 6},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "300", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "spray", "do": [
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "max(1 - 0.1 * (hit_index - 1), 0.6) * AD"}
+    ]}
+   ],
+   "assumptions": [
+    "弩箭沿直线贯穿，对第一个目标造成 100% 普攻伤害（就是普攻本身），之后的目标按命中顺序递减、最低 60%；资料只写“100%→60% 取决于命中敌人数”，每个目标递减 10% 是我补的",
+    "弩箭对每个命中的敌人都附带攻击特效（包括被动的毒液），并可暴击（资料写 175% + 40%），暴击未建模",
+    "弩箭飞得比攻击距离略远，具体多远资料没给"
+   ]
+  }
+ }
+}

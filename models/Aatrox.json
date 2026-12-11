@@ -1,0 +1,168 @@
+{
+ "champion": "Aatrox",
+ "state": {
+  "deathbringer": {"kind": "flag", "on": "self", "duration": null, "desc": "被动就绪：下一次普攻被强化"},
+  "q_stage": {"kind": "stack", "on": "self", "max": 2, "duration": 4, "desc": "Q 已施放的段数（1 或 2）；上一段后 4 秒内不再施放则进入冷却"},
+  "chain": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "W 命中英雄或大型野怪后形成的锁链区域"},
+  "world_ender": {"kind": "buff", "on": "self", "duration": 10, "desc": "R 的真身形态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Deathbringer Stance", "kind": "passive",
+   "inputs": {"post_mit": "这次被动魔法伤害经目标魔抗减免后剩余的比例（0–1）", "hit_champion_or_large_monster": "这次普攻或技能是否命中了至少一个敌方英雄或大型野怪（1/0）"},
+   "events": [
+    {"when": "custom", "desc": "被动冷却结束（冷却按等级 22→10 秒，见下方 cooldown set），进入就绪状态", "do": [
+      {"type": "state", "op": "set", "name": "deathbringer"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50"}
+    ]},
+    {"when": "attack_hit", "if": "deathbringer", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(0.04, 0.08) * t_max_hp"},
+      {"type": "heal", "to": "self", "amount": "1.0 * post_mit * lerp_level(0.04, 0.08) * t_max_hp"},
+      {"type": "state", "op": "clear", "name": "deathbringer"},
+      {"type": "cooldown", "op": "set", "ability": "P", "amount": "per_level([22, 21.2941, 20.5882, 19.8824, 19.1765, 18.4706, 17.7647, 17.0588, 16.3529, 15.6471, 14.9412, 14.2353, 13.5294, 12.8235, 12.1176, 11.4118, 10.7059, 10])"}
+    ]},
+    {"when": "attack_hit", "if": "hit_champion_or_large_monster", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "2"}
+    ]},
+    {"when": "ability_hit", "if": "hit_champion_or_large_monster", "limit": "once_per_cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "2"}
+    ]}
+   ],
+   "assumptions": [
+    "4%→8% 最大生命值按 1–18 级线性插值，资料没给具体曲线",
+    "治疗是减免后被动伤害的 100%，用输入 post_mit 表示减免比例；对小兵只有 25% 未建模",
+    "对野怪伤害上限 100 未建模；对建筑和守卫不触发未建模",
+    "Q 甜点区命中时冷却缩减改为 4 秒，写在 Q 的事件里（这里的 2 秒加上 Q 里额外的 2 秒）",
+    "死亡时进入冷却、复活时刷新未建模"
+   ]
+  },
+  "Q": {
+   "name": "The Darkin Blade", "kind": "active", "max_rank": 5,
+   "inputs": {"sweetspot": "目标是否处于这一段的甜点区（1/0）", "hit_champion_or_large_monster": "甜点区是否命中了至少一个敌方英雄或大型野怪（1/0）"},
+   "cast": {"targeting": "direction", "range": 625, "width": 180, "cast_time": 0.6,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[14, 12, 10, 8, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "q_stage", "amount": "1"},
+      {"type": "lock", "what": ["Q"], "duration": 1}
+    ]},
+    {"when": "hit", "t": 0.6, "desc": "第一段：625×180 矩形，甜点在最远端", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "(1 + 0.7 * sweetspot) * ([10, 25, 40, 55, 70] + [0.6, 0.675, 0.75, 0.825, 0.9] * AD)"}
+    ]},
+    {"when": "hit", "t": 0.6, "if": "sweetspot", "do": [
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 0.25},
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "2 * hit_champion_or_large_monster"}
+    ]},
+    {"when": "recast", "if": "q_stage == 1", "t": 0.6, "window": [1, 4], "desc": "第二段：梯形区域（身后 100 到身前 475，宽 300→500），伤害为第一段的 125%", "do": [
+      {"type": "state", "op": "set", "name": "q_stage", "amount": "2"},
+      {"type": "lock", "what": ["Q"], "duration": 1},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "1.25 * (1 + 0.7 * sweetspot) * ([10, 25, 40, 55, 70] + [0.6, 0.675, 0.75, 0.825, 0.9] * AD)"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_sweetspot", "duration": 0.25},
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "2 * sweetspot * hit_champion_or_large_monster"}
+    ]},
+    {"when": "recast", "if": "q_stage == 2", "t": 0.6, "window": [1, 4], "desc": "第三段：身前 200 处半径 300 的圆，中心半径 180 为甜点，伤害为第一段的 150%", "do": [
+      {"type": "state", "op": "clear", "name": "q_stage"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "1.5 * (1 + 0.7 * sweetspot) * ([10, 25, 40, 55, 70] + [0.6, 0.675, 0.75, 0.825, 0.9] * AD)"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_sweetspot", "duration": 0.25},
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "2 * sweetspot * hit_champion_or_large_monster"}
+    ]},
+    {"when": "expire", "state": "q_stage", "do": [
+      {"type": "special", "desc": "4 秒内没有再次施放，Q 进入冷却（冷却从此时开始）"}
+    ]}
+   ],
+   "derived": {
+    "First Sweetspot Damage": "第一段伤害 × 170%（甜点 +70%）",
+    "Second Cast Damage": "第一段伤害 × 125%（每段比上一段多 25%）",
+    "Second Sweetspot Damage": "第一段伤害 × 125% × 170%",
+    "Third Cast Damage": "第一段伤害 × 150%",
+    "Third Sweetspot Damage": "第一段伤害 × 150% × 170%",
+    "Maximum Non-Minion Non-Sweetspot Damage": "三段非甜点伤害之和 = 第一段 × (1 + 1.25 + 1.5) = × 3.75",
+    "Maximum Non-Minion Sweetspot Damage": "三段甜点伤害之和 = 第一段 × 3.75 × 170%"
+   },
+   "assumptions": [
+    "“每段多 25%”按第一段的 100%/125%/150% 计算（与资料各段数值一致）",
+    "第二、三段的命中延迟沿用 0.6 秒施法时间，资料没有分段给出",
+    "对小兵只造成 55%–70%（按等级）伤害、对野怪击飞 0.5 秒未建模",
+    "三段全部放完后才进入冷却；冷却起算点用 special 说明",
+    "甜点区命中时被动冷却共减 4 秒：被动自身的 ability_hit 事件减 2 秒，这里再减 2 秒"
+   ]
+  },
+  "W": {
+   "name": "Infernal Chains", "kind": "active", "max_rank": 5,
+   "inputs": {"is_champion_or_large_monster": "命中的是否为英雄或大型野怪（1/0）", "escaped": "目标是否在 1.5 秒内离开了锁链区域（1/0）"},
+   "cast": {"targeting": "direction", "width": 160, "speed": 1800, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[18, 16.5, 15, 13.5, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[30, 40, 50, 60, 70] + 0.4 * AD"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "[0.25, 0.275, 0.30, 0.325, 0.35]", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "is_champion_or_large_monster", "do": [
+      {"type": "state", "op": "set", "name": "chain"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "chain", "if": "not escaped", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[30, 40, 50, 60, 70] + 0.4 * AD"},
+      {"type": "move", "kind": "pull", "who": "target", "to": "锁链区域中心"}
+    ]}
+   ],
+   "derived": {
+    "Minion Damage": "对小兵伤害翻倍：基础伤害 × 2",
+    "Total Damage": "初次命中 + 锁链未被挣脱时的第二次伤害 = 基础伤害 × 2"
+   },
+   "assumptions": [
+    "冷却用当前版本的 18/16.5/15/13.5/12，百科数据是 20/18/16/14/12",
+    "命中时间只算了 0.25 秒施法前摇，没算飞行时间；资料没给射程",
+    "对小兵伤害翻倍未写入事件"
+   ]
+  },
+  "E": {
+   "name": "Umbral Dash", "kind": "active", "max_rank": 5,
+   "inputs": {"is_champion": "受到伤害的是否为敌方英雄（1/0）", "post_mit": "伤害经减免后剩余的比例（0–1）"},
+   "cast": {"targeting": "location", "range": 300, "speed": 800, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "damage_dealt", "if": "is_champion", "desc": "被动：对敌方英雄造成的非持续伤害按减免后数值回血", "do": [
+      {"type": "heal", "to": "self", "amount": "(0.16 + 0.011 * bHP / 100) * dmg * post_mit"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": 300, "speed": 800},
+      {"type": "attack_reset"}
+    ]}
+   ],
+   "assumptions": [
+    "资料给的距离是 75 / 300 / 500，这里取 300 为常规冲刺距离；越墙时最多延长到 500、速度最高 1340 未建模",
+    "回血按减免后伤害计算，事件变量 dmg 是减免前伤害，所以乘以输入 post_mit",
+    "持续性伤害不触发回血未建模",
+    "可以在其他技能施放期间使用且互不打断，未建模"
+   ]
+  },
+  "R": {
+   "name": "World Ender", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "auto", "radius": 600, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "world_ender"},
+      {"type": "cc", "kind": "fear", "to": "nearby_minions_and_monsters", "duration": 3},
+      {"type": "cc", "kind": "slow", "to": "nearby_minions_and_monsters", "strength": "0.99", "duration": 3},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.6, 0.8, 1.0]", "duration": 10, "decay": "每 0.25 秒失去当前加成的 10%"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[0.2, 0.3, 0.4] * AD", "duration": 10},
+      {"type": "buff", "stat": "heal_received_pct", "to": "self", "amount": "[0.5, 0.75, 1.0]", "duration": 10},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 10}
+    ]},
+    {"when": "kill", "if": "world_ender", "do": [
+      {"type": "special", "desc": "参与击杀英雄：真身持续时间延长 5 秒（不超过原本的 10 秒），并重新获得完整的移速加成"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.6, 0.8, 1.0]", "decay": "每 0.25 秒失去当前加成的 10%"}
+    ]}
+   ],
+   "assumptions": [
+    "恐惧只作用于附近小兵和野怪，期间减速逐渐增加到 99%，这里写成强度 0.99",
+    "移速加成用 MS_pct 表示百分比加成；衰减规律写在 decay 字段里，模拟器不会计算",
+    "攻击力加成按总 AD 的 20/30/40% 计算（资料写 % AD），随后不再滚动叠加",
+    "“延长 5 秒且不超过原时长”无法用现有 state 操作表达，放在 special 里",
+    "体型增大 5% 未建模"
+   ]
+  }
+ }
+}

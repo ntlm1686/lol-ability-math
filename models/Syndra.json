@@ -1,0 +1,170 @@
+{
+ "champion": "Syndra",
+ "state": {
+  "splinters": {"kind": "stack", "on": "self", "max": 120, "duration": null, "desc": "愤怒碎片层数，永久保留，上限 120"},
+  "splinter_hit": {"kind": "mark", "on": "target", "duration": 4, "desc": "4 秒内已对该英雄造成过一次技能伤害，再造成一次即可产出碎片"},
+  "splinter_cd": {"kind": "timer", "on": "target", "duration": 8, "desc": "从敌方英雄身上产出碎片的间隔（资料写“周期性”，被动冷却栏为 8）"},
+  "splinter_incoming": {"kind": "timer", "on": "self", "duration": 0.6, "desc": "碎片从敌人飞向辛德拉的 0.6 秒"},
+  "transcendence": {"kind": "buff", "on": "self", "duration": null, "desc": "集满 120 碎片后的超凡状态"},
+  "dark_sphere": {"kind": "entity", "duration": 6, "desc": "留在地面上的暗黑法球，数量不限"},
+  "held": {"kind": "flag", "on": "self", "duration": 5, "desc": "W 正抓着一个法球/小兵/野怪"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Transcendent", "kind": "passive",
+   "inputs": {"large_minion": "被击杀的是大型小兵"},
+   "events": [
+    {"when": "ability_hit", "if": "splinter_hit and not splinter_cd", "do": [
+      {"type": "state", "op": "clear", "name": "splinter_hit"},
+      {"type": "state", "op": "set", "name": "splinter_cd"},
+      {"type": "state", "op": "set", "name": "splinter_incoming"}
+    ]},
+    {"when": "ability_hit", "if": "not splinter_hit and not splinter_cd", "do": [
+      {"type": "state", "op": "set", "name": "splinter_hit"}
+    ]},
+    {"when": "expire", "state": "splinter_incoming", "do": [
+      {"type": "state", "op": "add", "name": "splinters", "amount": "by_level([[1, 1], [7, 2], [13, 3]])"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "lerp_level(20, 215)"}
+    ]},
+    {"when": "custom", "desc": "给已学会的技能加点（每个技能第 2 点及以后）", "do": [
+      {"type": "state", "op": "add", "name": "splinters", "amount": "5"}
+    ]},
+    {"when": "kill", "if": "large_minion", "do": [
+      {"type": "state", "op": "add", "name": "splinters", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "splinters", "do": [
+      {"type": "state", "op": "set", "name": "transcendence"},
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "0.15 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "资料只写碎片 1/2/3 随等级变化，1/7/13 级这三个分界点是我补的",
+    "回蓝 20→215 按 1–18 级线性插值，资料没给曲线",
+    "资料写“周期性”产出碎片但没写间隔，这里把被动冷却栏的 8 秒当作同一目标的产出间隔",
+    "“4 秒内两次技能伤害”建模为：第一次命中打上 4 秒标记，标记期间再命中一次则产出碎片",
+    "加点获得的碎片总计最多 85，这个上限只写在这里，没有写进事件",
+    "满 120 层后从敌人身上仍可收集碎片并回蓝，只是不再加层（add 被上限截断）",
+    "击杀大型小兵给的碎片是否回蓝资料没说清，这里只加层不回蓝"
+   ]
+  },
+  "Q": {
+   "name": "Dark Sphere", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 800, "radius": 210, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[7, 7, 7, 7, 7]",
+            "charges": {"max": 2, "recharge": "[7, 7, 7, 7, 7]", "if": "splinters >= 40"}},
+   "events": [
+    {"when": "hit", "t": 0.6, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[75, 110, 145, 180, 215] + 0.6 * AP"},
+      {"type": "spawn", "entity": "dark_sphere", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "dark_sphere"}
+    ]}
+   ],
+   "assumptions": [
+    "集满 40 碎片后才有 2 层充能；充能时间资料只写“周期性”，这里取数据里的 recharge 7 秒",
+    "R 的被动给本技能 10/20/30 技能急速，写在 R 的 always 事件里",
+    "多个法球同时存在时各自计时，dark_sphere 状态只表示“场上有法球”"
+   ]
+  },
+  "W": {
+   "name": "Force of Will", "kind": "active", "max_rank": 5,
+   "inputs": {"grabbed_sphere": "抓到的是暗黑法球（否则是小兵或非史诗野怪）"},
+   "cast": {"targeting": "location", "range": 925, "grab_radius": 500, "radius": 225, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "held"}
+    ]},
+    {"when": "cast", "if": "grabbed_sphere", "do": [
+      {"type": "state", "op": "set", "name": "dark_sphere"}
+    ]},
+    {"when": "cast", "if": "not grabbed_sphere", "do": [
+      {"type": "status", "kind": "stasis", "to": "grabbed_unit", "duration": 5}
+    ]},
+    {"when": "recast", "if": "held", "window": [0, 5], "do": [
+      {"type": "state", "op": "clear", "name": "held"},
+      {"type": "vision", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 105, 140, 175, 210] + 0.65 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.25", "duration": 1.5}
+    ]},
+    {"when": "recast", "if": "held and splinters >= 60", "window": [0, 5], "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_area", "amount": "(0.12 + 0.02 * AP / 100) * ([70, 105, 140, 175, 210] + 0.65 * AP)"}
+    ]}
+   ],
+   "derived": {
+    "Bonus Damage": "魔法伤害 ×(12% + 每 100 法强 2%)：基础 70–210 × 12% = 8.4–25.2；法强一次项 = 65% × 12% + 基础 × 2%/100 = 9.2%–12%（法强平方项资料未列）",
+    "Total Mixed Damage": "魔法伤害 + 上面的额外真实伤害：78.4–235.2 + 74.2%–77% 法强"
+   },
+   "assumptions": [
+    "冷却用当前版本的 13/12/11/10/9，百科数据是 12/11/10/9/8",
+    "资料给了三个距离 925/950/500：925 当作施法距离，500 是抓取搜索半径，950 用途不明未使用",
+    "5 秒内不再次施放则松开抓取物、不造成伤害，未写成事件",
+    "被抓的物体本身也会受到伤害，这里并入落点范围内的敌人",
+    "视野持续时间资料没给",
+    "对小兵/野怪的净化、防止死亡等互动未建模"
+   ]
+  },
+  "E": {
+   "name": "Scatter the Weak", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_by_cone": "目标被扇形冲击波直接命中", "hit_by_sphere": "目标被推出去的暗黑法球撞到"},
+   "cast": {"targeting": "direction", "angle": 56, "angle_transcendent": 84, "speed": 2500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[17, 16.5, 16, 15.5, 15]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "hit_by_cone", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[60, 95, 130, 165, 200] + 0.6 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_cone", "distance": 400, "to": "离辛德拉越近推得越远，终点最远距辛德拉 800，不能穿墙"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "knockback", "who": "dark_spheres_in_cone", "distance": 950, "to": "终点最远距辛德拉 1200，不能穿墙"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hit_by_sphere and not hit_by_cone", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 95, 130, 165, 200] + 0.6 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hit_by_sphere", "do": [
+      {"type": "move", "kind": "knockback", "who": "target", "distance": 70},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1.25},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 1.25}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "splinters >= 80 and (hit_by_cone or hit_by_sphere)", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.7", "duration": 1.25, "starts": "击退结束后；被法球撞到则在眩晕结束后"}
+    ]}
+   ],
+   "assumptions": [
+    "费用和冷却用当前版本的 60 与 17/16.5/16/15.5/15，百科数据是 50 与 17",
+    "资料给了两组宽度/速度/角度（120/200、2500/2000、56°/84°），角度按 56° 为普通、84° 为集满 80 碎片后；速度取 2500，宽度未使用",
+    "命中时间只算施法前摇 0.25 秒，没算冲击波和法球的飞行时间",
+    "击退距离随距离变化的具体公式资料没给，只写了 400 和上限 800（法球 950 和上限 1200）"
+   ]
+  },
+  "R": {
+   "name": "Unleashed Power", "kind": "active", "max_rank": 3,
+   "inputs": {"extra_spheres": "施放时附近最近生成的暗黑法球数（0–4）"},
+   "cast": {"targeting": "unit", "range": 675, "radius": 3000, "cast_time": 0.264,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "ability_haste", "to": "Q", "amount": "[10, 20, 30]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "dark_sphere", "at": "self", "count": 3}
+    ]},
+    {"when": "hit", "t": 0.264, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(3 + min(extra_spheres, 4)) * ([90, 130, 170] + 0.2 * AP)"},
+      {"type": "state", "op": "set", "name": "dark_sphere"}
+    ]},
+    {"when": "hit", "t": 0.264, "if": "splinters >= 100 and t_hp_pct < 0.15", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "t_cur_hp", "desc": "处决"}
+    ]}
+   ],
+   "derived": {
+    "Minimum Magic Damage": "3 个法球：单球伤害 × 3 = 270/390/510 + 60% 法强",
+    "Maximum Magic Damage": "3 + 4 = 7 个法球：单球伤害 × 7 = 630/910/1190 + 140% 法强"
+   },
+   "assumptions": [
+    "所有法球的伤害合并在施法前摇 0.264 秒结束时一次结算，没算逐个飞行的时间",
+    "处决用“造成等于目标当前生命的真实伤害”表示，实际是任何一个法球把目标打到 15% 最大生命以下就直接处决",
+    "半径 3000 资料没说明用途（应为收集法球的范围），原样记录",
+    "打完后所有法球在地上再留 6 秒"
+   ]
+  }
+ }
+}

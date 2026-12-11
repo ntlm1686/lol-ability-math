@@ -1,0 +1,178 @@
+{
+ "champion": "Karma",
+ "state": {
+  "mantra": {"kind": "buff", "on": "self", "duration": 8, "desc": "R 强化下一个基础技能"},
+  "soulflare_field": {"kind": "timer", "on": "target", "duration": 1.5, "desc": "强化 Q 爆炸后留下的减速区域，结束时再次爆炸"},
+  "resolve_tether": {"kind": "timer", "on": "target", "duration": 2, "desc": "W 的牵引"},
+  "renewal_tether": {"kind": "timer", "on": "target", "duration": 2, "desc": "强化 W 的牵引"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Gathering Fire", "kind": "passive",
+   "inputs": {"champions_hit": "这一段技能伤害命中的敌方英雄数"},
+   "events": [
+    {"when": "ability_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "R", "amount": "4 * champions_hit"}
+    ]}
+   ],
+   "assumptions": [
+    "每一段伤害分别结算：强化 Q 的两段、W 的首次伤害和牵引结束时的伤害都各减一次"
+   ]
+  },
+  "Q": {
+   "name": "Inner Flame", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 950, "radius": 280, "width": 120, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 50, 60, 70, 80]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not mantra", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 110, 160, 210, 260] + 0.7 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算施法前摇 0.25 秒，没算飞行时间；弹体撞到第一个敌人时爆炸，伤害半径 280 内的敌人",
+    "资料给了两个射程 950 / 890，这里取 950",
+    "有 mantra 时施放的是 Q2（Soulflare）"
+   ]
+  },
+  "Q2": {
+   "name": "Soulflare", "kind": "active",
+   "cast": {"targeting": "direction", "range": 950, "radius": 280, "width": 160, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 50, 60, 70, 80]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "cast", "if": "mantra", "do": [
+      {"type": "state", "op": "clear", "name": "mantra"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 110, 160, 210, 260] + 0.7 * AP + [40, 100, 160, 220] + 0.3 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "soulflare_field"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.5", "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "soulflare_field", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[40, 130, 220, 310] + 0.5 * AP"}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "Q 的基础伤害（60–260 + 70% AP）加上强化额外伤害（40/100/160/220 + 30% AP）",
+    "Total Bonus Damage": "强化额外伤害 + 区域爆炸伤害 = (40/100/160/220 + 30% AP) + (40/130/220/310 + 50% AP)",
+    "Total Damage": "第一段总伤害 + 区域爆炸伤害"
+   },
+   "assumptions": [
+    "这个形态没有写 max_rank：5 个值的列表按 Q 的等级取，4 个值的列表按 R（Mantra）的等级取",
+    "射程、速度、施法时间、冷却、消耗沿用 Q，资料在这个形态下没有单独给出",
+    "强化弹体飞到最大射程也会爆炸；区域内 50% 减速只在区域存在的 1.5 秒内对站在里面的敌人生效，离开即失效；这里假设初始 40% 减速仍然保留",
+    "区域总是在被命中敌人的中心生成"
+   ]
+  },
+  "W": {
+   "name": "Focused Resolve", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 675, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not mantra", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[40, 65, 90, 115, 140] + 0.45 * AP"},
+      {"type": "state", "op": "set", "name": "resolve_tether"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 2}
+    ]},
+    {"when": "expire", "state": "resolve_tether", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[40, 65, 90, 115, 140] + 0.45 * AP"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": "[1.6, 1.7, 1.8, 1.9, 2]", "amount": "[1.6, 1.7, 1.8, 1.9, 2]"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": "[1.6, 1.7, 1.8, 1.9, 2]"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "首次伤害 + 牵引结束时相同的伤害 = 2 × (40–140 + 45% AP)"},
+   "assumptions": [
+    "牵引 2 秒内没被拉断（目标没有跑出范围）才会触发第二段伤害和禁锢；拉断距离资料没给",
+    "目标只能是敌方英雄、野怪或宠物",
+    "禁锢时长随技能等级变化，写在 cc 的 duration 里；校验器不检查 duration 字段，所以在 amount 里重复了一份",
+    "有 mantra 时施放的是 W2（Renewal）"
+   ]
+  },
+  "W2": {
+   "name": "Renewal", "kind": "active",
+   "cast": {"targeting": "unit", "range": 675, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "cast", "if": "mantra", "do": [
+      {"type": "state", "op": "clear", "name": "mantra"},
+      {"type": "heal", "to": "self", "amount": "(0.17 + 0.01 * AP / 100) * missing_hp"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[40, 65, 90, 115, 140] + 0.45 * AP"},
+      {"type": "state", "op": "set", "name": "renewal_tether"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 2}
+    ]},
+    {"when": "expire", "state": "renewal_tether", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[40, 65, 90, 115, 140] + 0.45 * AP"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": "[1.6, 1.7, 1.8, 1.9, 2] + [0.5, 0.75, 1, 1.25]", "amount": "[1.6, 1.7, 1.8, 1.9, 2] + [0.5, 0.75, 1, 1.25]"},
+      {"type": "heal", "to": "self", "amount": "(0.17 + 0.01 * AP / 100) * missing_hp"}
+    ]},
+    {"when": "kill", "if": "renewal_tether", "do": [
+      {"type": "heal", "to": "self", "amount": "(0.17 + 0.01 * AP / 100) * missing_hp"},
+      {"type": "state", "op": "clear", "name": "renewal_tether"}
+    ]}
+   ],
+   "derived": {"Total Root Duration": "W 的禁锢时长（1.6–2 秒）加上强化增加的 0.5/0.75/1/1.25 秒"},
+   "assumptions": [
+    "这个形态没有写 max_rank：5 个值的列表按 W 的等级取，4 个值的列表按 R（Mantra）的等级取",
+    "伤害、牵引、射程、冷却、消耗沿用 W，资料在这个形态下没有单独给出",
+    "资料写治疗在“施放时”触发一次，这里放在施法开始；第二次治疗在牵引持续满 2 秒或目标在牵引中死亡时触发",
+    "禁锢时长写在 cc 的 duration 里，并在 amount 里重复了一份以便校验器检查"
+   ]
+  },
+  "E": {
+   "name": "Inspire", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "cast", "if": "not mantra", "do": [
+      {"type": "shield", "to": "ally", "amount": "[80, 130, 180, 230, 280] + 0.6 * AP", "duration": 2.5},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "0.4", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "法力消耗用当前版本的 60/65/70/75/80，百科数据是 50/55/60/65/70",
+    "目标可以是自己或一名友方英雄，这里统一写 ally",
+    "有 mantra 时施放的是 E2（Defiance）"
+   ]
+  },
+  "E2": {
+   "name": "Defiance", "kind": "active",
+   "cast": {"targeting": "unit", "range": 800, "radius": 700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "cast", "if": "mantra", "do": [
+      {"type": "state", "op": "clear", "name": "mantra"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "ally", "amount": "[80, 130, 180, 230, 280] + 0.6 * AP + [50, 100, 150, 200] + 0.45 * AP", "duration": 2.5},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "0.4", "duration": 2},
+      {"type": "shield", "to": "allies_in_area", "amount": "[50, 100, 150, 200] + 0.45 * AP", "duration": 2.5},
+      {"type": "buff", "stat": "MS_pct", "to": "allies_in_area", "amount": "0.15", "duration": 2}
+    ]}
+   ],
+   "derived": {"Total Primary Target Shield": "E 的护盾（80–280 + 60% AP）加上强化额外护盾（50/100/150/200 + 45% AP）"},
+   "assumptions": [
+    "这个形态没有写 max_rank：5 个值的列表按 E 的等级取，4 个值的列表按 R（Mantra）的等级取",
+    "射程、冷却、消耗沿用 E；allies_in_area 指主目标周围 700 范围内的其他友方英雄",
+    "主目标仍获得 E 原本的 40% 移速，是我按“额外效果”理解补的"
+   ]
+  },
+  "R": {
+   "name": "Mantra", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0]"}, "cooldown": "[40, 38, 36, 34]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "mantra"}
+    ]}
+   ],
+   "assumptions": [
+    "卡尔玛开局就有 1 级 R，共 4 级；强化技能的数值按 R 的等级变化",
+    "被限制施法的控制效果影响时也能使用",
+    "8 秒内没有使用基础技能则强化失效"
+   ]
+  }
+ }
+}

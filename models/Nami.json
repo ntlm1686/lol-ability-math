@@ -1,0 +1,110 @@
+{
+ "champion": "Nami",
+ "state": {
+  "blessing": {"kind": "stack", "on": "ally", "max": 3, "duration": 6, "desc": "E 的祝福剩余次数（接下来 3 次普攻或技能）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Surging Tides", "kind": "passive",
+   "inputs": {"ally_champion_hit": "这次技能命中了友方英雄（包括娜美自己，1/0）", "from_tidal_wave": "这次命中来自 R Tidal Wave（1/0）"},
+   "events": [
+    {"when": "ability_hit", "if": "ally_champion_hit", "do": [
+      {"type": "buff", "stat": "MS", "to": "allies_hit", "amount": "(100 + 0.25 * AP) * (2 if from_tidal_wave else 1)", "duration": 1.5, "decay": true}
+    ]}
+   ],
+   "assumptions": [
+    "移速在 1.5 秒内衰减到 0，用 decay 字段标注，衰减曲线资料没给",
+    "R 的加成翻倍（200 + 50% AP），施放 R 时娜美自己立即获得（见 R 的 notes）；R 的强化增益与普通增益的优先级规则未建模"
+   ]
+  },
+  "Q": {
+   "name": "Aqua Prison", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 850, "radius": 200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.99, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[90, 145, 200, 255, 310] + 0.5 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "泡泡在施法前摇后再飞 0.726 秒落地；notes 给的合计时间是 0.264 + 0.726 = 0.99 秒，这里取 0.99",
+    "“悬浮（suspend）”按 airborne 处理",
+    "友方英雄在略大的范围（资料的第二个半径 225）内获得 Surging Tides，由 P 的事件处理"
+   ]
+  },
+  "W": {
+   "name": "Ebb and Flow", "kind": "active", "max_rank": 5,
+   "inputs": {"bounce_index": "这一跳之前已经弹跳过几次（0、1 或 2）", "is_ally": "这一跳命中的是友方英雄或娜美自己（1/0）"},
+   "cast": {"targeting": "unit", "range": 725, "radius": 800, "speed": 2500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "is_ally", "do": [
+      {"type": "heal", "to": "ally", "amount": "([55, 80, 105, 130, 155] + 0.4 * AP) * (1 + bounce_index * (-0.1 + 0.1 * AP / 100))"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not is_ally", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([60, 95, 130, 165, 200] + 0.5 * AP) * (1 + bounce_index * (-0.1 + 0.1 * AP / 100))"}
+    ]},
+    {"when": "custom", "desc": "水流命中后弹向附近尚未被命中的英雄，最多弹 2 次，在敌方与友方（含娜美）之间交替", "do": [
+      {"type": "special", "desc": "对下一个目标重复上面的 hit 事件，bounce_index 加 1"}
+    ]}
+   ],
+   "derived": {
+    "Minimum Heal": "弹跳 2 次后效果为 80%（每次 −10%，不计 AP 修正）：44/64/84/104/124 + 32% AP",
+    "Minimum Damage": "弹跳 2 次后效果为 80%：48/76/104/132/160 + 40% AP"
+   },
+   "assumptions": [
+    "每次弹跳把下一跳的效果改变 −10% + 每 100 AP 10%，按加法累计（资料的最低值正好是 80%）",
+    "只对英雄生效；半径 800 理解为弹跳搜索范围；资料的两个速度 2500 / 1500 没说明区别，取 2500",
+    "每一跳的时间取决于距离，t 只记了施法前摇 0.25 秒",
+    "目标在前摇期间死亡/不可选中则取消且不进冷却，未建模"
+   ]
+  },
+  "E": {
+   "name": "Tidecaller's Blessing", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75]"}, "cooldown": "[11, 11, 11, 11, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "blessing", "amount": "3"}
+    ]},
+    {"when": "attack_hit", "if": "blessing >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 30, 40, 50, 60] + 0.2 * AP"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.15, 0.20, 0.25, 0.30, 0.35] + 0.05 * AP / 100", "duration": 1},
+      {"type": "state", "op": "add", "name": "blessing", "amount": "-1"}
+    ]},
+    {"when": "ability_hit", "if": "blessing >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 30, 40, 50, 60] + 0.2 * AP"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.15, 0.20, 0.25, 0.30, 0.35] + 0.05 * AP / 100", "duration": 1},
+      {"type": "state", "op": "add", "name": "blessing", "amount": "-1"}
+    ]}
+   ],
+   "derived": {"Total Bonus Magic Damage": "每次额外伤害 × 3 次：60/90/120/150/180 + 60% AP"},
+   "assumptions": [
+    "目标可以是自己或友方英雄；attack_hit / ability_hit 指被祝福者的普攻或技能命中，伤害按娜美的 AP 计算",
+    "范围伤害技能对非英雄只造成 33%→66%（按等级）的额外伤害，未建模",
+    "对建筑和守卫不触发；175 的容错半径未写入"
+   ]
+  },
+  "R": {
+   "name": "Tidal Wave", "kind": "active", "max_rank": 3,
+   "inputs": {"travel_frac": "巨浪命中前已飞行距离占最大距离的比例 0–1"},
+   "cast": {"targeting": "direction", "range": 2750, "width": 500, "speed": 850, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "vision", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[150, 250, 350] + 0.6 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 0.5},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.7", "duration": "2 + 2 * travel_frac"}
+    ]}
+   ],
+   "assumptions": [
+    "减速 2–4 秒随飞行距离线性变化，资料没给曲线",
+    "命中时间只算施法前摇 0.5 秒；巨浪全程飞行 3.267 秒（notes），实际命中时间取决于距离",
+    "资料的半径 750 没说明用途，未写入；视野随巨浪移动，持续时间没给"
+   ]
+  }
+ }
+}

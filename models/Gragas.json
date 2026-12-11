@@ -1,0 +1,102 @@
+{
+ "champion": "Gragas",
+ "state": {
+  "happy_hour_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动的内置冷却：12/10/8/6 秒（随等级），资料没给分界等级"},
+  "cask": {"kind": "entity", "duration": 4, "desc": "Q 滚到目标位置后停留的酒桶，前 2 秒发酵"},
+  "drunken_rage": {"kind": "flag", "on": "self", "duration": 5, "desc": "W 引导结束后强化的下一次普攻"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Happy Hour", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "格拉加斯施放任意技能之后（被动不在冷却中）", "if": "not happy_hour_cd", "do": [
+      {"type": "heal", "to": "self", "amount": "0.055 * HP"},
+      {"type": "state", "op": "set", "name": "happy_hour_cd"}
+    ]}
+   ],
+   "assumptions": ["被动冷却 12/10/8/6 秒随等级变化，资料没给分界等级，所以 happy_hour_cd 的持续时间记为未知", "词表里没有“施放任意技能”这个触发，用了 custom"]
+  },
+  "Q": {
+   "name": "Barrel Roll", "kind": "active", "max_rank": 5,
+   "inputs": {"ferment_time": "酒桶到达目标位置后已经过的秒数（引爆时），0–2 秒内伤害和减速逐渐提高"},
+   "cast": {"targeting": "location", "range": 850, "radius": 250, "speed": 1000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "desc": "酒桶滚到目标位置（未计滚动时间）", "do": [
+      {"type": "spawn", "entity": "cask", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "cask"},
+      {"type": "vision", "duration": 4}
+    ]},
+    {"when": "recast", "if": "cask", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([80, 120, 160, 200, 240] + 0.8 * AP) * (1 + 0.5 * min(ferment_time, 2) / 2)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60] * (1 + 0.5 * min(ferment_time, 2) / 2)", "duration": 2},
+      {"type": "state", "op": "clear", "name": "cask"}
+    ]},
+    {"when": "expire", "state": "cask", "desc": "4 秒到时自动引爆，此时已完全发酵", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "1.5 * ([80, 120, 160, 200, 240] + 0.8 * AP)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "1.5 * [0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 2}
+    ]}
+   ],
+   "derived": {
+    "Maximum Magic Damage": "最小伤害 × 150%（发酵满 2 秒），即 120/180/240/300/360 + 120% AP",
+    "Minimum Minion Damage": "最小伤害 × 70%（对小兵减少 30%）",
+    "Maximum Minion Damage": "最大伤害 × 70%（对小兵减少 30%）",
+    "Maximum Slow": "最小减速 × 150%（发酵满 2 秒）"
+   },
+   "assumptions": ["资料只说 2 秒内提高到 150%，按时间线性增长是我补的", "酒桶滚动的飞行时间没算，生成时间只算了施法前摇 0.25 秒", "对小兵伤害减少 30% 没有写进事件，只在 derived 里说明"]
+  },
+  "W": {
+   "name": "Drunken Rage", "kind": "channel", "max_rank": 5,
+   "cast": {"targeting": "self", "radius": 250, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[5, 5, 5, 5, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["attack", "abilities"], "duration": 0.75},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.10, 0.12, 0.14, 0.16, 0.18] + 0.04 * AP / 100", "duration": 2.5}
+    ]},
+    {"when": "after", "t": 0.75, "do": [
+      {"type": "state", "op": "set", "name": "drunken_rage"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 5}
+    ]},
+    {"when": "attack_hit", "if": "drunken_rage", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 50, 80, 110, 140] + 0.07 * t_max_hp + 0.7 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_near_target", "amount": "[20, 50, 80, 110, 140] + 0.07 * t_max_hp + 0.7 * AP"},
+      {"type": "state", "op": "clear", "name": "drunken_rage"}
+    ]}
+   ],
+   "derived": {"Capped Monster Damage": "对野怪时 7% 最大生命值部分上限 300，所以上限 = 基础伤害 + 300 + 70% AP，即 320/350/380/410/440 + 70% AP"},
+   "assumptions": ["减伤从开始引导时获得是我的理解，资料只说引导 0.75 秒并获得 2.5 秒减伤", "周围敌人受到的伤害按各自的最大生命值计算", "对建筑伤害减半、对野怪上限 300 未写入事件", "强化普攻的前摇不可取消未建模"]
+  },
+  "E": {
+   "name": "Body Slam", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_enemy": "冲撞是否撞到了敌人"},
+   "cast": {"targeting": "direction", "range": 600, "radius": 180, "speed": 910, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[14, 13.5, 13, 12.5, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": 600, "speed": 910}
+    ]},
+    {"when": "hit", "t": 0, "if": "hit_enemy", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 125, 170, 215, 260] + 0.6 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "E", "amount": "0.4"}
+    ]}
+   ],
+   "assumptions": ["命中时间取决于冲刺距离（速度 910），这里记为 0", "击退距离资料没给", "冲刺期间可以施放 Q 和 R，未建模"]
+  },
+  "R": {
+   "name": "Explosive Cask", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 1000, "radius": 400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 85, 70]"},
+   "events": [
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 300, 400] + 0.8 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 900, "from": "explosion_center"},
+      {"type": "vision", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["命中时间 = 施法前摇 0.25 秒 + 酒桶飞行 0.5 秒", "击退不能穿过地形，未建模"]
+  }
+ }
+}

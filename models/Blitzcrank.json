@@ -1,0 +1,94 @@
+{
+ "champion": "Blitzcrank",
+ "state": {
+  "barrier_cd": {"kind": "timer", "on": "self", "duration": 90, "desc": "被动护盾的冷却"},
+  "overdrive": {"kind": "buff", "on": "self", "duration": 5, "desc": "W 过载状态"},
+  "power_fist": {"kind": "flag", "on": "self", "duration": 5, "desc": "E 强化的下一次普攻"},
+  "static_stack": {"kind": "stack", "on": "target", "duration": null, "desc": "R 被动：普攻给目标叠的静电层数，每秒消耗一层"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Mana Barrier", "kind": "passive",
+   "events": [
+    {"when": "damage_taken", "if": "hp_pct <= 0.3 and not barrier_cd", "do": [
+      {"type": "shield", "to": "self", "amount": "0.35 * max_mana", "duration": 10},
+      {"type": "state", "op": "set", "name": "barrier_cd"}
+    ]}
+   ],
+   "assumptions": ["冷却 90 秒来自资料的 cd(wiki) 栏，正文只说“周期性地”", "护盾会吸收把生命值打到 30% 以下的那部分伤害（资料备注），这里简化成生命值降到 30% 时触发"]
+  },
+  "Q": {
+   "name": "Rocket Grab", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1115, "width": 140, "speed": 1800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100, 100, 100]"}, "cooldown": "[20, 19, 18, 17, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack"], "duration": null}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[110, 160, 210, 260, 310] + 1.2 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 0.65},
+      {"type": "move", "kind": "pull", "who": "first_hit", "to": "self"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": null}
+    ]}
+   ],
+   "assumptions": ["射程资料栏是空的，备注里说飞行物射程 1080、设计射程 1150、实际约 1115，这里取 1115", "命中时间只算了 0.25 秒施法前摇，没算飞行时间", "机械手飞行期间不能移动和攻击，持续到飞行结束，没有固定秒数", "目标在被拉回的过程中暴露，没有固定秒数"]
+  },
+  "W": {
+   "name": "Overdrive", "kind": "active", "max_rank": 5,
+   "inputs": {"overdrive_elapsed": "过载已经持续的秒数"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[75, 75, 75, 75, 75]"}, "cooldown": "[15, 15, 15, 15, 15]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "overdrive"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.30, 0.40, 0.50, 0.60, 0.70]", "duration": 5},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "max([0.60, 0.65, 0.70, 0.75, 0.80] - ([0.60, 0.65, 0.70, 0.75, 0.80] - 0.1) * overdrive_elapsed / 2.9, 0.1)", "duration": 5}
+    ]},
+    {"when": "expire", "state": "overdrive", "do": [
+      {"type": "cc", "kind": "slow", "to": "self", "strength": "0.3", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["移速加成在前 2.9 秒内线性衰减到 10%（线性来自资料备注），之后保持 10% 直到 5 秒结束——“之后保持 10%”是我的理解"]
+  },
+  "E": {
+   "name": "Power Fist", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[25, 25, 25, 25, 25]"}, "cooldown": "[7, 6.5, 6, 5.5, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "power_fist"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "power_fist", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "1.0 * AD + 0.25 * AP"},
+      {"type": "move", "kind": "knockup", "who": "target", "duration": 1},
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": 1},
+      {"type": "state", "op": "clear", "name": "power_fist"}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 7/6.5/6/5.5/5，百科是 9/8/7/6/5", "额外伤害受暴击加成，未建模", "强化普攻的前摇不可取消，未建模"]
+  },
+  "R": {
+   "name": "Static Field", "kind": "active", "max_rank": 3,
+   "inputs": {"r_ready": "R 当前不在冷却中（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[60, 40, 20]"},
+   "events": [
+    {"when": "attack_hit", "if": "r_ready", "do": [
+      {"type": "state", "op": "add", "name": "static_stack", "amount": "1"}
+    ]},
+    {"when": "tick", "state": "static_stack", "every": 1, "do": [
+      {"type": "state", "op": "add", "name": "static_stack", "amount": "-1"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 100, 150] + [0.30, 0.40, 0.50] * AP + 0.02 * max_mana"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "special", "desc": "先摧毁范围内所有敌人身上的伤害护盾（野怪的护盾除外）"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[275, 400, 525] + 1.0 * AP"},
+      {"type": "cc", "kind": "silence", "to": "enemies_in_area", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": ["被动层数没有写上限和持续时间，资料没说；每过 1 秒消耗一层并造成一次伤害", "层数减到 0 后模拟器里计时不会自动停，按层数为 0 时不再造成伤害理解"]
+  }
+ }
+}

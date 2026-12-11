@@ -1,0 +1,336 @@
+{
+ "champion": "Aphelios",
+ "state": {
+  "main_calibrum": {"kind": "flag", "on": "self", "duration": null, "desc": "主武器是 Calibrum（通碧）"},
+  "main_severum": {"kind": "flag", "on": "self", "duration": null, "desc": "主武器是 Severum（断魄）"},
+  "main_gravitum": {"kind": "flag", "on": "self", "duration": null, "desc": "主武器是 Gravitum（坠明）"},
+  "main_infernum": {"kind": "flag", "on": "self", "duration": null, "desc": "主武器是 Infernum（荧焰）"},
+  "main_crescendum": {"kind": "flag", "on": "self", "duration": null, "desc": "主武器是 Crescendum（折镜）"},
+  "moonlight": {"kind": "stack", "on": "self", "max": 50, "duration": null, "desc": "主武器剩余的月光弹药，新武器为 50"},
+  "calibrum_mark": {"kind": "mark", "on": "target", "duration": 4.5, "desc": "Calibrum 技能伤害留下的标记，期间目标被显形"},
+  "vigil_mark": {"kind": "flag", "on": "target", "duration": 4.5, "desc": "R（Calibrum）施加的强化标记"},
+  "severum_shield": {"kind": "buff", "on": "self", "duration": 30, "desc": "Severum 溢出治疗转化的护盾"},
+  "gravitum_slow": {"kind": "mark", "on": "target", "duration": 2.5, "desc": "Gravitum 的减速标记"},
+  "chakrams": {"kind": "stack", "on": "self", "max": 20, "duration": 5, "desc": "接住的幻影飞轮数量；接到新的或用 Crescendum 攻击英雄时刷新"},
+  "onslaught": {"kind": "buff", "on": "self", "duration": 1.75, "desc": "Severum 的 Q 连射进行中"},
+  "sentry": {"kind": "entity", "duration": 20, "desc": "Crescendum 的 Q 炮台：待机中，不可被选中"},
+  "sentry_active": {"kind": "entity", "duration": 4, "desc": "炮台已激活：可被选中，持续 4 秒"}
+ },
+ "abilities": {
+  "P": {
+   "name": "The Hitman and the Seer", "kind": "passive",
+   "events": [
+    {"when": "always", "desc": "技能点不能升级技能，而是分别换成攻击力、攻速、穿甲；三个列表按各自投入的点数（1–6）取值", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[5, 10, 15, 20, 25, 30]"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "[0.09, 0.18, 0.27, 0.36, 0.45, 0.54]"},
+      {"type": "buff", "stat": "lethality", "to": "self", "amount": "[5.5, 11, 16.5, 22, 27.5, 33]"}
+    ]},
+    {"when": "custom", "desc": "游戏开始：主武器 Calibrum，副武器 Severum，其余按 Gravitum、Infernum、Crescendum 排队", "do": [
+      {"type": "state", "op": "set", "name": "main_calibrum"},
+      {"type": "state", "op": "set", "name": "moonlight", "amount": "50"}
+    ]},
+    {"when": "attack_hit", "desc": "普攻出手时消耗 1 点月光（技能自动发出的攻击不额外消耗）", "do": [
+      {"type": "state", "op": "add", "name": "moonlight", "amount": "-1"}
+    ]},
+    {"when": "attack_hit", "if": "moonlight <= 0", "desc": "主武器月光耗尽", "do": [
+      {"type": "special", "desc": "主武器移到备用队列末尾，Alune 用 1 秒装配队列里的下一把武器（50 月光）作为新的主武器"},
+      {"type": "state", "op": "set", "name": "moonlight", "amount": "50"},
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "1.5"},
+      {"type": "lock", "what": ["W"], "duration": 1}
+    ]}
+   ],
+   "assumptions": [
+    "三项属性各自有独立的点数（0–6），列表按该项点数取值；模拟器会按“技能等级”取同一个下标",
+    "主技能 2 级自动获得、R 在 6 级获得并在 11 / 16 级自动升级，未写成事件",
+    "技能施放消耗的 10 点月光写在 Q 的事件里",
+    "月光消耗发生在普攻出手时，这里挂在 attack_hit 上",
+    "武器队列的轮换无法用现有 state 操作表达，放在 special 里；副武器是哪一把在各技能里用文字说明",
+    "游戏开始没有对应触发器，用了 custom"
+   ]
+  },
+  "P2": {
+   "name": "Calibrum", "kind": "passive",
+   "inputs": {"marks_consumed": "这次强化普攻一共引爆了几个标记（所有目标身上的都会被引爆）", "calibrum_ability": "这次技能伤害是否来自 Calibrum（1/0）"},
+   "events": [
+    {"when": "always", "if": "main_calibrum", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "100"}
+    ]},
+    {"when": "ability_hit", "if": "calibrum_ability", "do": [
+      {"type": "state", "op": "set", "name": "calibrum_mark"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 4.5}
+    ]},
+    {"when": "attack_hit", "if": "calibrum_mark", "desc": "对被标记目标的下一次普攻改用当前副武器（若 Calibrum 在副手则用主武器），射程 1800", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "marks_consumed * (15 + 0.2 * bAD)"},
+      {"type": "state", "op": "clear", "name": "calibrum_mark"},
+      {"type": "state", "op": "clear", "name": "vigil_mark"}
+    ]}
+   ],
+   "assumptions": [
+    "强化普攻的弹道加速、随距离缩短的短暂施法时间未建模",
+    "资料 cost=1 指每次普攻消耗 1 点月光（见 P）"
+   ]
+  },
+  "P3": {
+   "name": "Severum", "kind": "passive",
+   "inputs": {"severum_attack": "这次伤害是否来自 Severum 的攻击（1/0）", "from_ability": "这次 Severum 攻击是否由技能发出（1/0）", "post_mit": "伤害经减免后剩余的比例（0–1）", "overheal": "治疗量中超出最大生命值的部分"},
+   "events": [
+    {"when": "damage_dealt", "if": "severum_attack", "do": [
+      {"type": "heal", "to": "self", "amount": "(lerp_level(0.05, 0.1775) if from_ability else lerp_level(0.02, 0.071)) * dmg * post_mit"}
+    ]},
+    {"when": "damage_dealt", "if": "severum_attack and overheal > 0", "do": [
+      {"type": "state", "op": "set", "name": "severum_shield"},
+      {"type": "shield", "to": "self", "amount": "min(overheal, lerp_level(10, 140) + 0.06 * HP)", "duration": 30}
+    ]}
+   ],
+   "assumptions": [
+    "2%→7.1%、5%→17.75%、10→140 都按 1–18 级线性插值",
+    "护盾是累计上限，多次溢出治疗叠加到上限为止；这里每次按单次溢出量和上限取较小值",
+    "Severum 的普攻是非弹道、前摇不可取消，未建模"
+   ]
+  },
+  "P4": {
+   "name": "Gravitum", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "main_gravitum", "do": [
+      {"type": "state", "op": "set", "name": "gravitum_slow"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.3", "duration": 0.7},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.1", "duration": 2.5, "note": "0.7 秒后减速降为 10%，直到 2.5 秒结束"}
+    ]}
+   ],
+   "assumptions": ["“0.7 秒后衰减到 10%”按 0.7 秒时直接降到 10% 处理，资料没说明是否渐变"]
+  },
+  "P5": {
+   "name": "Infernum", "kind": "passive",
+   "inputs": {"is_crit": "这次普攻是否暴击（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "main_infernum", "desc": "火焰弹命中后在目标身后分裂成 4 道小火焰（暴击时为 6 道，锥形宽 50%）", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.1 * AD", "note": "主目标总共受到 110% AD，这里是超出普通普攻 100% AD 的部分"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "by_level([[1, 0.75], [9, 1.0]]) * 1.1 * AD"}
+    ]}
+   ],
+   "assumptions": [
+    "次要目标受到触发攻击伤害的 75% / 100%（按等级），资料没给等级分界，9 级这个分界点是我补的",
+    "次要目标的伤害按主目标的 110% AD 为基数，没有计入暴击和攻击特效",
+    "对小兵只有 23% / 30% 未建模；小火焰的数量（4 / 6）只影响覆盖范围"
+   ]
+  },
+  "P6": {
+   "name": "Crescendum", "kind": "passive",
+   "inputs": {"is_champion": "普攻目标是否为英雄（1/0）", "chakram_throws": "这次技能本应投出 Crescendum 的次数（每次改为发射一枚会飞回的幻影飞轮）"},
+   "events": [
+    {"when": "attack_hit", "if": "main_crescendum", "desc": "投出的刀刃停留 0.25 秒后飞回，接住前不能再普攻，接住时重置普攻计时", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "1.385 * AD * chakrams / 20"},
+      {"type": "lock", "what": ["attack"], "duration": 0.25},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "main_crescendum and is_champion and chakrams >= 1", "desc": "用 Crescendum 攻击英雄会刷新飞轮持续时间", "do": [
+      {"type": "state", "op": "add", "name": "chakrams", "amount": "0"}
+    ]},
+    {"when": "ability_hit", "if": "chakram_throws >= 1", "do": [
+      {"type": "state", "op": "add", "name": "chakrams", "amount": "chakram_throws"}
+    ]}
+   ],
+   "assumptions": [
+    "额外伤害 0%→138.5% AD 随飞轮数量变化，资料没给曲线，这里按 0–20 枚线性计算",
+    "锁定普攻的时间只写了刀刃停留的 0.25 秒，飞回时间取决于距离",
+    "普攻前摇降为 10.67%（暴击 6.67%）、Crescendum 月光耗尽时飞轮清空，未建模",
+    "飞轮在接住时才计数，这里记在技能命中时"
+   ]
+  },
+  "Q": {
+   "name": "Weapons of the Faithful", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "auto",
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60, 60]"}, "cooldown": "[9, 9, 9, 9, 9, 9]"},
+   "events": [
+    {"when": "cast", "if": "moonlight >= 10", "desc": "五个主武器技能（Q2–Q6）共用的部分：消耗主武器 10 点月光", "do": [
+      {"type": "state", "op": "add", "name": "moonlight", "amount": "-10"}
+    ]}
+   ],
+   "assumptions": [
+    "这个栏位只是容器：实际效果取决于主武器，见 Q2–Q6；各武器的技能冷却互相独立",
+    "冷却和消耗照抄当前版本数据（9 秒、60 法力，共 6 个值）；各武器真实的冷却随英雄等级变化，写在 Q2–Q6 里",
+    "月光少于 10 时施放不再额外消耗月光（资料备注，原文被截断）"
+   ]
+  },
+  "Q2": {
+   "name": "Moonshot", "kind": "active",
+   "cast": {"targeting": "direction", "range": 1450, "width": 120, "speed": 1850, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "60"},
+            "cooldown": "per_level([10, 9.88235, 9.76471, 9.64706, 9.52941, 9.41176, 9.29412, 9.17647, 9.05882, 8.94118, 8.82353, 8.70588, 8.58824, 8.47059, 8.35294, 8.23529, 8.11765, 8])"},
+   "events": [
+    {"when": "hit", "t": 0.4, "if": "main_calibrum", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "lerp_level(70, 160) + lerp_level(0.42, 0.6) * bAD + 1.0 * AP"},
+      {"type": "state", "op": "set", "name": "calibrum_mark"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 4.5}
+    ]}
+   ],
+   "assumptions": [
+    "Calibrum 为主武器时的 Q；另外消耗 10 点月光（见 Q）",
+    "70→160 和 42%→60% 按 1–18 级线性插值；冷却用资料里逐级的 18 个值",
+    "命中后施加 Calibrum 标记来自 P2 的描述（Calibrum 的技能伤害会标记敌人）",
+    "命中时间只算了 0.4 秒施法时间，没算飞行时间"
+   ]
+  },
+  "Q3": {
+   "name": "Onslaught", "kind": "active",
+   "inputs": {"bonus_as": "额外攻击速度（1 表示 100%）"},
+   "cast": {"targeting": "self_area", "radius": 550, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "60"},
+            "cooldown": "per_level([10, 9.88235, 9.76471, 9.64706, 9.52941, 9.41176, 9.29412, 9.17647, 9.05882, 8.94118, 8.82353, 8.70588, 8.58824, 8.47059, 8.35294, 8.23529, 8.11765, 8])"},
+   "events": [
+    {"when": "cast", "if": "main_severum", "do": [
+      {"type": "state", "op": "set", "name": "onslaught"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.25 + 0.1 * AP / 100", "duration": 1.75},
+      {"type": "lock", "what": ["W", "R"], "duration": 1.75},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "floor(6 + 2 * bonus_as) * (lerp_level(10, 40) + lerp_level(0.22, 0.4) * bAD)", "note": "1.75 秒内自动攻击最近的可见敌人（优先英雄），Severum 和副武器交替出手；这里是全部攻击的总和"}
+    ]}
+   ],
+   "assumptions": [
+    "Severum 为主武器时的 Q；另外消耗 10 点月光（见 Q）",
+    "攻击次数 6 + 每 100% 额外攻速 2 次，向下取整是我补的；各次攻击在 1.75 秒内均匀分布，这里把总伤害记在施放时刻",
+    "10→40 和 22%→40% 按 1–18 级线性插值",
+    "每次攻击受暴击影响、附带 25% 效果的攻击特效、Severum 的治疗，未计入",
+    "期间攻击距离缩短（备注）未建模"
+   ]
+  },
+  "Q4": {
+   "name": "Binding Eclipse", "kind": "active",
+   "inputs": {"r_enhanced": "目标身上的减速是否为 R（Gravitum）施加的强化减速（1/0）"},
+   "cast": {"targeting": "auto", "range": "global", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "60"},
+            "cooldown": "per_level([12, 11.8824, 11.7647, 11.6471, 11.5294, 11.4118, 11.2941, 11.1765, 11.0588, 10.9412, 10.8235, 10.7059, 10.5882, 10.4706, 10.3529, 10.2353, 10.1176, 10])"},
+   "events": [
+    {"when": "hit", "t": 0.3, "if": "main_gravitum and gravitum_slow", "desc": "引爆所有带 Gravitum 减速的敌人；没有被标记的目标时无法施放", "do": [
+      {"type": "damage", "dtype": "magic", "to": "all_enemies_with_gravitum_slow", "amount": "lerp_level(50, 140) + lerp_level(0.32, 0.5) * bAD + 0.7 * AP"},
+      {"type": "cc", "kind": "root", "to": "all_enemies_with_gravitum_slow", "duration": "1.35 if r_enhanced else 1"},
+      {"type": "state", "op": "clear", "name": "gravitum_slow"}
+    ]}
+   ],
+   "assumptions": [
+    "Gravitum 为主武器时的 Q；另外消耗 10 点月光（见 Q）",
+    "50→140 和 32%→50% 按 1–18 级线性插值",
+    "1.35 秒的定身来自 R 的描述（被 R 强化减速的目标）",
+    "还在飞行中的 Gravitum 弹道命中后也会立刻被引爆，未建模"
+   ]
+  },
+  "Q5": {
+   "name": "Duskwave", "kind": "active",
+   "cast": {"targeting": "direction", "range": 650, "angle": 40, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "60"},
+            "cooldown": "per_level([9, 8.82353, 8.64706, 8.47059, 8.29412, 8.11765, 7.94118, 7.76471, 7.58824, 7.41176, 7.23529, 7.05882, 6.88235, 6.70588, 6.52941, 6.35294, 6.17647, 6])"},
+   "events": [
+    {"when": "hit", "t": 0.4, "if": "main_infernum", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "lerp_level(25, 65) + lerp_level(0.56, 0.8) * bAD + 0.7 * AP"}
+    ]},
+    {"when": "after", "t": 0.65, "if": "main_infernum", "desc": "0.25 秒后用当前副武器对每个被锁定的目标各攻击一次（附带攻击特效，受暴击影响，无距离限制）", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "1.0 * AD"}
+    ]}
+   ],
+   "assumptions": [
+    "Infernum 为主武器时的 Q；另外消耗 10 点月光（见 Q）",
+    "25→65 和 56%→80% 按 1–18 级线性插值",
+    "追加攻击按“冲击波命中（0.4 秒）后 0.25 秒”计时；副武器的附带效果（治疗、减速、标记、飞轮）未写入"
+   ]
+  },
+  "Q6": {
+   "name": "Sentry", "kind": "active",
+   "inputs": {"enemy_in_range": "是否有敌人进入炮台射程（1/0）"},
+   "cast": {"targeting": "location", "range": 475, "radius": 500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "60"},
+            "cooldown": "per_level([9, 8.82353, 8.64706, 8.47059, 8.29412, 8.11765, 7.94118, 7.76471, 7.58824, 7.41176, 7.23529, 7.05882, 6.88235, 6.70588, 6.52941, 6.35294, 6.17647, 6])"},
+   "events": [
+    {"when": "after", "t": 0.6, "if": "main_crescendum", "desc": "0.25 秒施法后部署，再过 0.35 秒完成布置", "do": [
+      {"type": "spawn", "entity": "sentry", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "sentry"},
+      {"type": "status", "kind": "untargetable", "to": "sentry", "duration": 20}
+    ]},
+    {"when": "custom", "if": "sentry and enemy_in_range", "desc": "有敌人进入射程：炮台激活，剩余时间变为 4 秒并且可以被选中", "do": [
+      {"type": "state", "op": "clear", "name": "sentry"},
+      {"type": "state", "op": "set", "name": "sentry_active"},
+      {"type": "vision", "duration": 4}
+    ]},
+    {"when": "tick", "state": "sentry_active", "every": 1, "desc": "炮台用当前副武器的复制品自动攻击射程内最近的可见敌人，攻速等于阿菲利奥斯的攻速；这里折算成每秒的伤害", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AS * (lerp_level(35, 125) + lerp_level(0.42, 0.6) * bAD + 0.5 * AP)"}
+    ]}
+   ],
+   "assumptions": [
+    "Crescendum 为主武器时的 Q；另外消耗 10 点月光（见 Q）",
+    "35→125 和 42%→60% 按 1–18 级线性插值",
+    "布置时间按 0.25 秒施法 + 0.35 秒计算",
+    "炮台每次攻击是独立的一击，这里用“攻速 × 单次伤害”的每秒 tick 近似；炮台暴击（175% + 40%）未计入",
+    "炮台有 6 点生命，远程普攻每次扣 3、技能每次扣 4，防御塔一击摧毁，未建模",
+    "炮台待机时也提供视野，这里只写了激活后的 4 秒；敌人进入射程没有对应触发器，用了 custom"
+   ]
+  },
+  "W": {
+   "name": "Phase", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0, 0]"}, "cooldown": "[0.8, 0.8, 0.8, 0.8, 0.8, 0.8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "special", "desc": "用 0.25 秒交换主武器和副武器（main_* 标记和月光数随之换成另一把武器的）"}
+    ]}
+   ],
+   "assumptions": [
+    "这个技能不能升级，max_rank 6 只是为了对应当前版本数据里的 6 个值",
+    "交换两把武器无法用现有 state 操作表达，放在 special 里",
+    "装配新武器的 1 秒内和 Severum 的 Q 期间不能施放（见 P、Q3）"
+   ]
+  },
+  "E": {
+   "name": "Weapon Queue System", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "self",
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0, 0]"}, "cooldown": "[0, 0, 0, 0, 0, 0]"},
+   "events": [],
+   "assumptions": ["这个栏位没有战斗效果：图标显示备用队列里的下一把武器，按下只会提示 Alune 接下来制作哪把武器，所以没有事件"]
+  },
+  "R": {
+   "name": "Moonlight Vigil", "kind": "active", "max_rank": 3,
+   "inputs": {"champions_hit": "被月光击中的敌方英雄数", "marks_consumed": "强化普攻引爆的标记数", "infernum_ratio": "Infernum 次要目标的伤害比例（P5 里按等级的 75% / 100%，填 0.75 或 1.0）"},
+   "cast": {"targeting": "direction", "range": 1300, "radius": 300, "speed": 1000, "cast_time": 0.6,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.6, "desc": "月光照到第一个敌方英雄时停下，以其为中心轰击并锁定范围内的敌方英雄", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[125, 175, 225] + 0.2 * bAD + 1.0 * AP"},
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.6, "if": "main_infernum", "desc": "Infernum：初始爆炸附带额外伤害", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[50, 100, 150] + 0.25 * bAD"}
+    ]},
+    {"when": "after", "t": 0.9, "desc": "照亮 0.3 秒后，按当前主武器对每个被锁定的目标从天而降各攻击一次（附带攻击特效，无距离限制）", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "1.0 * AD"}
+    ]},
+    {"when": "after", "t": 0.9, "if": "main_calibrum", "do": [
+      {"type": "state", "op": "set", "name": "calibrum_mark"},
+      {"type": "state", "op": "set", "name": "vigil_mark"}
+    ]},
+    {"when": "attack_hit", "if": "vigil_mark", "desc": "Calibrum：强化标记被引爆时每个标记额外造成伤害", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[50, 80, 110] * marks_consumed"}
+    ]},
+    {"when": "after", "t": 0.9, "if": "main_severum and champions_hit >= 1", "do": [
+      {"type": "heal", "to": "self", "amount": "[250, 350, 450]"}
+    ]},
+    {"when": "after", "t": 0.9, "if": "main_gravitum", "desc": "Gravitum：初始减速提高到 99%，并让 Binding Eclipse 对这些目标定身 1.35 秒（见 Q4）", "do": [
+      {"type": "state", "op": "set", "name": "gravitum_slow"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.99", "duration": 0.7},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.1", "duration": 2.5}
+    ]},
+    {"when": "after", "t": 0.9, "if": "main_infernum", "desc": "Infernum：每次攻击对主目标造成 110% AD，并在半径 400 的圆内爆出火焰（敌方英雄会受到重叠范围的多次伤害）", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "0.1 * AD"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "0.9 * infernum_ratio * 1.1 * AD"}
+    ]},
+    {"when": "after", "t": 0.9, "if": "main_crescendum and champions_hit >= 1", "desc": "Crescendum：第一个命中的英雄额外返还 5 枚飞轮（共 6 枚），其余每个目标各 1 枚", "do": [
+      {"type": "state", "op": "add", "name": "chakrams", "amount": "5 + champions_hit"}
+    ]}
+   ],
+   "assumptions": [
+    "R 不能手动升级，在 6 / 11 / 16 级自动获得 1 / 2 / 3 级，所以资料里“按等级”的 125/175/225 等数值写成按技能等级的列表",
+    "命中时间只算了 0.6 秒施法时间，没算月光飞行时间（速度 1000）",
+    "追加攻击的暴击系数（120% + 40%）未计入",
+    "Infernum 的范围伤害：资料有新旧两种写法，数值一致（74.25% / 99% AD = 90% × 75% / 100% × 110% AD），75% / 100% 这个按英雄等级变化的比例用输入 infernum_ratio 传入（按等级分段的表不能写在有技能等级的技能里，校验器会把它当成按技能等级的列表）",
+    "Gravitum 减速在 0.7 秒后降回 10% 沿用 P4 的衰减方式，资料只写“初始减速提高到 99%”",
+    "Calibrum 的强化标记伤害在普攻引爆标记时结算（与 P2 的标记伤害叠加）"
+   ]
+  }
+ }
+}

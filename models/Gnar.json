@@ -1,0 +1,204 @@
+{
+ "champion": "Gnar",
+ "state": {
+  "rage": {"kind": "stack", "on": "self", "max": 100, "duration": null, "desc": "怒气，最多 100"},
+  "rage_gen": {"kind": "timer", "on": "self", "duration": 2, "desc": "造成或受到伤害后 2 秒内持续涨怒气，再次触发只刷新"},
+  "mega_ready": {"kind": "timer", "on": "self", "duration": 4, "desc": "怒气满后的 4 秒：技能已换成巨型形态的，放任一技能立即变身，否则到时自动变身"},
+  "mega": {"kind": "buff", "on": "self", "duration": 15, "desc": "巨型纳尔形态"},
+  "tired": {"kind": "timer", "on": "self", "duration": 15, "desc": "变回迷你形态后 15 秒不能涨怒气"},
+  "hyper": {"kind": "stack", "on": "target", "max": 3, "duration": 3.5, "desc": "W 的层数，再次叠加刷新时间"},
+  "boulder": {"kind": "entity", "duration": 6, "desc": "Q2 落在地上的巨石"},
+  "gnar_disable": {"kind": "timer", "on": "target", "duration": null, "desc": "R 的减速/眩晕；数值=持续秒数，随技能等级"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Rage Gene", "kind": "passive",
+   "inputs": {"target_is_champion": "目标是英雄", "is_boomerang": "命中的技能是迷你形态的 Q（每次施放只算第一个命中的敌人）"},
+   "events": [
+    {"when": "damage_dealt", "if": "not mega and not tired", "do": [
+      {"type": "state", "op": "set", "name": "rage_gen"}
+    ]},
+    {"when": "damage_taken", "if": "not mega and not tired", "do": [
+      {"type": "state", "op": "set", "name": "rage_gen"}
+    ]},
+    {"when": "tick", "state": "rage_gen", "every": 0.5, "do": [
+      {"type": "state", "op": "add", "name": "rage", "amount": "by_level([[1, 4], [6, 7], [11, 11]]) / 4"}
+    ]},
+    {"when": "attack_hit", "if": "not mega and not tired", "do": [
+      {"type": "state", "op": "add", "name": "rage", "amount": "by_level([[1, 4], [6, 7], [11, 11]]) * (0.5 if target_is_champion else 0.125)"}
+    ]},
+    {"when": "ability_hit", "if": "is_boomerang and not mega and not tired", "limit": "once_per_cast", "do": [
+      {"type": "state", "op": "add", "name": "rage", "amount": "by_level([[1, 4], [6, 7], [11, 11]]) * (0.25 if target_is_champion else 0.125)"}
+    ]},
+    {"when": "state_max", "state": "rage", "do": [
+      {"type": "state", "op": "set", "name": "mega_ready"}
+    ]},
+    {"when": "expire", "state": "mega_ready", "if": "not mega", "do": [
+      {"type": "state", "op": "set", "name": "mega"}
+    ]},
+    {"when": "expire", "state": "mega", "do": [
+      {"type": "state", "op": "clear", "name": "rage"},
+      {"type": "state", "op": "set", "name": "tired"}
+    ]}
+   ],
+   "assumptions": ["4/7/11 怒气的等级分界 1/6/11 是我补的，资料只写随等级变化", "2 秒内分 4 跳、每 0.5 秒一跳给出这 4/7/11 点怒气（取自资料备注）", "普攻和 Q 立即给的怒气按资料的比例写：对英雄普攻 50%、Q 25%，对非英雄都是 12.5%", "怒气满后的 4 秒内施放 Q2/W2/E2/R 会立即变身，写在这些技能的施放事件里", "脱战 13 秒后怒气衰减、两种形态各自的属性加成（资料没给数值）、变回迷你形态时保留生命百分比，都未建模", "巨型形态期间怒气条随时间下降只是剩余时间的显示，这里在结束时清零"]
+  },
+  "Q": {
+   "name": "Boomerang Throw", "kind": "active", "max_rank": 5,
+   "inputs": {"caught": "回程时纳尔接住了回旋镖"},
+   "cast": {"targeting": "direction", "width": 110, "speed": 2500, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not mega", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[5, 45, 85, 125, 165] + 1.25 * AD"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "[0.15, 0.20, 0.25, 0.30, 0.35]", "duration": 2},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "0.5 * ([5, 45, 85, 125, 165] + 1.25 * AD)"},
+      {"type": "cc", "kind": "slow", "to": "others_hit", "strength": "[0.15, 0.20, 0.25, 0.30, 0.35]", "duration": 2}
+    ]},
+    {"when": "custom", "desc": "回旋镖飞回时被纳尔接住", "if": "caught", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.4"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "第一个目标之后的敌人只受 50% 伤害，即 2.5/22.5/42.5/62.5/82.5 + 62.5% AD"},
+   "assumptions": ["冷却用当前版本的 16/14.5/13/11.5/10，百科数据是 20/17.5/15/12.5/10", "回旋镖飞到最远或命中一个敌人后折返，之后打到的敌人（others_hit）受 50% 伤害；去程和回程各自每个敌人最多打一次", "接住回旋镖返还的是总冷却的 40%", "射程资料没给；命中时间只算施法前摇，没算飞行时间", "迷你和巨型两种 Q 共用冷却"]
+  },
+  "Q2": {
+   "name": "Boulder Toss", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 180, "radius": 250, "speed": 2100, "cast_time": 0.5,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "cast", "if": "mega_ready", "do": [
+      {"type": "state", "op": "set", "name": "mega"}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[45, 90, 135, 180, 225] + 1.4 * AD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 2},
+      {"type": "spawn", "entity": "boulder", "at": "巨石停下的位置"},
+      {"type": "state", "op": "set", "name": "boulder"}
+    ]},
+    {"when": "custom", "desc": "巨石落地 0.3 秒后，纳尔走到它 90 码内把它捡起", "if": "boulder", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.7"},
+      {"type": "state", "op": "clear", "name": "boulder"}
+    ]}
+   ],
+   "assumptions": ["巨石碰到第一个敌人就停下并对周围 250 码造成伤害；没碰到敌人时在哪里落地资料没写", "冷却沿用当前版本的 Q 冷却（两种形态共用），百科数据是 20/17.5/15/12.5/10；捡起巨石返还总冷却的 70%", "命中时间只算施法前摇，没算飞行时间"]
+  },
+  "W": {
+   "name": "Hyper", "kind": "passive", "max_rank": 5,
+   "inputs": {"r_rank": "R 的等级（0–3）"},
+   "events": [
+    {"when": "attack_hit", "if": "not mega", "do": [
+      {"type": "state", "op": "add", "name": "hyper", "amount": "1"}
+    ]},
+    {"when": "ability_hit", "if": "not mega", "do": [
+      {"type": "state", "op": "add", "name": "hyper", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "hyper", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[0, 10, 20, 30, 40] + [0.06, 0.08, 0.10, 0.12, 0.14] * t_max_hp + 1.0 * AP"},
+      {"type": "state", "op": "clear", "name": "hyper"}
+    ]},
+    {"when": "state_max", "state": "hyper", "if": "r_rank == 0", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.2", "duration": 3}
+    ]},
+    {"when": "expire", "state": "mega", "if": "r_rank == 0", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.2", "duration": 3}
+    ]}
+   ],
+   "assumptions": ["移速加成 20/40/60/80% 取决于 R 的等级：没学 R 时的 20% 写在这里，学了 R 之后的 40/60/80% 写在 R 的被动事件里；加成在 3 秒内衰减，写的是初始值", "对野怪伤害上限 300 未建模", "只有迷你形态才叠层（巨型形态的 W 换成了 Wallop）", "当前版本数据里 W 的 7 秒冷却是巨型形态 Wallop 的，被动本身没有冷却"]
+  },
+  "W2": {
+   "name": "Wallop", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 200, "cast_time": 0.6,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "cast", "if": "mega_ready", "do": [
+      {"type": "state", "op": "set", "name": "mega"}
+    ]},
+    {"when": "hit", "t": 0.6, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[45, 75, 105, 135, 165] + 1.0 * AD"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1.25},
+      {"type": "lock", "what": ["move", "E"], "duration": 0.25}
+    ]}
+   ],
+   "assumptions": ["范围的长度资料没给，只有宽度 200", "施法时间结束后 0.25 秒内不能移动和使用位移技能（取自资料备注）"]
+  },
+  "E": {
+   "name": "Hop", "kind": "active", "max_rank": 5,
+   "inputs": {"landed_on_unit": "落点上有单位（会弹跳）", "landed_on_enemy": "落点上的单位是敌人"},
+   "cast": {"targeting": "location", "range": 475, "radius": 150, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[22, 19.5, 17, 14.5, 12]"},
+   "events": [
+    {"when": "cast", "if": "not mega", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"}
+    ]},
+    {"when": "hit", "if": "not mega", "desc": "落地", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 6}
+    ]},
+    {"when": "hit", "if": "not mega and landed_on_enemy", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[50, 85, 120, 155, 190] + 0.06 * HP"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.8", "duration": 0.5}
+    ]},
+    {"when": "hit", "if": "not mega and landed_on_unit", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 500, "desc": "沿同一方向再弹跳 500 码"}
+    ]}
+   ],
+   "assumptions": ["跳跃用时资料没给，所以 hit 事件没写 t", "第一段跳跃中被定身则不会弹跳；不能踩守卫弹跳", "如果这次 E 让怒气满了并触发变身，不给攻速加成"]
+  },
+  "E2": {
+   "name": "Crunch", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 675, "radius": 375, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[22, 19.5, 17, 14.5, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"}
+    ]},
+    {"when": "cast", "if": "mega_ready", "do": [
+      {"type": "state", "op": "set", "name": "mega"}
+    ]},
+    {"when": "hit", "desc": "落地", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[80, 115, 150, 185, 220] + 0.06 * HP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_landed_on", "strength": "0.8", "duration": 0.5}
+    ]},
+    {"when": "after", "t": 0.25, "desc": "落地后 0.25 秒放出冲击波", "do": [
+      {"type": "damage", "dtype": "physical", "to": "additional_enemies_in_larger_area", "amount": "[80, 115, 150, 185, 220] + 0.06 * HP"}
+    ]}
+   ],
+   "assumptions": ["跳跃用时资料没给：hit 事件没写 t，冲击波的 0.25 秒是从落地算起而不是从施放算起", "冲击波只打第一下没打到的敌人，范围更大；资料只给了一个半径 375，没说明是哪一下的", "被纳尔直接压到的敌人受到 Hop 的 80% 减速 0.5 秒", "用这个技能触发变身时可以像 Hop 一样弹跳"]
+  },
+  "R": {
+   "name": "GNAR!", "kind": "active", "max_rank": 3,
+   "inputs": {"hits_terrain": "被推开的敌人撞到了地形"},
+   "cast": {"targeting": "direction", "radius": 475, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[90, 60, 30]"},
+   "events": [
+    {"when": "state_max", "state": "hyper", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.40, 0.60, 0.80]", "duration": 3}
+    ]},
+    {"when": "expire", "state": "mega", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.40, 0.60, 0.80]", "duration": 3}
+    ]},
+    {"when": "cast", "if": "mega_ready", "do": [
+      {"type": "state", "op": "set", "name": "mega"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 590, "to": "施法方向，不穿墙"},
+      {"type": "lock", "what": ["move", "E"], "duration": 0.175}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not hits_terrain", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[200, 300, 400] + 0.5 * bAD + 1.0 * AP"}
+    ]},
+    {"when": "after", "t": 0.65, "if": "not hits_terrain", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.45", "duration": "[1.25, 1.5, 1.75]"},
+      {"type": "state", "op": "set", "name": "gnar_disable", "amount": "[1.25, 1.5, 1.75]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hits_terrain", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "1.5 * ([200, 300, 400] + 0.5 * bAD + 1.0 * AP)"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[1.25, 1.5, 1.75]"},
+      {"type": "state", "op": "set", "name": "gnar_disable", "amount": "[1.25, 1.5, 1.75]"}
+    ]}
+   ],
+   "derived": {"Increased Damage": "撞墙的敌人受 150% 伤害：基础伤害 × 1.5，即 300/450/600 + 75% 额外AD + 150% AP"},
+   "assumptions": ["主动效果只有巨型形态能用；迷你形态下 R 只有被动（W 的移速加成变为 40/60/80%）", "减速/眩晕时长随技能等级变化，除了写在 cc 的 duration 里，也写进计时器 gnar_disable 的 amount（数值=秒数）", "没撞墙：推开后造成伤害，再过 0.4 秒（施放后 0.65 秒）减速 45%；撞墙：立即受 150% 伤害并眩晕。击退用时没算", "施法结束后 0.175 秒内不能移动和使用位移技能（取自资料备注）"]
+  }
+ }
+}

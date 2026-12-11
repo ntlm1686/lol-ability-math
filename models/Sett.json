@@ -1,0 +1,153 @@
+{
+ "champion": "Sett",
+ "state": {
+  "heavy_hands": {"kind": "flag", "on": "self", "duration": 2, "desc": "左右拳交替：0=下一拳是左拳，1=下一拳是右拳（左拳后 2 秒内），2=右拳刚打出（同一次普攻内的中间值，随即清除）"},
+  "knuckle_down": {"kind": "stack", "on": "self", "max": 2, "duration": 5, "desc": "Q 强化的剩余普攻次数"},
+  "grit": {"kind": "accumulator", "on": "self", "desc": "豪意值：储存的减免后承伤，上限为 50% 最大生命"},
+  "expended_grit": {"kind": "accumulator", "on": "self", "duration": 3, "desc": "本次 W 消耗掉的豪意值"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Pit Grit", "kind": "passive",
+   "inputs": {},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "hp_regen_per_half_second", "to": "self", "amount": "by_level([[1, 0.075], [6, 0.25], [11, 0.5], [16, 1]]) * min(floor((missing_hp / HP) / 0.05), 19)"}
+    ]},
+    {"when": "attack_hit", "if": "heavy_hands == 1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(5, 90) + 0.55 * bAD"},
+      {"type": "special", "desc": "右拳的攻击前摇固定为左拳前摇的 12.5%（即 8 倍出手速度），不是攻速加成"},
+      {"type": "state", "op": "set", "name": "heavy_hands", "amount": "2"}
+    ]},
+    {"when": "attack_hit", "if": "heavy_hands == 0", "do": [
+      {"type": "state", "op": "set", "name": "heavy_hands", "amount": "1"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "0 if knuckle_down else 50", "duration": 2}
+    ]},
+    {"when": "attack_hit", "if": "heavy_hands == 2", "do": [
+      {"type": "state", "op": "clear", "name": "heavy_hands"}
+    ]}
+   ],
+   "assumptions": [
+    "回血 0.075/0.25/0.5/1 随等级变化，资料没给分界等级，1/6/11/16 级是我补的",
+    "每损失 5% 生命算一档，最多 19 档（95% 已损生命），向下取整是我补的",
+    "右拳额外伤害 5→90 按 1–18 级线性插值，资料没给曲线",
+    "左右拳在 on-attack（出手）时切换，这里统一按命中处理",
+    "三个 attack_hit 事件的顺序是为了让同一次普攻只走一个分支：左拳命中把状态置 1，右拳命中置 2 后立刻清除"
+   ]
+  },
+  "Q": {
+   "name": "Knuckle Down", "kind": "active", "max_rank": 5,
+   "inputs": {"facing_enemy_champion": "是否正朝向 2000 码内可见的敌方英雄（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "clear", "name": "heavy_hands"},
+      {"type": "state", "op": "set", "name": "knuckle_down", "amount": "2"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 5}
+    ]},
+    {"when": "cast", "if": "facing_enemy_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.3", "duration": 1.5}
+    ]},
+    {"when": "attack_hit", "if": "knuckle_down", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[10, 20, 30, 40, 50] + (0.01 + [0.01, 0.015, 0.02, 0.025, 0.03] * AD / 100) * t_max_hp"},
+      {"type": "state", "op": "add", "name": "knuckle_down", "amount": "-1"}
+    ]}
+   ],
+   "derived": {"Total Bonus Physical Damage": "两次强化普攻的额外伤害之和，即单次 × 2"},
+   "assumptions": [
+    "清除 heavy_hands 表示重置被动状态：两次强化普攻必定是左拳接右拳，且右拳不受 2 秒超时限制（超时豁免未建模）",
+    "30% 移速只在朝向敌方英雄时生效，这里用 facing_enemy_champion 作为施放瞬间的条件，1.5 秒内朝向变化未建模",
+    "对野怪每次攻击总伤害上限 400 未建模",
+    "强化普攻可被闪避/格挡/致盲未建模"
+   ]
+  },
+  "W": {
+   "name": "Haymaker", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "cast_time": 0.75,
+            "cost": {"resource": "grit", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[18, 16.5, 15, 13.5, 12]"},
+   "events": [
+    {"when": "damage_taken", "do": [
+      {"type": "state", "op": "add", "name": "grit", "amount": "min(1.0 * dmg, 0.5 * HP - grit)"},
+      {"type": "special", "desc": "每一笔储存的豪意在 4 秒后开始每秒衰减其数值的 30%"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "expended_grit", "amount": "grit"},
+      {"type": "shield", "to": "self", "amount": "grit", "duration": 3, "decay_after": 0.75},
+      {"type": "state", "op": "clear", "name": "grit"}
+    ]},
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_inner", "amount": "[80, 100, 120, 140, 160] + (0.25 + 0.25 * bAD / 100) * expended_grit"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_ring", "amount": "[80, 100, 120, 140, 160] + (0.25 + 0.25 * bAD / 100) * expended_grit"}
+    ]}
+   ],
+   "assumptions": [
+    "消耗写成 0（当前版本数据），实际是施放时消耗全部豪意值，在 cast 事件里清空",
+    "dmg 指减免后的承伤；被护盾吸收的伤害不储存豪意，未单独建模",
+    "护盾在 0.75 秒后随时间衰减，衰减曲线资料没给，只用 decay_after 标注",
+    "enemies_in_inner 指中间直线区域（真实伤害），enemies_in_ring 指其余区域（物理伤害）",
+    "资料给了宽度 300 / 620 / 70 三个数但没说明各自含义，未写入 cast；射程资料未给",
+    "expended_grit 的 3 秒持续时间只是为了让它在本次技能结算后失效，是我补的"
+   ]
+  },
+  "E": {
+   "name": "Facebreaker", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_both_sides": "前后两侧是否各至少命中一名敌人（1/0）", "n_hit": "命中的敌人数", "target_is_monster": "目标是否为野怪（1/0）"},
+   "cast": {"targeting": "direction", "width": 280, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "pull", "who": "enemies_hit", "to": "沿直线拉向瑟提，落在距他 150 码处"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[50, 70, 90, 110, 130] + 0.6 * AD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.7", "duration": 0.5},
+      {"type": "lock", "what": ["move", "attack"], "duration": 0.25}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_monster", "do": [
+      {"type": "damage", "dtype": "physical", "to": "monsters_hit", "amount": "100"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hit_both_sides", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 1}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "n_hit == 0", "do": [
+      {"type": "lock", "what": ["W"], "duration": 0.25}
+    ]}
+   ],
+   "derived": {"Monster Physical Damage": "普通伤害 + 对野怪的 100 额外伤害，即 150/170/190/210/230 + 60% AD"},
+   "assumptions": [
+    "射程资料未给；拉拽耗时资料未给，眩晕在落地时生效，这里与伤害同时结算",
+    "被法术护盾保护的目标不计入“两侧各一个”的条件，未建模",
+    "结束后自动普攻最近目标的行为未建模"
+   ]
+  },
+  "R": {
+   "name": "The Show Stopper", "kind": "active", "max_rank": 3,
+   "inputs": {"falloff": "非中心目标按距离的衰减比例，0（靠近中心）到 1（最远，伤害降低 75%）"},
+   "cast": {"targeting": "unit", "range": 400, "radius": 600, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cc", "kind": "suppress", "to": "target", "duration": null},
+      {"type": "status", "kind": "revealed", "to": "target"},
+      {"type": "status", "kind": "displacement_immune", "to": "self"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 600, "carrying": "target"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_inner", "amount": "[200, 300, 400] + 1.2 * bAD + [0.4, 0.5, 0.6] * t_bHP"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "(1 - 0.75 * falloff) * ([200, 300, 400] + 1.2 * bAD + [0.4, 0.5, 0.6] * t_bHP)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.99", "duration": 1},
+      {"type": "move", "kind": "dash", "who": "self", "distance": 250}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "全额伤害 × (1 − 75%)，即 50/75/100 + 30% 额外AD + 10/12.5/15% 主目标额外生命"},
+   "assumptions": [
+    "t_bHP 始终指被抱起的主目标的额外生命值，对其他被波及的敌人也用这个值",
+    "压制持续到砸地为止，冲向目标、跃起 600 码和砸地的耗时资料都没给，hit 事件未写延迟",
+    "伤害随距离衰减的具体曲线资料没给，用 falloff 输入表示",
+    "radius 600 资料未说明含义，按冲击波半径填写；中心区域（全额伤害）的半径资料未给",
+    "遇到无法穿越的地形会提前砸地；目标免疫/解除压制时不会被带走，这些未建模"
+   ]
+  }
+ }
+}

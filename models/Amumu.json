@@ -1,0 +1,102 @@
+{
+ "champion": "Amumu",
+ "state": {
+  "curse": {"kind": "mark", "on": "target", "duration": 3, "desc": "诅咒：受到的魔法伤害额外附带 10% 真实伤害"},
+  "despair": {"kind": "flag", "on": "self", "duration": null, "desc": "W 开启中"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Cursed Touch", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "set", "name": "curse"}
+    ]},
+    {"when": "damage_dealt", "if": "curse and dmg_type == 'magic'", "desc": "被诅咒的目标受到任何来源的减免前魔法伤害时", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "0.1 * dmg", "no_proc": true}
+    ]}
+   ],
+   "assumptions": [
+    "诅咒对所有来源的魔法伤害生效（包括队友的），这里只写了阿木木自己造成的伤害",
+    "普攻自带的魔法攻击特效会在诅咒施加之后结算（能吃到加成）；这里先施加诅咒再处理伤害",
+    "R 施加诅咒、W 每跳刷新诅咒写在各自技能里",
+    "额外真实伤害标记为不再触发其他效果，资料没有明确说明"
+   ]
+  },
+  "Q": {
+   "name": "Bandage Toss", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 160, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[3, 3, 3, 3, 3]",
+            "charges": {"max": 2, "recharge": "[16, 15.5, 15, 14.5, 14]"}},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[70, 95, 120, 145, 170] + 0.85 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 1},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 1},
+      {"type": "move", "kind": "dash", "who": "self", "to": "first_hit", "speed": 1800}
+    ]}
+   ],
+   "assumptions": [
+    "法力消耗用当前版本的 50，百科数据是 45/50/55/60/65",
+    "命中时间只算了 0.25 秒施法前摇，没算飞行时间；资料没给射程",
+    "资料的两个速度 2000 / 1800 取作绷带飞行速度 / 阿木木冲刺速度",
+    "目标在冲刺过程中被显形，时长资料没给，这里按眩晕的 1 秒"
+   ]
+  },
+  "W": {
+   "name": "Despair", "kind": "toggle", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[8, 8, 8, 8, 8]"}, "cooldown": "[1, 1, 1, 1, 1]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "despair"}
+    ]},
+    {"when": "tick", "state": "despair", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "5 + ([0.005, 0.00625, 0.0075, 0.00875, 0.01] + 0.0025 * AP / 100) * t_max_hp"}
+    ]},
+    {"when": "tick", "state": "despair", "every": 0.5, "if": "curse", "desc": "每跳伤害会刷新已有的诅咒（不会新施加）", "do": [
+      {"type": "state", "op": "set", "name": "curse"}
+    ]},
+    {"when": "recast", "if": "despair", "do": [
+      {"type": "state", "op": "clear", "name": "despair"}
+    ]}
+   ],
+   "assumptions": ["消耗 8 法力是开启期间持续扣除的，资料没写扣除的间隔（每秒还是每跳）"]
+  },
+  "E": {
+   "name": "Tantrum", "kind": "active", "max_rank": 5,
+   "inputs": {"is_physical": "受到的这次伤害是否为物理伤害（1/0）", "is_basic_attack": "是否被一次普攻命中（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 350, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[35, 35, 35, 35, 35]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "damage_taken", "if": "is_physical", "desc": "被动：每一次减免前的物理伤害都减去固定数值，最多减去该次伤害的 50%", "do": [
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "min([5, 7, 9, 11, 13] + 0.03 * b_armor + 0.03 * b_MR, 0.5 * dmg)"}
+    ]},
+    {"when": "damage_taken", "if": "is_basic_attack", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "0.75"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[65, 95, 125, 155, 185] + 0.5 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "b_armor / b_MR 在这里表示额外护甲 / 额外魔抗",
+    "这里的 damage_reduction 的 amount 是固定数值的减伤，不是百分比",
+    "被普攻命中才减冷却（被格挡也算，因致盲打空不算），用输入 is_basic_attack 表示"
+   ]
+  },
+  "R": {
+   "name": "Curse of the Sad Mummy", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 550, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 150, 200]"}, "cooldown": "[150, 125, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 300, 400] + 0.8 * AP"},
+      {"type": "cc", "kind": "knockdown", "to": "enemies_in_area", "duration": 0},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "curse"}
+    ]}
+   ],
+   "assumptions": ["诅咒在 R 的伤害之后才施加，所以只有事先已被诅咒的目标这次伤害才有加成", "击落（knockdown）是瞬时效果，持续时间写 0"]
+  }
+ }
+}

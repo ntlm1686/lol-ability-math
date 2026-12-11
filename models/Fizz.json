@@ -1,0 +1,142 @@
+{
+ "champion": "Fizz",
+ "state": {
+  "rend": {"kind": "mark", "on": "target", "duration": 3, "desc": "W 被动的流血，普攻命中刷新"},
+  "trident": {"kind": "flag", "on": "self", "duration": 4, "desc": "W 强化的下一次普攻"},
+  "trident_onhit": {"kind": "buff", "on": "self", "duration": 5, "desc": "W 强化普攻没击杀目标时，之后 5 秒普攻附带额外魔法伤害"},
+  "playful": {"kind": "timer", "on": "self", "duration": 0.75, "desc": "E 立在三叉戟上的阶段"},
+  "tricked": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 E 已提前用了第二段"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Nimble Fighter", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "status", "kind": "ghost", "to": "self"}
+    ]},
+    {"when": "damage_taken", "do": [
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "min(4 + 0.01 * AP, 0.5 * dmg)", "desc": "每次受到的伤害减少这么多点（固定值，不是百分比）"}
+    ]}
+   ],
+   "assumptions": ["减伤是固定数值 4 + 1% AP，最多减掉该次伤害的 50%"]
+  },
+  "Q": {
+   "name": "Urchin Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 550, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "朝目标方向冲刺固定距离（穿过目标）"}
+    ]},
+    {"when": "hit", "desc": "冲刺结束时目标仍在范围内", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 25, 40, 55, 70] + 0.55 * AP"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "1.0 * AD"},
+      {"type": "special", "desc": "这次伤害附带攻击特效（on-hit）"}
+    ]}
+   ],
+   "assumptions": ["冲刺的固定距离和用时资料没给，所以 hit 事件没写 t", "只有冲刺结束时目标离原位置不超过 200 码才造成伤害", "冲刺途中可以放 W 和 R"]
+  },
+  "W": {
+   "name": "Seastone Trident", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 40, 50, 60, 70]"}, "cooldown": "[7, 6, 5, 4, 3]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "set", "name": "rend"}
+    ]},
+    {"when": "tick", "state": "rend", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([20, 30, 40, 50, 60] + 0.3 * AP) / 6", "no_proc": true}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "trident"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "trident_onhit and not trident", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 15, 20, 25, 30] + 0.35 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "trident", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 70, 90, 110, 130] + 0.45 * AP"},
+      {"type": "state", "op": "clear", "name": "trident"},
+      {"type": "state", "op": "set", "name": "trident_onhit"}
+    ]},
+    {"when": "kill", "limit": "仅限 W 强化的这次普攻击杀目标", "do": [
+      {"type": "cooldown", "op": "set", "ability": "W", "amount": "1"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[30, 40, 50, 60, 70]"},
+      {"type": "state", "op": "clear", "name": "trident_onhit"}
+    ]}
+   ],
+   "derived": {"Magic Damage per Tick": "总伤害 ÷ 6 跳（3 秒内每 0.5 秒一跳），即 3.33/5/6.67/8.33/10 + 5% AP"},
+   "assumptions": ["强化普攻前摇不可取消，未写入事件", "强化普攻击杀目标则冷却变为 1 秒并回蓝，否则获得 5 秒的普攻附加伤害：这里先挂上附加伤害状态，击杀事件再把它清掉", "附加伤害的事件排在强化普攻事件前面，避免同一次普攻两个都触发", "对建筑 50% 伤害未建模"]
+  },
+  "E": {
+   "name": "Playful", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 400, "radius": 375, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[75, 80, 85, 90, 95]"}, "cooldown": "[16, 14, 12, 10, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "clear", "name": "tricked"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 1.25},
+      {"type": "state", "op": "set", "name": "playful"}
+    ]},
+    {"when": "hit", "t": 1.25, "if": "not tricked", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 130, 180, 230, 280] + 0.95 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["时间轴：立在三叉戟上 0.75 秒（含冲刺），再用 0.5 秒跳下，所以落地在施放后 1.25 秒，这期间一直不可选中", "跳下的 0.5 秒里可以用移动指令调整落点", "用过 Q 后约 0.5 秒内不能放 E"]
+  },
+  "E2": {
+   "name": "Trickster", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 300, "radius": 225, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14, 12, 10, 8]"},
+   "events": [
+    {"when": "cast", "if": "playful", "window": [0.15, 0.75], "do": [
+      {"type": "state", "op": "set", "name": "tricked"},
+      {"type": "state", "op": "clear", "name": "playful"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"}
+    ]},
+    {"when": "hit", "if": "tricked", "desc": "冲刺到达时提前落地", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 130, 180, 230, 280] + 0.95 * AP"}
+    ]}
+   ],
+   "assumptions": ["这是 E 的第二段：E 施放 0.15 秒后、立在三叉戟上的 0.75 秒内可用（window 从 E 施放算起），没有额外消耗，和 E 共用冷却", "伤害和 E 相同但范围更小（225），没有减速", "冲刺用时资料没给，所以 hit 事件没写 t；最短冲刺距离 75", "落地后不可选中结束"]
+  },
+  "R": {
+   "name": "Chum the Waters", "kind": "active", "max_rank": 3,
+   "inputs": {"lure_distance": "鱼饵飞行的距离", "attached": "鱼饵在飞行途中被敌方英雄碰到并粘在他身上"},
+   "cast": {"targeting": "location", "range": 1300, "speed": 1300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "attached", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.4 if lure_distance < 455 else (0.6 if lure_distance <= 910 else 0.8)", "duration": 2},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 2}
+    ]},
+    {"when": "hit", "t": 2.25, "if": "lure_distance < 455", "radius": 200, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.8 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 150},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 2}
+    ]},
+    {"when": "hit", "t": 2.25, "if": "lure_distance >= 455 and lure_distance <= 910", "radius": 325, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[225, 325, 425] + 1.0 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 250},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.6", "duration": 2}
+    ]},
+    {"when": "hit", "t": 2.25, "if": "lure_distance > 910", "radius": 450, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[300, 400, 500] + 1.2 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 350},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.8", "duration": 2}
+    ]},
+    {"when": "hit", "t": 2.25, "if": "attached", "do": [
+      {"type": "move", "kind": "knockup", "who": "target", "duration": 1},
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 120/100/80，百科数据是 100/85/70", "鲨鱼在鱼饵落地（或粘上敌人）2 秒后出现；这里的 2.25 秒 = 施法 0.25 + 2 秒，没算鱼饵飞行时间", "粘着鱼饵的英雄在这 2 秒里被减速和暴露，减速幅度资料没写，按对应鲨鱼大小的减速填；他被击飞 1 秒而不是被击退（击退效果对他不适用）", "三档鲨鱼的范围半径 200/325/450 写在事件的 radius 字段", "击退不能穿墙；鱼饵被法术护盾挡下时不会粘住"]
+  }
+ }
+}

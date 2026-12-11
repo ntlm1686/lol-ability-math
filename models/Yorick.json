@@ -1,0 +1,117 @@
+{
+ "champion": "Yorick",
+ "state": {
+  "graves": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "附近的坟墓数，最多 4 个；约里克离开该区域或死亡时消失"},
+  "death_counter": {"kind": "stack", "on": "self", "duration": null, "desc": "附近不是被 Q 击杀的敌人死亡计数，够数就立一座坟墓"},
+  "mist_walkers": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "场上的雾行者数量，最多 4 个"},
+  "last_rites": {"kind": "flag", "on": "self", "duration": 5, "desc": "Q 强化的下一次普攻"},
+  "wall": {"kind": "entity", "duration": 4, "desc": "W 的魂墙；数值 = 墙的剩余生命"},
+  "cursed": {"kind": "mark", "on": "target", "duration": 4, "desc": "E 的诅咒标记：被显形、护甲降低、不断从附近坟墓唤起雾行者"},
+  "maiden": {"kind": "entity", "duration": null, "desc": "雾之少女，存在到她或约里克死亡"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Shepherd of Souls", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "附近有敌人死亡，且不是被 Q 击杀的", "do": [
+      {"type": "state", "op": "add", "name": "death_counter", "amount": "1"},
+      {"type": "state", "op": "add", "name": "graves", "amount": "1 if death_counter >= lerp_level(8, 2) else 0"},
+      {"type": "state", "op": "set", "name": "death_counter", "amount": "0 if death_counter >= lerp_level(8, 2) else death_counter"}
+    ]}
+   ],
+   "assumptions": ["“每第 8 个→第 2 个敌人死亡立一座坟墓（随等级）”按 1–18 级线性插值，资料没给具体曲线", "Q 击杀或 Q 打中英雄/大型野怪立坟墓写在 Q 的事件里；用坟墓唤起雾行者（延迟 1 秒）写在 Q2 和 E 里", "坟墓超过 4 个时最远的被替换、雾行者超过 4 个时最近的被替换，这里只写了上限", "雾行者和雾之少女的属性（伤害、生命）在资料的 Pets 部分，这份资料里没有，未建模"]
+  },
+  "Q": {
+   "name": "Last Rites", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "普攻目标是否是英雄（1/0）", "target_is_large": "普攻目标是否是英雄或大型野怪（1/0）", "q_kills": "这一下是否打出了击杀（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[6, 5.5, 5, 4.5, 4]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "last_rites"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 5}
+    ]},
+    {"when": "attack_hit", "if": "last_rites", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[30, 50, 70, 90, 110] + 0.5 * AD"},
+      {"type": "heal", "to": "self", "amount": "(per_level([10, 13.411764705882353, 16.823529411764707, 20.235294117647058, 23.647058823529413, 27.058823529411764, 30.470588235294116, 33.88235294117647, 37.294117647058826, 40.705882352941174, 44.11764705882353, 47.529411764705884, 50.94117647058823, 54.35294117647059, 57.76470588235294, 61.17647058823529, 64.58823529411765, 68]) + [0.06, 0.07, 0.08, 0.09, 0.10] * missing_hp) * (1 if target_is_champion else 0.5)"},
+      {"type": "state", "op": "add", "name": "graves", "amount": "1 if (target_is_large or q_kills) else 0"},
+      {"type": "state", "op": "clear", "name": "last_rites"}
+    ]}
+   ],
+   "derived": {"Non-Champion Heal": "治疗量 × 50%（对非英雄），即 5→34（随等级）+ 3/3.5/4/4.5/5% 已损失生命"},
+   "assumptions": ["强化普攻的前摇不可取消，未建模", "附近有至少 3 座坟墓且 Q 处于激活或冷却中时，Q 变成 Q2（Awakening）", "打中英雄或大型野怪只立 1 座坟墓，即使同时击杀"]
+  },
+  "Q2": {
+   "name": "Awakening", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}},
+   "events": [
+    {"when": "after", "t": 1, "if": "graves >= 3", "desc": "附近每座坟墓在 1 秒延迟后各唤起一个雾行者，坟墓被消耗", "do": [
+      {"type": "spawn", "entity": "mist_walkers", "at": "每座附近的坟墓"},
+      {"type": "state", "op": "add", "name": "mist_walkers", "amount": "graves"},
+      {"type": "state", "op": "clear", "name": "graves"}
+    ]}
+   ],
+   "assumptions": ["资料没给 Awakening 自己的消耗和冷却，这里消耗写 0、不写冷却", "1 秒延迟来自被动的描述", "需要至少 3 座坟墓是 Q 的描述里给的施放条件"]
+  },
+  "W": {
+   "name": "Dark Procession", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 600, "radius": 225, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "after", "t": 0.75, "do": [
+      {"type": "spawn", "entity": "wall", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "wall", "amount": "[2, 2, 3, 3, 4]"},
+      {"type": "move", "kind": "pull", "who": "距中心 210 码以内的被命中敌人", "to": "圈内", "duration": 0.25},
+      {"type": "move", "kind": "knockback", "who": "距中心 210 码以外的被命中敌人", "to": "圈外", "duration": 0.25},
+      {"type": "vision", "duration": 4}
+    ]},
+    {"when": "custom", "desc": "敌方英雄的普攻打中魂墙（防御塔攻击则直接摧毁）", "do": [
+      {"type": "state", "op": "add", "name": "wall", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": ["资料给了两个半径 225/200，没说明区别，这里取 225", "魂墙对敌人是不可通过的地形，只能被敌方英雄普攻和防御塔攻击；生命降到 0 时被摧毁", "击开不会穿墙"]
+  },
+  "E": {
+   "name": "Mourning Mist", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_minion": "目标是否是小兵（1/0）", "target_is_monster": "目标是否是野怪（1/0）", "facing_cursed": "约里克是否正面朝向附近被诅咒的敌人（1/0）"},
+   "cast": {"targeting": "location", "range": 700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "max(([0.06, 0.065, 0.07, 0.075, 0.08] + 0.03 * AP / 100) * t_max_hp, [70, 105, 140, 175, 210] + 1.0 * AP) if target_is_minion else (min(([0.06, 0.065, 0.07, 0.075, 0.08] + 0.03 * AP / 100) * t_max_hp, [50, 75, 100, 125, 150] + 1.0 * AP) if target_is_monster else ([0.06, 0.065, 0.07, 0.075, 0.08] + 0.03 * AP / 100) * t_max_hp)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "cursed"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 4},
+      {"type": "buff", "stat": "armor", "to": "enemies_in_area", "amount": "-[0.13, 0.16, 0.19, 0.22, 0.25] * t_armor", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.18, 0.21, 0.24, 0.27, 0.30] * facing_cursed", "duration": 4},
+      {"type": "special", "desc": "雾行者和雾之少女面向被诅咒的敌人时获得同样的移速加成；雾行者会跳向附近被诅咒的敌方英雄和大型野怪并攻击"}
+    ]},
+    {"when": "tick", "state": "cursed", "every": 1, "if": "graves >= 1", "desc": "诅咒期间不断从附近每座坟墓唤起雾行者，最多 4 个", "do": [
+      {"type": "spawn", "entity": "mist_walkers", "at": "每座附近的坟墓"},
+      {"type": "state", "op": "add", "name": "mist_walkers", "amount": "graves"},
+      {"type": "state", "op": "clear", "name": "graves"}
+    ]}
+   ],
+   "assumptions": ["减速和诅咒只对敌方英雄和野怪生效", "资料给的 radius 1500 是“附近”判定范围而不是溅射半径，溅射半径资料没给，所以没写 radius", "诅咒唤起雾行者的间隔资料只说“持续不断”，按被动里的 1 秒延迟写成每 1 秒一次", "命中时间只算了施法前摇 0.25 秒，没算飞行时间"]
+  },
+  "R": {
+   "name": "Eulogy of the Isles", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 600, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[160, 130, 100]"},
+   "events": [
+    {"when": "after", "t": 1.5, "do": [
+      {"type": "spawn", "entity": "maiden", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "maiden"},
+      {"type": "spawn", "entity": "mist_walkers", "at": "少女周围 250 码"},
+      {"type": "state", "op": "add", "name": "mist_walkers", "amount": "[2, 3, 4]"}
+    ]},
+    {"when": "recast", "if": "maiden", "window": [10, null], "limit": "once_per_cast", "do": [
+      {"type": "special", "desc": "放走少女：她不再跟随约里克，沿最近的兵线一路推进直到死亡"}
+    ]}
+   ],
+   "assumptions": ["“在 1.5 秒内召唤出少女”按从施法开始算 1.5 秒后出现处理，资料没说明是否包含 0.5 秒施法前摇", "少女和雾行者的属性在资料的 Pets 部分，这份资料里没有，未建模", "约里克死亡后少女在 3 秒内分 5 次失去最大生命直至死亡，未建模"]
+  }
+ }
+}

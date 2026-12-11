@@ -1,0 +1,121 @@
+{
+ "champion": "Graves",
+ "state": {
+  "shells": {"kind": "stack", "on": "self", "max": 2, "duration": null, "desc": "霰弹枪里的子弹数，最多 2 发"},
+  "reloading": {"kind": "timer", "on": "self", "duration": 2.08, "desc": "装弹：装 2 发 2.08 秒，装 1 发 1.3 秒（随等级和额外攻速缩短）"},
+  "powder_trail": {"kind": "entity", "duration": 2, "desc": "Q 弹丸留下的火药痕迹，引爆时沿痕迹反向爆炸"},
+  "smoke": {"kind": "entity", "duration": 4, "desc": "W 的烟雾区域"},
+  "true_grit": {"kind": "stack", "on": "self", "max": 8, "duration": 4, "desc": "E 的 True Grit 层数，每层提供额外护甲"}
+ },
+ "abilities": {
+  "P": {
+   "name": "New Destiny", "kind": "passive",
+   "inputs": {"pellets_hit": "这次普攻打中同一目标的弹丸数（普通 1–4，暴击 1–6）", "is_crit": "这次普攻是否暴击（1/0）", "target_is_champion": "目标是否为英雄"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(lerp_level(0.7, 1.0001) + lerp_level(0.2331, 0.333) * (pellets_hit - 1)) * AD * (1.3375 if is_crit else 1)"},
+      {"type": "state", "op": "add", "name": "shells", "amount": "-1"}
+    ]},
+    {"when": "attack_hit", "if": "pellets_hit >= 2 and not target_is_champion", "do": [
+      {"type": "move", "kind": "knockback", "who": "target"}
+    ]},
+    {"when": "custom", "desc": "子弹打光后立即开始装弹；或者留着 1 发子弹闲置 2.08 秒后开始装弹。装弹可被攻击指令或施放技能打断", "do": [
+      {"type": "state", "op": "set", "name": "reloading"}
+    ]},
+    {"when": "expire", "state": "reloading", "do": [
+      {"type": "state", "op": "set", "name": "shells", "amount": "2"}
+    ]}
+   ],
+   "assumptions": [
+    "70%→100.01% 和 23.31%→33.3% 随等级的变化按 1–18 级线性插值，资料没给具体曲线",
+    "这里的普攻伤害是整次普攻的伤害（替代普通的 100% AD 普攻伤害），不是额外伤害",
+    "暴击每颗弹丸 ×1.3375 是从资料的“6 颗全中共 249.52% AD”除以不暴击 6 颗的 186.55% 反推出来的；额外暴击伤害带来的加成（45% 额外暴击伤害）未建模",
+    "暴击时扇形宽 25%、弹丸 6 颗只体现在 pellets_hit 的取值范围里",
+    "装弹时间随等级和额外攻速缩短的公式资料没给，只写了基础 2.08 秒（装 1 发 1.3 秒）",
+    "弹丸对建筑伤害 -25%、生命偷取 100% 生效、只有第一颗弹丸附带攻击特效，未建模",
+    "击退距离资料没给"
+   ]
+  },
+  "Q": {
+   "name": "End of the Line", "kind": "active", "max_rank": 5,
+   "inputs": {"hits_terrain": "弹丸是否撞到了地形（撞到后 0.231 秒就引爆）"},
+   "cast": {"targeting": "direction", "width": 80, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[13, 11.25, 9.5, 7.75, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[45, 65, 85, 105, 125] + 0.8 * bAD"},
+      {"type": "spawn", "entity": "powder_trail", "at": "projectile_path"},
+      {"type": "state", "op": "set", "name": "powder_trail"}
+    ]},
+    {"when": "after", "t": 2.25, "if": "not hits_terrain", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[85, 120, 155, 190, 225] + [0.40, 0.65, 0.90, 1.15, 1.40] * bAD"},
+      {"type": "state", "op": "clear", "name": "powder_trail"}
+    ]},
+    {"when": "after", "t": 0.481, "if": "hits_terrain", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[85, 120, 155, 190, 225] + [0.40, 0.65, 0.90, 1.15, 1.40] * bAD"},
+      {"type": "state", "op": "clear", "name": "powder_trail"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "第一段 + 引爆两段相加：130/185/240/295/350 + 120/145/170/195/220% 额外AD"},
+   "assumptions": [
+    "引爆时间从弹丸发射（施法前摇 0.25 秒结束）算起 2 秒；撞墙的情况是 0.25 + 0.231 秒，没算飞到墙的时间",
+    "资料给了三个宽度 80/500/200 没说明各是什么，这里把 80 当作弹丸宽度；射程资料没给",
+    "引爆范围是垂直的宽区域加上沿火药痕迹的反向波，这里统一记为 enemies_in_area"
+   ]
+  },
+  "W": {
+   "name": "Smoke Screen", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 950, "radius": 200, "speed": 1500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[26, 24, 22, 20, 18]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 110, 160, 210, 260] + 0.6 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.5", "duration": 0.5},
+      {"type": "spawn", "entity": "smoke", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "smoke"}
+    ]},
+    {"when": "tick", "state": "smoke", "every": 0.25, "do": [
+      {"type": "cc", "kind": "nearsight", "to": "enemies_in_area", "duration": 0.25}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了施法前摇 0.25 秒，没算烟雾弹的飞行时间", "视野丧失每 0.25 秒施加一次，单次持续时间资料没给，按 0.25 秒（即只在烟里时有效）处理"]
+  },
+  "E": {
+   "name": "Quickdraw", "kind": "active", "max_rank": 5,
+   "inputs": {"toward_champion": "冲刺方向上是否有敌方英雄（朝英雄冲刺得 2 层）", "pellets_hit": "这次普攻打中敌人的弹丸总数", "target_is_minion": "普攻目标是否为小兵"},
+   "cast": {"targeting": "location", "range": 375, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"},
+      {"type": "state", "op": "add", "name": "shells", "amount": "1"},
+      {"type": "state", "op": "add", "name": "true_grit", "amount": "2 if toward_champion else 1"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[4, 7, 10, 13, 16] * true_grit", "duration": 4},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "0.5 * pellets_hit"}
+    ]},
+    {"when": "attack_hit", "if": "true_grit and not target_is_minion", "do": [
+      {"type": "state", "op": "add", "name": "true_grit", "amount": "0", "desc": "只刷新持续时间，不加层"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[4, 7, 10, 13, 16] * true_grit", "duration": 4}
+    ]}
+   ],
+   "derived": {"Maximum Bonus Armor": "8 层 × 每层护甲，即 32/56/80/104/128"},
+   "assumptions": ["资料给了两个距离 275/375 没说明区别，这里取 375 作为冲刺距离", "冲刺耗时资料没给，层数和装弹记在施放瞬间", "资料说每颗打中敌人的弹丸减 0.5 秒冷却，没说是否限于普攻，这里按普攻弹丸处理"]
+  },
+  "R": {
+   "name": "Collateral Damage", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 200, "speed": 2100, "radius": 740, "angle": 60, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 80, 60]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "opposite_direction", "distance": 400},
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[275, 425, 575] + 1.5 * bAD"},
+      {"type": "damage", "dtype": "physical", "to": "others_in_cone", "amount": "[200, 320, 440] + 1.2 * bAD"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了施法前摇 0.25 秒，没算炮弹飞行时间", "炮弹射程资料没给；把 radius 740 当作爆炸扇形的长度、angle 60 当作扇形角度是我的理解", "炮弹打中英雄或飞到最远距离时爆炸成扇形；在爆炸前被炮弹穿过的敌人都受全额伤害，这里只记了 first_hit", "被定身或禁锢时不会后坐位移，未建模"]
+  }
+ }
+}

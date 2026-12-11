@@ -1,0 +1,165 @@
+{
+ "champion": "Rumble",
+ "state": {
+  "heat": {"kind": "stack", "on": "self", "max": 150, "duration": null, "desc": "热量；≥50 进入危险区，到 150 过热"},
+  "heat_decay": {"kind": "flag", "on": "self", "duration": null, "desc": "4 秒没用基础技能（或 2 秒没用 R），热量开始衰减"},
+  "overheated": {"kind": "buff", "on": "self", "duration": 4, "desc": "过热：技能被禁用，热量在 4 秒内降回 0"},
+  "dz_q": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 Q 享受危险区加成（1 或 0）"},
+  "dz_w": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 W 享受危险区加成（1 或 0）"},
+  "dz_e": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 E 享受危险区加成（1 或 0）"},
+  "flamespitter": {"kind": "timer", "on": "self", "duration": 3, "desc": "Q 喷火器开启中"},
+  "harpoon": {"kind": "stack", "on": "target", "max": 2, "duration": 4, "desc": "E 的削魔抗/减速层数，再次命中刷新"},
+  "fire_field": {"kind": "entity", "duration": 5.25, "desc": "R 的火焰带：火箭 0.75 秒内落完，之后再持续 4.5 秒"},
+  "burning": {"kind": "mark", "on": "target", "duration": 1, "desc": "R 的灼烧标记，在火焰带内时不断刷新"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Junkyard Titan", "kind": "passive",
+   "inputs": {"idle_for_decay": "已经 4 秒没有施放基础技能，且 2 秒没有施放 R"},
+   "events": [
+    {"when": "custom", "desc": "4 秒内没有施放基础技能且 2 秒内没有施放 R", "if": "idle_for_decay", "do": [
+      {"type": "state", "op": "set", "name": "heat_decay"}
+    ]},
+    {"when": "tick", "state": "heat_decay", "every": 1, "do": [
+      {"type": "state", "op": "add", "name": "heat", "amount": "-10"}
+    ]},
+    {"when": "state_max", "state": "heat", "do": [
+      {"type": "state", "op": "set", "name": "overheated"},
+      {"type": "lock", "what": ["Q", "W", "E", "R"], "duration": 4},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "lerp_level(0.50, 1.30)", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "overheated", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(5, 40) + 0.25 * AP + 0.05 * t_max_hp"}
+    ]},
+    {"when": "expire", "state": "overheated", "do": [
+      {"type": "state", "op": "clear", "name": "heat"}
+    ]}
+   ],
+   "assumptions": [
+    "危险区 ≥50 热量、过热 150 热量是资料原文的数值，照抄",
+    "基础技能产生的热量和危险区加成写在 Q、W、E 各自的事件里；危险区加成按施放瞬间（加上本次热量之前）的热量判定，是我假设的",
+    "过热的攻速和普攻附加伤害随等级 1–18 线性插值是我假设的；对野怪的生命比例伤害上限 65–150、对建筑无效未建模",
+    "过热期间热量在 4 秒内逐渐降到 0，这里写成结束时清零"
+   ]
+  },
+  "Q": {
+   "name": "Flamespitter", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_minion": "目标是小兵"},
+   "cast": {"targeting": "direction", "angle": 64, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "dz_q", "amount": "heat >= 50"},
+      {"type": "state", "op": "add", "name": "heat", "amount": "20"},
+      {"type": "state", "op": "clear", "name": "heat_decay"},
+      {"type": "state", "op": "set", "name": "flamespitter"}
+    ]},
+    {"when": "tick", "state": "flamespitter", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "([5, 7.5, 10, 12.5, 15] + 0.0917 * AP + [0.005, 0.00567, 0.00633, 0.007, 0.00767] * t_max_hp) * (1.5 if dz_q else 1) * (0.7 if target_is_minion else 1)"}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "3 秒内每 0.25 秒一跳共 12 跳：每跳伤害 × 12，即 60/90/120/150/180 + 110% AP + 6–9.2% 最大生命",
+    "Minion Damage Per Tick": "每跳伤害 × 70%",
+    "Total Minion Damage": "每跳伤害 × 70% × 12 跳",
+    "Enhanced Damage Per Tick": "危险区加成：每跳伤害 × 150%",
+    "Total Enhanced Damage": "每跳伤害 × 150% × 12 跳",
+    "Enhanced Minion Damage Per Tick": "每跳伤害 × 150% × 70%",
+    "Total Enhanced Minion Damage": "每跳伤害 × 150% × 70% × 12 跳"
+   },
+   "assumptions": [
+    "资料没给喷火的射程，只给了 64° 的锥形角度",
+    "对野怪的生命比例伤害总上限 65–300（随等级）未建模；小兵会被多打一跳的补刀机制未建模"
+   ]
+  },
+  "W": {
+   "name": "Scrap Shield", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "dz_w", "amount": "heat >= 50"},
+      {"type": "state", "op": "add", "name": "heat", "amount": "20"},
+      {"type": "state", "op": "clear", "name": "heat_decay"},
+      {"type": "shield", "to": "self", "amount": "([25, 55, 85, 115, 145] + 0.3 * AP + 0.04 * HP) * (1.5 if dz_w else 1)", "duration": 1.5},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.10, 0.15, 0.20, 0.25, 0.30] * (1.5 if dz_w else 1)", "duration": 1}
+    ]}
+   ],
+   "derived": {
+    "Enhanced Shield Strength": "危险区加成：护盾值 × 150%，即 37.5/82.5/127.5/172.5/217.5 + 45% AP + 6% 最大生命",
+    "Enhanced Bonus Movement Speed": "危险区加成：移速加成 × 150%，即 15/22.5/30/37.5/45%"
+   },
+   "assumptions": ["移速加成持续 1 秒，因为一个 bug 可能多持续 0.264 秒（资料写 1 到 1.32 秒），这里取 1 秒"]
+  },
+  "E": {
+   "name": "Electro Harpoon", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 120, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[0.5, 0.5, 0.5, 0.5, 0.5]",
+            "charges": {"max": 2, "recharge": "[6, 6, 6, 6, 6]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "dz_e", "amount": "heat >= 50"},
+      {"type": "state", "op": "add", "name": "heat", "amount": "20"},
+      {"type": "state", "op": "clear", "name": "heat_decay"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "([55, 80, 105, 130, 155] + 0.5 * AP) * (1.5 if dz_e else 1)"},
+      {"type": "state", "op": "add", "name": "harpoon", "amount": "1"},
+      {"type": "buff", "stat": "MR", "to": "first_hit", "amount": "-harpoon * [0.10, 0.12, 0.14, 0.16, 0.18] * (1.5 if dz_e else 1) * t_MR", "duration": 4},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "harpoon * [0.15, 0.20, 0.25, 0.30, 0.35] * (1.5 if dz_e else 1)", "duration": 2}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "两发鱼叉：单发伤害 × 2",
+    "Total MR Reduction": "叠 2 层：单层削魔抗 × 2",
+    "Total Slow": "叠 2 层：单层减速 × 2",
+    "Enhanced Damage": "危险区加成：单发伤害 × 150%",
+    "Total Enhanced Damage": "单发伤害 × 150% × 2 发",
+    "Enhanced Magic Resistance Reduction": "单层削魔抗 × 150%",
+    "Total Enhanced MR Reduction": "单层削魔抗 × 150% × 2 层",
+    "Enhanced Slow": "单层减速 × 150%",
+    "Total Enhanced Slow": "单层减速 × 150% × 2 层"
+   },
+   "assumptions": [
+    "资料没给鱼叉射程；命中时间只算了施法前摇，没算飞行时间",
+    "用充能：最多 2 发，每 6 秒充一发，两次施放之间隔 0.5 秒",
+    "削魔抗持续 4 秒、减速持续 2 秒，层数状态的 4 秒取的是削魔抗的时长；所有层数的强度按最近一发是否为危险区版本统一计算（资料备注）",
+    "过热前放出一发后，3 秒内还可以再用一发充能，未建模"
+   ]
+  },
+  "R": {
+   "name": "The Equalizer", "kind": "active", "max_rank": 3,
+   "inputs": {"in_field": "目标站在火焰带内"},
+   "cast": {"targeting": "vector", "range": 1700, "width": 410, "speed": 1600, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[130, 105, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "fire_field", "at": "target_path"},
+      {"type": "state", "op": "set", "name": "fire_field"},
+      {"type": "state", "op": "clear", "name": "heat_decay"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "state", "op": "set", "name": "burning"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.35", "duration": 1}
+    ]},
+    {"when": "tick", "state": "fire_field", "every": 0.5, "if": "in_field", "do": [
+      {"type": "state", "op": "set", "name": "burning"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.35", "duration": 1}
+    ]},
+    {"when": "tick", "state": "burning", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[70, 105, 140] + 0.175 * AP"}
+    ]}
+   ],
+   "derived": {
+    "Minimum Magic Damage": "只被命中一次：灼烧 1 秒共 2 跳，每跳伤害 × 2",
+    "Maximum Magic Damage": "全程站在火焰带内共 10 跳，每跳伤害 × 10"
+   },
+   "assumptions": [
+    "火箭在 0.75 秒内沿路径依次落下，hit 表示火箭砸到目标的时刻，没有固定延迟；火焰带状态时长 = 0.75 + 4.5 秒",
+    "灼烧持续 1 秒、每 0.5 秒一跳，在火焰带内时持续刷新；用火焰带每 0.5 秒刷新一次标记来近似“持续刷新”",
+    "资料表头的施法前摇写 None / 0.5833，含义不明，这里按 0；宽度写 410 - 368.4，取 410",
+    "施放 R 会让热量衰减推迟 2 秒，但 R 本身不产生热量"
+   ]
+  }
+ }
+}

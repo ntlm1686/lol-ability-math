@@ -1,0 +1,159 @@
+{
+ "champion": "MasterYi",
+ "state": {
+  "double_strike": {"kind": "stack", "on": "self", "max": 3, "duration": 4, "desc": "双重打击层数，3 层时下一次普攻打两下"},
+  "meditate": {"kind": "buff", "on": "self", "duration": 4, "desc": "W 引导中"},
+  "wuju_style": {"kind": "buff", "on": "self", "duration": 5, "desc": "E 生效中，普攻附带真实伤害"},
+  "highlander": {"kind": "buff", "on": "self", "duration": 7, "desc": "R 生效中"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Double Strike", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "double_strike >= 3", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.5 * AD"},
+      {"type": "state", "op": "clear", "name": "double_strike"},
+      {"type": "special", "desc": "第二击附带攻击特效、可单独暴击；主目标在第二击前死亡则自动打附近（300 范围）另一个敌人"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "double_strike", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "两个事件按书写顺序结算：满 3 层的那次普攻先清空层数并打出第二击，然后第二击的攻击特效再叠 1 层（资料 notes 说第二击能为下一次叠层）",
+    "资料里的半径 300 理解为第二击自动换目标的搜索范围",
+    "被闪避、格挡或致盲时不叠层，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Alpha Strike", "kind": "active", "max_rank": 5,
+   "inputs": {"marks_on_target": "4 个标记里落在同一目标身上的个数（1–4）", "is_monster": "目标是野怪（1/0）"},
+   "cast": {"targeting": "unit", "range": 600, "radius": 600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[20, 19.5, 19, 18.5, 18]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.924},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "items"], "duration": 1.087}
+    ]},
+    {"when": "after", "t": 0.462, "if": "marks_on_target >= 2", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 10, 15, 20, 25] + 0.175 * AD + (0.25 * [60, 85, 110, 135, 160] if is_monster else 0)"}
+    ]},
+    {"when": "after", "t": 0.693, "if": "marks_on_target >= 3", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 10, 15, 20, 25] + 0.175 * AD + (0.25 * [60, 85, 110, 135, 160] if is_monster else 0)"}
+    ]},
+    {"when": "after", "t": 0.924, "if": "marks_on_target >= 4", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 10, 15, 20, 25] + 0.175 * AD + (0.25 * [60, 85, 110, 135, 160] if is_monster else 0)"}
+    ]},
+    {"when": "hit", "t": 0.924, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "主目标朝所选方向 75 距离处（未选方向则在目标面前）", "distance": 75},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[20, 40, 60, 80, 100] + 0.7 * AD + ([60, 85, 110, 135, 160] if is_monster else 0)"},
+      {"type": "vision", "duration": 0.627, "radius": 600},
+      {"type": "special", "desc": "每次命中都附带攻击特效：首个标记的特效伤害为 75%，同一目标的后续标记为 18.75%；这些特效不减 Q 冷却、不叠双重打击"},
+      {"type": "special", "desc": "可暴击：主伤害为 100% + 100% 额外暴击伤害（资料另一处写 175% + 40%），后续标记的暴击伤害降为其 25%"}
+    ]},
+    {"when": "hit", "t": 0.924, "if": "wuju_style", "do": [
+      {"type": "state", "op": "set", "name": "wuju_style"}
+    ]},
+    {"when": "hit", "t": 0.924, "if": "highlander", "do": [
+      {"type": "special", "desc": "每次命中刷新 Highlander 当前的持续时间"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "1", "scales_with_haste": true}
+    ]}
+   ],
+   "derived": {
+    "Maximum Single-Target Damage": "主伤害 + 3 次后续标记伤害：(20+3×5)/(40+3×10)/… + (70%+3×17.5%) AD = 35/70/105/140/175 + 122.5% AD",
+    "Combined Primary Monster Damage": "主伤害 + 对野怪额外伤害：80/125/170/215/260 + 70% AD",
+    "Reduced Monster Damage per hit": "后续标记伤害 + 25% 的野怪额外伤害：(5+15)/(10+21.25)/… + 17.5% AD",
+    "Max Single-Target Monster Damage": "对野怪主伤害 + 3 次对野怪后续伤害：140/218.75/297.5/376.25/455 + 122.5% AD"
+   },
+   "assumptions": [
+    "资料只写“消失且无法行动”，这里按不可选中处理，持续到标记完毕（4 × 0.231 = 0.924 秒）",
+    "标记每 0.231 秒一个，共 4 个；同一目标的第 2/3/4 个标记落下时立即结算 25% 伤害，这里按它们恰好是第 2/3/4 次弹跳的时间点写",
+    "主伤害在易现身时（0.924 秒）结算，之后 0.165 秒才能行动（资料给的总时长是 1.087 秒）",
+    "主目标死亡或过远时回到施法原位、最多跟随 2000 距离，未建模",
+    "期间可施放 E 和 R；命中刷新 E 的持续时间用重新 set 表示，R 的刷新（可能已被击杀延长）用 special",
+    "普攻减 1 秒冷却受技能急速影响，用 scales_with_haste 字段标注"
+   ]
+  },
+  "W": {
+   "name": "Meditate", "kind": "channel", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40] + 0.06 * max_mana"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "attack_reset"},
+      {"type": "state", "op": "set", "name": "meditate"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "0.7", "duration": 0.5},
+      {"type": "special", "desc": "引导期间暂停 Wuju Style 和 Highlander 的持续时间"}
+    ]},
+    {"when": "after", "t": 0.5, "if": "meditate", "do": [
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.45, 0.475, 0.50, 0.525, 0.55]", "duration": "引导剩余时间 + 结束后 0.5 秒"}
+    ]},
+    {"when": "tick", "state": "meditate", "every": 0.5, "do": [
+      {"type": "heal", "to": "self", "amount": "([15, 25, 35, 45, 55] + 0.125 * AP) * (1 + 1.0 * (1 - hp_pct))"}
+    ]},
+    {"when": "tick", "state": "meditate", "every": 1, "do": [
+      {"type": "state", "op": "add", "name": "double_strike", "amount": "1"}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "state", "op": "clear", "name": "meditate"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Heal Per Tick": "最低每跳回复 × 2（已损失生命值 100% 时加成 100%）：30/50/70/90/110 + 25% AP",
+    "Minimum Total Heal": "最低每跳回复 × 8 跳（4 秒 ÷ 0.5 秒）：120/200/280/360/440 + 100% AP",
+    "Maximum Total Heal": "最高每跳回复 × 8 跳：240/400/560/720/880 + 200% AP",
+    "Turret Modified Damage Reduction": "后续减伤对防御塔减半：22.5/23.75/25/26.25/27.5%"
+   },
+   "assumptions": [
+    "消耗取当前版本的 40，并加上百科写的 6% 最大法力值",
+    "回复加成 0%→100% 按已损失生命值比例线性计算",
+    "前 0.5 秒的 70% 减伤对防御塔同样减半（35%），未单独写事件",
+    "移动、攻击、施放技能会打断引导，这里用 recast 表示提前结束；第一跳回复可能出现在前 0.5 秒内任意时刻，未建模"
+   ]
+  },
+  "E": {
+   "name": "Wuju Style", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[14, 14, 14, 14, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "wuju_style"}
+    ]},
+    {"when": "attack_hit", "if": "wuju_style", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[20, 25, 30, 35, 40] + 0.35 * bAD"}
+    ]}
+   ],
+   "assumptions": ["对建筑不附带额外伤害，未建模"]
+  },
+  "R": {
+   "name": "Highlander", "kind": "active", "max_rank": 3,
+   "inputs": {"champion_takedown": "这次击杀/助攻的是敌方英雄（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[85, 85, 85]"},
+   "events": [
+    {"when": "kill", "if": "champion_takedown", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.7"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.7"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "E", "amount": "0.7"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "special", "desc": "清除自身所有减速和致残效果"},
+      {"type": "state", "op": "set", "name": "highlander"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "[0.25, 0.45, 0.65]", "duration": 7},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.35, 0.45, 0.55]", "duration": 7},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 7},
+      {"type": "status", "kind": "slow_immune", "to": "self", "duration": 7}
+    ]},
+    {"when": "kill", "if": "champion_takedown and highlander", "do": [
+      {"type": "special", "desc": "Highlander 及其全部增益的持续时间延长 7 秒"}
+    ]}
+   ],
+   "assumptions": [
+    "AS_pct / MS_pct 表示百分比额外攻速 / 移速",
+    "致残免疫并入 slow_immune 状态；被动的冷却缩减针对基础技能当前剩余冷却"
+   ]
+  }
+ }
+}

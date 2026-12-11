@@ -1,0 +1,158 @@
+{
+ "champion": "AurelionSol",
+ "state": {
+  "stardust": {"kind": "accumulator", "on": "self", "duration": null, "desc": "Stardust：永久层数，没有上限"},
+  "beam": {"kind": "timer", "on": "self", "duration": 3.25, "desc": "Q 的吐息引导（5 级时资料写持续 160 秒）"},
+  "flight": {"kind": "flag", "on": "self", "duration": null, "desc": "W 飞行中"},
+  "singularity": {"kind": "entity", "duration": 5, "desc": "E 的黑洞"},
+  "recently_damaged": {"kind": "timer", "on": "target", "duration": 3, "desc": "3 秒内对该英雄造成过伤害"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Cosmic Creator", "kind": "passive",
+   "events": [],
+   "assumptions": [
+    "被动本身没有独立的事件：Stardust 的获得写在 Q / E / R 的事件里，各项加成通过状态变量 stardust 写在各技能的表达式里",
+    "Q：爆发附带最大生命值伤害（见 Q）；E：处决线提高（见 E）",
+    "被动写 W 射程增加 62.5% Stardust，而 W 的数据是 1500 + 7.5 × Stardust，两处不一致，W 里采用后者",
+    "E 的内外半径、R 的落点半径各增加 15% Stardust；E / R 的数据给的是 √(275² + 16.93² × Stardust)，记在各技能的 cast.radius 里"
+   ]
+  },
+  "Q": {
+   "name": "Breath of Light", "kind": "channel", "max_rank": 5,
+   "inputs": {"is_champion": "被持续灼烧的目标是否为英雄（1/0）", "w_flat_mod": "W 飞行期间的基础伤害倍率（W 的 108–112%，填 1.08–1.12；不在飞行时为 1）"},
+   "cast": {"targeting": "direction", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[3, 3, 3, 3, 3]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "beam"}
+    ]},
+    {"when": "tick", "state": "beam", "every": 0.125, "desc": "光束撞到的第一个敌人受全额伤害并被显形，周围被波及的敌人受 50%", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "w_flat_mod * [5.625, 7.5, 9.375, 11.25, 13.125] + 0.06875 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "0.5 * (w_flat_mod * [5.625, 7.5, 9.375, 11.25, 13.125] + 0.06875 * AP)"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 0.125}
+    ]},
+    {"when": "tick", "state": "beam", "every": 1, "desc": "对同一敌人每持续伤害满 1 秒触发一次爆发", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "w_flat_mod * [55, 65, 75, 85, 95] + 0.3 * AP + 0.031 * stardust / 100 * t_max_hp"},
+      {"type": "state", "op": "accumulate", "name": "stardust", "amount": "2 * is_champion"}
+    ]},
+    {"when": "recast", "if": "beam", "desc": "提前结束；持续时间到了会自动结束", "do": [
+      {"type": "state", "op": "clear", "name": "beam"}
+    ]},
+    {"when": "recast", "if": "beam", "window": [0, 0.25], "desc": "在前 0.25 秒内取消引导", "do": [
+      {"type": "lock", "what": ["Q"], "duration": 1}
+    ]}
+   ],
+   "derived": {
+    "Reduced Damage per Tick": "每跳伤害 × 50%",
+    "Total Maximum Magic Damage": "3.25 秒 ÷ 0.125 秒 = 26 跳 × 每跳伤害（只有 1–4 级的值，5 级引导时长不同）"
+   },
+   "assumptions": [
+    "法力消耗用当前版本的 30/35/40/45/50，百科数据是 8.75/10/11.25/12.5/13.75（应为引导期间分段扣除），扣除间隔资料没说明",
+    "资料写 5 级时引导时长增加到 160 秒（原文如此），状态 beam 只写了 3.25 秒",
+    "爆发的生命值伤害为“(3.1% × Stardust)% 最大生命值”，即 0.031 × Stardust ÷ 100 的比例；对野怪上限 300 未建模",
+    "W 飞行期间“基础伤害提高”理解为每跳和爆发的固定数值部分乘以倍率，用输入 w_flat_mod 传入（倍率按 W 的等级）",
+    "引导期间可以转向、普攻或移动等会打断引导，未建模",
+    "爆发的计时是按目标各自计算的（离开光束即清零），这里用引导状态的每秒 tick 近似"
+   ]
+  },
+  "W": {
+   "name": "Astral Flight", "kind": "active", "max_rank": 5,
+   "inputs": {"is_champion": "被击杀的是否为敌方英雄（1/0）", "channeling_q": "飞行中是否在引导 Q（1/0）"},
+   "cast": {"targeting": "direction", "range": "1500 + 7.5 * stardust", "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[22, 20, 18, 16, 14]"},
+   "events": [
+    {"when": "after", "t": 0.4, "do": [
+      {"type": "state", "op": "set", "name": "flight"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": "1500 + 7.5 * stardust", "speed": "(335 + 1.0 * MS) * (0.5 if channeling_q else 1)"},
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"},
+      {"type": "buff", "stat": "Q_flat_damage_mult", "to": "self", "amount": "[1.08, 1.09, 1.10, 1.11, 1.12]"},
+      {"type": "special", "desc": "飞行期间 Q 没有冷却、没有最长引导时间，并且拥有无视地形的视野"}
+    ]},
+    {"when": "recast", "if": "flight", "window": [0.9, 99], "desc": "冲刺 0.5 秒后可手动结束，到达终点时自动结束", "do": [
+      {"type": "state", "op": "clear", "name": "flight"}
+    ]},
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "set", "name": "recently_damaged"}
+    ]},
+    {"when": "kill", "if": "is_champion and recently_damaged", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "0.9 * [22, 20, 18, 16, 14]"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 22/20/18/16/14，百科数据是 22/20.5/19/17.5/16",
+    "再次施放窗口按 0.4 秒施法 + 0.5 秒冲刺 = 0.9 秒起算，上限 99 只表示“飞行结束前”",
+    "飞行中被定身类控制会被击落；施法期间被定身或禁锢则不会起飞；飞行结束或施放 E 会打断 Q 的引导并在之后自动重新施放，未建模",
+    "飞行中取得击杀时冷却缩减在飞行结束后才结算，未建模",
+    "Q 无冷却、无引导上限和视野效果没有对应效果，用了 special"
+   ]
+  },
+  "E": {
+   "name": "Singularity", "kind": "active", "max_rank": 5,
+   "inputs": {"in_center": "目标是否在黑洞中心（1/0）", "champion_seconds": "敌方英雄在黑洞内停留的完整秒数之和", "kill_stardust": "黑洞内死亡单位提供的 Stardust（英雄、史诗野怪、大型小兵和野怪各 2，小型各 1）"},
+   "cast": {"targeting": "location", "range": "lerp_level(750, 920)", "radius": "(275**2 + 16.93**2 * stardust) ** 0.5", "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[90, 90, 90, 90, 90]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "spawn", "entity": "singularity", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "singularity"},
+      {"type": "vision", "duration": 5}
+    ]},
+    {"when": "tick", "state": "singularity", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[2.5, 3.75, 5, 6.25, 7.5] + 0.03 * AP"},
+      {"type": "move", "kind": "pull", "who": "enemies_in_area", "to": "黑洞中心"}
+    ]},
+    {"when": "tick", "state": "singularity", "every": 0.25, "if": "in_center and t_hp_pct < 0.05 + 0.026 * stardust / 100", "desc": "处决中心区域内低于阈值的敌人（史诗野怪除外）", "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_inner", "amount": "t_cur_hp", "note": "处决"}
+    ]},
+    {"when": "expire", "state": "singularity", "do": [
+      {"type": "state", "op": "accumulate", "name": "stardust", "amount": "champion_seconds + kill_stardust"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "5 秒 ÷ 0.25 秒 = 20 跳 × 每跳伤害"},
+   "assumptions": [
+    "0.5 秒延迟按从施放开始计算（资料没说明是否在 0.2 秒施法时间之后）",
+    "射程 750→920 按 1–18 级线性插值",
+    "处决线为“5% + (2.6% × Stardust)%”最大生命值，即 0.05 + 0.026 × Stardust ÷ 100；处决用等于当前生命值的真实伤害表示",
+    "小兵和野怪在黑洞内移速降为 0 未建模；拖拽速度资料没给"
+   ]
+  },
+  "R": {
+   "name": "Falling Star", "kind": "active", "max_rank": 3,
+   "inputs": {"champions_hit": "命中的敌方英雄数", "stardust_since_last": "学会 R 后（或上次强化施放后）累计获得的 Stardust"},
+   "cast": {"targeting": "location", "range": 1250, "radius": "(275**2 + 16.93**2 * stardust) ** 0.5", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "hit", "t": 1.25, "if": "stardust_since_last < 75", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.75 * AP"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1},
+      {"type": "state", "op": "accumulate", "name": "stardust", "amount": "5 * champions_hit"}
+    ]}
+   ],
+   "assumptions": ["累计 75 Stardust 后下一次施放变为 The Skies Descend（见 R2），用输入 stardust_since_last 判断"]
+  },
+  "R2": {
+   "name": "The Skies Descend", "kind": "active", "max_rank": 3,
+   "inputs": {"stardust_since_last": "学会 R 后（或上次强化施放后）累计获得的 Stardust", "is_champion_or_epic": "被冲击波命中的是否为英雄或史诗野怪（1/0）"},
+   "cast": {"targeting": "location", "range": 1250, "radius": 5000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "hit", "t": 2, "if": "stardust_since_last >= 75", "desc": "巨星落地：伤害提高 25%，范围更大", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "1.25 * ([150, 250, 350] + 0.75 * AP)"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1}
+    ]},
+    {"when": "hit", "t": 2, "if": "stardust_since_last >= 75", "window": [2, 5], "limit": "once_per_target", "desc": "冲击波在 3 秒内从落点向外扩张；被巨星本体命中的敌人免疫冲击波", "do": [
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "([135, 225, 315] + 0.675 * AP) * is_champion_or_epic"},
+      {"type": "cc", "kind": "slow", "to": "others_hit", "strength": "0.5", "duration": 1},
+      {"type": "status", "kind": "revealed", "to": "others_hit", "duration": 1.5}
+    ]}
+   ],
+   "derived": {"Empowered Magic Damage": "Falling Star 的伤害 × 125%"},
+   "assumptions": [
+    "射程、消耗和冷却沿用 Falling Star（资料没单独给）；半径 5000 是资料给的数值，应为冲击波的最大半径，落点范围资料只说“更大”",
+    "强化版命中英雄是否也获得 5 Stardust 资料没写，未加入",
+    "冲击波到达每个目标的时间取决于距离，这里记在落地时刻，用 window 标出 3 秒的扩张过程"
+   ]
+  }
+ }
+}

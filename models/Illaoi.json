@@ -1,0 +1,141 @@
+{
+ "champion": "Illaoi",
+ "state": {
+  "tentacle": {"kind": "entity", "duration": null, "desc": "触手：长在地形上，被俄洛伊的技能命令拍击。生成后 2 秒才完全长出，期间不可选取"},
+  "tentacle_spawn_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动生成触手的冷却；数值 = 秒数，随等级 20 → 7.25"},
+  "harsh_lesson": {"kind": "flag", "on": "self", "duration": 6, "desc": "W 强化的下一次普攻"},
+  "spirit": {"kind": "entity", "duration": 7, "desc": "E 拉出的灵魂，与目标英雄相连 7 秒"},
+  "vessel": {"kind": "mark", "on": "target", "duration": 3, "desc": "容器印记：触手会自动攻击被标记的英雄"},
+  "leap_of_faith": {"kind": "buff", "on": "self", "duration": 8, "desc": "R 的 8 秒强化期：W 冷却减半，触手不可选取且攻击更快"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Prophet of an Elder God", "kind": "passive",
+   "inputs": {"tentacle_nearby": "要生成触手的地形附近是否已经有触手"},
+   "events": [
+    {"when": "custom", "desc": "周期性触发：冷却结束且最近的地形附近没有其他触手时（范围 1000）", "if": "not tentacle_spawn_cd and not tentacle_nearby", "do": [
+      {"type": "spawn", "entity": "tentacle", "at": "nearest_terrain"},
+      {"type": "state", "op": "add", "name": "tentacle", "amount": "1"},
+      {"type": "state", "op": "set", "name": "tentacle_spawn_cd", "amount": "per_level([20, 19.25, 18.5, 17.75, 17, 16.25, 15.5, 14.75, 14, 13.25, 12.5, 11.75, 11, 10.25, 9.5, 8.75, 8, 7.25])"}
+    ]}
+   ],
+   "assumptions": [
+    "触手拍击的伤害（9→162 随等级 + 105% AD + 40% AP，Q 的等级再提高 0–30%）和每条触手命中英雄回复 5% 已损失生命值，写在命令触手的 Q、W、E 的事件里，被动这里只写了触手的生成",
+    "生成是周期性的，词表没有对应触发，用了 custom；生成后 2 秒才长成的延迟只写在状态说明里",
+    "触手的生命值等属性资料只写“见宠物页面”，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Tentacle Smash", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "这次拍击是否打中了至少一个敌方英雄"},
+   "cast": {"targeting": "direction", "width": 200, "cast_time": 0.75,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["attack", "move", "Q", "E", "R"], "duration": 0.75}
+    ]},
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "(lerp_level(9, 162) + 1.05 * AD + 0.4 * AP) * (1 + [0.10, 0.15, 0.20, 0.25, 0.30])"}
+    ]},
+    {"when": "hit", "t": 0.75, "if": "hit_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "0.05 * missing_hp"}
+    ]}
+   ],
+   "assumptions": [
+    "Q 拍下的就是一条触手，伤害用被动的触手伤害公式（9→162 按 1–18 级线性插值）再乘以 Q 的伤害加成",
+    "Q 的被动（触手伤害提高 10–30%）对所有触手拍击生效，W、E 里用输入 q_increase 表示",
+    "射程资料没给；施法期间 E 和 R 是缓冲到施法结束后施放，W 可以使用"
+   ]
+  },
+  "W": {
+   "name": "Harsh Lesson", "kind": "active", "max_rank": 5,
+   "inputs": {"q_increase": "Q 当前等级的触手伤害加成（0 / 0.10 / 0.15 / 0.20 / 0.25 / 0.30）", "tentacles_hit": "范围内被命令并打中目标的触手数", "beyond_range": "目标是否在普通攻击距离之外", "target_is_champion": "目标是否为英雄"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[4, 4, 4, 4, 4] * (0.5 if leap_of_faith else 1)"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "harsh_lesson"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "225", "duration": 6},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "harsh_lesson and beyond_range", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"}
+    ]},
+    {"when": "attack_hit", "if": "harsh_lesson", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "max(([0.03, 0.035, 0.04, 0.045, 0.05] + 0.04 * AD / 100) * t_max_hp, [20, 30, 40, 50, 60]) if target_is_champion else min(max(([0.03, 0.035, 0.04, 0.045, 0.05] + 0.04 * AD / 100) * t_max_hp, [20, 30, 40, 50, 60]), 300)"},
+      {"type": "damage", "dtype": "physical", "to": "target", "desc": "范围内所有触手拍向目标；0.5 秒内第 2 下 50%、之后每下 25%", "amount": "(lerp_level(9, 162) + 1.05 * AD + 0.4 * AP) * (1 + q_increase) * (min(tentacles_hit, 1) + 0.5 * min(max(tentacles_hit - 1, 0), 1) + 0.25 * max(tentacles_hit - 2, 0))"},
+      {"type": "heal", "to": "self", "amount": "missing_hp * (1 - (1 - 0.05 * target_is_champion) * (1 - 0.05 * target_is_champion * min(max(tentacles_hit - 1, 0), 1)))", "desc": "每条打中英雄的触手回复 5% 已损失生命值，逐条按新的已损失生命值计算；这里只精确到前两条"},
+      {"type": "state", "op": "clear", "name": "harsh_lesson"}
+    ]}
+   ],
+   "assumptions": [
+    "W 的额外伤害 = (3–5% + 每 100 AD 4%) × 目标最大生命值，不低于最小值 20–60，对非英雄上限 300",
+    "R 期间 W 的冷却减半，写在冷却表达式里",
+    "触手的拍击有延迟，这里和普攻记在同一时刻；回复公式资料给的是 已损失生命值 × (1 − 0.95^n)，表达式里没有乘方，只写到 n ≤ 2",
+    "触手拍击会波及目标周围的其他敌人，这里只写了对目标的伤害",
+    "W 可以在其他技能期间使用（拉灵魂时除外）；最小伤害对防御塔也生效，未建模"
+   ]
+  },
+  "E": {
+   "name": "Test of Spirit", "kind": "active", "max_rank": 5,
+   "inputs": {"q_increase": "Q 当前等级的触手伤害加成（0–0.30）", "to_spirit": "这次伤害是否打在灵魂身上", "target_is_champion": "第一个命中的敌人是否为英雄"},
+   "cast": {"targeting": "direction", "width": 100, "speed": 1900, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[35, 40, 45, 50, 55]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "target_is_champion", "do": [
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "E", "R"], "duration": 0.75},
+      {"type": "spawn", "entity": "spirit", "at": "in_front_of_self"},
+      {"type": "state", "op": "set", "name": "spirit"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 7}
+    ]},
+    {"when": "damage_dealt", "if": "spirit and to_spirit and dmg_type == 'physical'", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([0.25, 0.30, 0.35, 0.40, 0.45] + 0.08 * AD / 100) * dmg", "no_proc": true}
+    ]},
+    {"when": "damage_dealt", "if": "spirit and to_spirit and dmg_type == 'magic'", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([0.25, 0.30, 0.35, 0.40, 0.45] + 0.08 * AD / 100) * dmg", "no_proc": true}
+    ]},
+    {"when": "damage_dealt", "if": "spirit and to_spirit and dmg_type == 'true'", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "([0.25, 0.30, 0.35, 0.40, 0.45] + 0.08 * AD / 100) * dmg", "no_proc": true}
+    ]},
+    {"when": "custom", "desc": "灵魂被打死，或目标离开牵引范围（牵引收回到目标身上时）", "if": "spirit", "do": [
+      {"type": "state", "op": "clear", "name": "spirit"},
+      {"type": "state", "op": "set", "name": "vessel"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.8", "duration": 1.5},
+      {"type": "spawn", "entity": "tentacle", "at": "near_target"},
+      {"type": "state", "op": "add", "name": "tentacle", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "存在灵魂或容器时，每条触手每 4.5/4/3.5 秒（随等级）自动攻击最近的灵魂或容器，优先灵魂", "if": "spirit or vessel", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "(lerp_level(9, 162) + 1.05 * AD + 0.4 * AP) * (1 + q_increase)"}
+    ]}
+   ],
+   "assumptions": [
+    "灵魂以目标当前生命值、护甲、魔抗生成；打在灵魂上的伤害按减免前数值的一定比例转给本体，伤害类型不变，所以按三种伤害类型写了三条事件",
+    "命中时间只算了施法前摇 0.25 秒；之后 0.75 秒把灵魂拉出来，期间俄洛伊不能行动",
+    "7 秒到期灵魂消失而没被打死时目标不会变成容器，这是我的理解，资料只写了被打死或离开范围两种情况",
+    "触手自动攻击间隔 4.5/4/3.5 秒的分界等级资料没给；R 期间攻击时间减半；用了 custom",
+    "容器击杀/助攻俄洛伊可以解除印记、灵魂死亡前不能再次施放 E、灵魂身上的拍击也会回复生命，未建模；射程资料没给"
+   ]
+  },
+  "R": {
+   "name": "Leap of Faith", "kind": "active", "max_rank": 3,
+   "inputs": {"champions_hit": "砸地命中的敌方英雄数"},
+   "cast": {"targeting": "self_area", "radius": 500, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 95, 70]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": 0.5, "desc": "跃起期间免疫位移"}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.5 * bAD"},
+      {"type": "spawn", "entity": "tentacle", "at": "700 units around self, one per champion hit"},
+      {"type": "state", "op": "add", "name": "tentacle", "amount": "min(champions_hit, 6)", "desc": "这些触手只存在 8 秒"},
+      {"type": "state", "op": "set", "name": "leap_of_faith"}
+    ]}
+   ],
+   "assumptions": [
+    "8 秒期间 W 冷却减半（写在 W 的冷却里）；触手不可选取、不休眠、攻击时间减半（Q 的触手除外），未写入事件",
+    "R 召唤的触手 8 秒后消失，tentacle 状态没有单独为它们计时"
+   ]
+  }
+ }
+}

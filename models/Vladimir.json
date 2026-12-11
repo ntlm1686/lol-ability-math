@@ -1,0 +1,147 @@
+{
+ "champion": "Vladimir",
+ "state": {
+  "crimson_rush": {"kind": "stack", "on": "self", "max": 2, "duration": null, "desc": "血色冲刺点数（资源条），每次 Q 在冷却期间生成 1 点"},
+  "surge": {"kind": "buff", "on": "self", "duration": 2.5, "desc": "2 点时进入血怒：2.5 秒内点数逐渐耗尽，期间的下一个 Q 被强化"},
+  "pool": {"kind": "buff", "on": "self", "duration": 2, "desc": "W 血池状态"},
+  "e_charge": {"kind": "timer", "on": "self", "duration": 1.5, "desc": "E 蓄力中"},
+  "plague": {"kind": "mark", "on": "target", "duration": 4, "desc": "R 的瘟疫感染"},
+  "plague_heal": {"kind": "timer", "on": "self", "duration": 0.4, "desc": "瘟疫爆发后 0.4 秒的治疗延迟"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Crimson Pact", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "0.033 * bHP"},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "1.6 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "两个加成互不叠加：公式里的 bHP 和 AP 都指不含本被动加成的数值",
+    "只提高最大生命值，不会随之回复当前生命值"
+   ]
+  },
+  "Q": {
+   "name": "Transfusion", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 600, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[9, 7.9, 6.8, 5.7, 4.6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "surge", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "1.85 * ([80, 100, 120, 140, 160] + 0.6 * AP)"},
+      {"type": "heal", "to": "self", "amount": "[20, 25, 30, 35, 40] + 0.35 * AP + lerp_level(30, 200) + (0.05 + 0.04 * AP / 100) * missing_hp"},
+      {"type": "state", "op": "clear", "name": "crimson_rush"},
+      {"type": "state", "op": "clear", "name": "surge"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not surge", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 100, 120, 140, 160] + 0.6 * AP"},
+      {"type": "heal", "to": "self", "amount": "[20, 25, 30, 35, 40] + 0.35 * AP"},
+      {"type": "state", "op": "add", "name": "crimson_rush", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "crimson_rush", "do": [
+      {"type": "state", "op": "set", "name": "surge"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "per_level([0.10, 0.10, 0.10, 0.10, 0.10, 0.20, 0.20, 0.20, 0.20, 0.20, 0.30, 0.30, 0.30, 0.30, 0.30, 0.40, 0.40, 0.40]) * MS", "duration": 0.5}
+    ]},
+    {"when": "expire", "state": "surge", "do": [
+      {"type": "state", "op": "clear", "name": "crimson_rush"}
+    ]}
+   ],
+   "derived": {"Increased Damage": "基础伤害 × 1.85（血怒时 +85%），即 148/185/222/259/296 + 111% AP"},
+   "assumptions": [
+    "血色冲刺点数实际是在 Q 的冷却期间逐渐生成的，这里简化为 Q 命中时直接加 1；强化 Q 消耗全部点数后，这次 Q 是否立刻开始生成下一点资料没写，这里按“不生成”处理（事件顺序：先判断强化分支）",
+    "移速 10%/20%/30%/40% 只写“随等级”，分界等级 1/6/11/16 是我补的（写成 18 级逐级表，因为检查器不接受有等级的技能里用 by_level）；移速在 0.5 秒内衰减，写成比例 × MS",
+    "强化治疗 30→200 按 1–18 级线性插值；对小兵额外治疗只有 35% 未建模",
+    "血池、E 蓄力或凝滞期间点数消耗慢 75%，未建模",
+    "治疗实际在施放命中时立即生效"
+   ]
+  },
+  "W": {
+   "name": "Sanguine Pool", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 350, "cast_time": 0,
+            "cost": {"resource": "health", "amount": "0.15 * cur_hp"}, "cooldown": "[28, 25, 22, 19, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "pool"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 2},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 2},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.375 * MS", "duration": 1},
+      {"type": "lock", "what": ["attack", "abilities"], "duration": 2}
+    ]},
+    {"when": "tick", "state": "pool", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 33.75, 47.5, 61.25, 75] + 0.0375 * bHP"},
+      {"type": "heal", "to": "self", "amount": "0.3 * ([20, 33.75, 47.5, 61.25, 75] + 0.0375 * bHP)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 0.5}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "每跳伤害 × 4 跳（2 秒内每 0.5 秒一跳），即 80/135/190/245/300 + 15% 额外生命值"},
+   "assumptions": [
+    "当前版本数据里消耗为 0（不耗蓝），百科写的消耗是“15%”，没说明是什么的 15%，这里按 15% 当前生命值",
+    "第一跳在施放时立即结算，最后一跳在结束前 0.5 秒；模型的 tick 从 0.5 秒开始，共 4 跳，总量一致",
+    "治疗 = 每个敌人减免前伤害的 30%（对小兵 18% 未建模），这里只按一个目标写",
+    "减速只在敌人待在血池内时有效，离开立即消失，用每跳刷新 0.5 秒近似",
+    "37.5% 移速在 1 秒内指数衰减，写成比例 × MS；若施放时 E 正在蓄力，E 仍可释放"
+   ]
+  },
+  "E": {
+   "name": "Tides of Blood", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "蓄力时间（秒，最多 1.5）", "cost_steps": "按蓄力时间扣血的档数 1~4（对应 2%/4%/6%/8%）"},
+   "cast": {"targeting": "self_area", "radius": 600, "width": 120, "speed": 4000, "cast_time": 0,
+            "cost": {"resource": "health", "amount": "0.02 * cost_steps * HP if hp_pct >= 0.12 else 0"}, "cooldown": "[13, 11, 9, 7, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "e_charge"},
+      {"type": "lock", "what": ["attack"], "duration": 1.5}
+    ]},
+    {"when": "after", "t": 1, "if": "e_charge", "do": [
+      {"type": "cc", "kind": "slow", "to": "self", "strength": "0.2", "duration": 0.5}
+    ]},
+    {"when": "recast", "if": "e_charge", "do": [
+      {"type": "state", "op": "clear", "name": "e_charge"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "(1 - min(charge_time, 1)) * ([30, 45, 60, 75, 90] + 0.015 * HP + 0.35 * AP) + min(charge_time, 1) * ([60, 90, 120, 150, 180] + 0.06 * HP + 0.8 * AP)"}
+    ]},
+    {"when": "recast", "if": "charge_time >= 1", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 0.5}
+    ]},
+    {"when": "expire", "state": "e_charge", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 90, 120, 150, 180] + 0.06 * HP + 0.8 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "当前版本数据里消耗为 0（不耗蓝），百科写的是按蓄力时间 2%/4%/6%/8%，没说明基数，这里按最大生命值；生命低于 12% 时不扣血（逐档判断）",
+    "伤害在蓄力第 1 秒内从最小值线性升到最大值",
+    "蓄力满 1.5 秒或被打断时自动释放；expire 事件就是满蓄力自动释放的情况",
+    "放出 15 枚血弹，每枚打第一个碰到的敌人；一个敌人可以挡多枚但只受一次伤害",
+    "蓄力期间不能普攻，W 可用，Q 和 R 会在 0.25 秒后打断蓄力"
+   ]
+  },
+  "R": {
+   "name": "Hemoplague", "kind": "active", "max_rank": 3,
+   "inputs": {"champions_infected": "被感染的敌方英雄数量"},
+   "cast": {"targeting": "location", "range": 625, "radius": 375, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 120, 120]"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "state", "op": "set", "name": "plague"},
+      {"type": "buff", "stat": "damage_taken_pct", "to": "enemies_in_area", "amount": "0.10", "duration": 4}
+    ]},
+    {"when": "expire", "state": "plague", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[150, 250, 350] + 0.7 * AP"},
+      {"type": "state", "op": "set", "name": "plague_heal"}
+    ]},
+    {"when": "expire", "state": "plague_heal", "if": "champions_infected >= 1", "do": [
+      {"type": "heal", "to": "self", "amount": "([150, 250, 350] + 0.7 * AP) * (1 + 0.4 * (min(champions_infected, 5) - 1))"}
+    ]}
+   ],
+   "derived": {
+    "Reduced Heal": "治疗量 × 40%（第一个之后的每个英雄），即 60/100/140 + 28% AP",
+    "Maximum Total Heal": "治疗量 × (1 + 0.4 × 4)，即感染 5 个英雄时 390/650/910 + 182% AP"
+   },
+   "assumptions": [
+    "正文说第一个之后的英雄治疗“降低 40%”，但数值表给的是基础值的 40%（60/100/140），这里按数值表",
+    "受到的伤害提高 10% 用自定义属性 damage_taken_pct 表示；爆发伤害本身也吃这 10%，实际为 165/275/385 + 77% AP（资料注释里的五档数字疑似笔误）；真实伤害不被放大",
+    "法术护盾挡不住爆发"
+   ]
+  }
+ }
+}

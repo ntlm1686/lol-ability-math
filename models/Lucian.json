@@ -1,0 +1,121 @@
+{
+ "champion": "Lucian",
+ "state": {
+  "lightslinger": {"kind": "flag", "on": "self", "duration": 3.5, "desc": "被动：施放技能后，下一次普攻会追加第二枪"},
+  "vigilance": {"kind": "stack", "on": "self", "max": 4, "duration": 6, "desc": "警觉：储存的强化射击次数"},
+  "blaze_mark": {"kind": "mark", "on": "target", "duration": 6, "desc": "W 的标记"},
+  "culling": {"kind": "buff", "on": "self", "duration": 3, "desc": "R 引导中"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Lightslinger", "kind": "passive",
+   "inputs": {"target_is_minion": "目标是小兵（1/0）"},
+   "events": [
+    {"when": "custom", "desc": "卢锡安施放任意技能之后", "do": [
+      {"type": "state", "op": "set", "name": "lightslinger"}
+    ]},
+    {"when": "attack_hit", "if": "vigilance", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "15 + 0.2 * AD"},
+      {"type": "state", "op": "add", "name": "vigilance", "amount": "-1"}
+    ]},
+    {"when": "attack_hit", "if": "lightslinger", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(1.0 if target_is_minion else by_level([[1, 0.5], [7, 0.55], [13, 0.6]])) * AD"},
+      {"type": "state", "op": "clear", "name": "lightslinger"}
+    ]},
+    {"when": "custom", "desc": "卢锡安被友军治疗或施加护盾，或 1000 码内有敌方英雄被定身", "do": [
+      {"type": "state", "op": "add", "name": "vigilance", "amount": "2"}
+    ]}
+   ],
+   "assumptions": ["50%/55%/60% 资料只说按等级变化，1/7/13 级这三个分界点是我补的",
+                   "第二枪在普攻出手（on-attack）0.25 秒后发射，事件上的 t=0.25 表示这个延迟；第二枪附带攻击特效、可暴击；原目标死亡时会自动换成普攻距离外 50 码内的其他目标，未建模",
+                   "警觉的额外伤害对“每一枪”生效（包括被动的第二枪），这里只挂在 attack_hit 上，第二枪消耗的那一层没有单独写",
+                   "格式里没有“施放任意技能”“被友军治疗/护盾”“敌人被定身”的触发器，用 custom 表示"]
+  },
+  "Q": {
+   "name": "Piercing Light", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 500, "width": 120, "cast_time": "lerp_level(0.4, 0.25)",
+            "cost": {"resource": "mana", "amount": "[48, 56, 64, 72, 80]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["E"], "duration": "lerp_level(0.4, 0.25)"}
+    ]},
+    {"when": "hit", "t": "lerp_level(0.4, 0.25)", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[85, 115, 145, 175, 205] + [0.60, 0.75, 0.90, 1.05, 1.20] * bAD"}
+    ]}
+   ],
+   "assumptions": ["施法时间 0.4–0.25 秒按等级 1–18 线性插值，资料没给曲线",
+                   "激光朝目标方向打出一条直线，打中直线上所有敌人；激光的实际长度资料没给（只给了选取目标的距离 500）",
+                   "目标在前摇中死亡则前摇提前结束，未建模；前摇期间可以预输入 W 和 R，但不能用 E"]
+  },
+  "W": {
+   "name": "Ardent Blaze", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 110, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[75, 110, 145, 180, 215] + 0.9 * AP"},
+      {"type": "vision", "duration": 1},
+      {"type": "state", "op": "set", "name": "blaze_mark"}
+    ]},
+    {"when": "damage_dealt", "if": "blaze_mark", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[60, 65, 70, 75, 80]", "duration": 1}
+    ]},
+    {"when": "custom", "desc": "友方英雄对带标记的目标造成伤害", "if": "blaze_mark", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[60, 65, 70, 75, 80]", "duration": 1},
+      {"type": "state", "op": "add", "name": "vigilance", "amount": "2"}
+    ]}
+   ],
+   "assumptions": ["导弹打中敌人或到达最大距离时以十字形爆炸；射程和十字的尺寸资料没给；命中时间只算了 0.25 秒前摇",
+                   "队友触发时给卢锡安“警觉”，按被动里一次给 2 发强化射击处理",
+                   "持续伤害只触发一次移速、法术护盾不阻止标记，未建模"]
+  },
+  "E": {
+   "name": "Relentless Pursuit", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "被动射击打中的是敌方英雄（1/0）"},
+   "cast": {"targeting": "location", "range": 425, "speed": 1350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[32, 24, 16, 8, 0]"}, "cooldown": "[16, 15.5, 15, 14.5, 14]"},
+   "events": [
+    {"when": "attack_hit", "if": "lightslinger", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "2 * (2 if target_is_champion else 1)"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 1350},
+      {"type": "attack_reset"}
+    ]}
+   ],
+   "assumptions": ["冷却和消耗用当前版本的 16/15.5/15/14.5/14 和 32/24/16/8/0，百科写的是 18–14 和 40–0",
+                   "被动的每一枪命中减 1 秒冷却（打英雄 2 秒）；一次被动普攻有两枪，这里按两枪都命中写成 2 ×，只中一枪时减半",
+                   "资料给了两个距离 200 / 425，推测是最短和最长冲刺距离；冲刺可以穿墙，速度不随移速变化",
+                   "冲刺期间可以施放其他技能，也可以在 W 前摇和 R 引导期间施放"]
+  },
+  "R": {
+   "name": "The Culling", "kind": "channel", "max_rank": 3,
+   "inputs": {"shots_hit": "打中目标的子弹数（上限见伤害公式）", "target_is_minion": "目标是小兵（1/0）"},
+   "cast": {"targeting": "direction", "width": 220, "speed": 2800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 100, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "culling"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 3}
+    ]},
+    {"when": "hit", "window": [0, 3], "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "min(shots_hit, 22 + floor(crit / 0.04)) * ([15, 30, 45] + 0.25 * AD + 0.15 * AP) * (2 if target_is_minion else 1)"}
+    ]},
+    {"when": "recast", "if": "culling", "window": [0.75, 3], "do": [
+      {"type": "state", "op": "clear", "name": "culling"}
+    ]},
+    {"when": "expire", "state": "culling", "do": [
+      {"type": "special", "desc": "引导结束时自动再次施放（即结束技能）"}
+    ]}
+   ],
+   "derived": {"Additional Damage per 20% Crit Chance": "每 4% 暴击多 1 发，20% 暴击多 5 发：15×5=75 … 45×5=225，25%×5=125% AD，15%×5=75% AP",
+               "Total Physical Damage": "基础 22 发 × 每发伤害：15×22=330 … 45×22=990，25%×22=550% AD，15%×22=330% AP；后面的 15/30/45 + 25% AD + 15% AP 是每 4% 暴击多出的那一发",
+               "Minion Damage Per Shot": "对小兵翻倍：15×2=30 … 45×2=90，25%×2=50% AD，15%×2=30% AP",
+               "Additional Minion Damage per 20% Crit Chance": "5 发 × 对小兵每发伤害：30×5=150 … 90×5=450，250% AD，150% AP",
+               "Total Minion Damage": "22 发 × 对小兵每发伤害：30×22=660 … 90×22=1980，1100% AD，660% AP；后面的是每 4% 暴击多出的那一发"},
+   "assumptions": ["子弹数 = 22 + 每 4% 暴击率 1 发（crit 是 0–1 的小数，100% 暴击时共 47 发）",
+                   "资料备注说射速随子弹数提高，没有给每发的间隔，所以没有写成 tick，而是用输入量 shots_hit 在 3 秒窗口内结算总伤害；每发子弹只打第一个敌人",
+                   "引导期间可以移动；0.75 秒后可以手动再次施放提前结束"]
+  }
+ }
+}

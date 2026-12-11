@@ -1,0 +1,646 @@
+{
+ "champion": "Zac",
+ "state": {
+  "chunks": {
+   "kind": "stack",
+   "on": "self",
+   "duration": 6,
+   "desc": "地上的碎块数量，每块存在 6 秒"
+  },
+  "revive_cd": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 300,
+   "desc": "细胞分裂（复活）的冷却"
+  },
+  "resurrecting": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "复活中：8/7/6/5/4 秒（随等级），期间分裂成 4 个小团"
+  },
+  "tether": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 2,
+   "desc": "Q 第一段抓住的目标，期间下一次普攻变成第二段"
+  },
+  "e_charge": {
+   "kind": "flag",
+   "on": "self",
+   "duration": 4.5,
+   "desc": "E 正在蓄力（最多 4.5 秒）"
+  },
+  "bouncing": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 3,
+   "desc": "R 的弹跳阶段：第一次弹跳后 3 秒内每秒再弹一次"
+  },
+  "r_hit": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 4,
+   "desc": "这次 R 已经打中过该敌人，后续弹跳只造成 50% 伤害且不再击退"
+  }
+ },
+ "abilities": {
+  "P": {
+   "name": "Cell Division",
+   "kind": "passive",
+   "inputs": {
+    "bloblet_health_frac": "复活结束时存活小团的剩余生命占比（0–1）"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "扎克走到一块碎块 50 码以内（敌方英雄走到则只是摧毁碎块）",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "lerp_level(0.04, 0.08) * HP"
+      },
+      {
+       "type": "cooldown",
+       "op": "reduce",
+       "ability": "W",
+       "amount": "1"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "chunks",
+       "amount": "-1"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "dmg >= cur_hp and not revive_cd",
+     "desc": "受到致命伤害时",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "revive_cd"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "resurrecting"
+      },
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "0.5 * HP"
+      },
+      {
+       "type": "status",
+       "kind": "untargetable",
+       "to": "self",
+       "duration": "by_level([[1, 8], [5, 7], [9, 6], [13, 5], [17, 4]])"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "all"
+       ],
+       "duration": "by_level([[1, 8], [5, 7], [9, 6], [13, 5], [17, 4]])"
+      },
+      {
+       "type": "spawn",
+       "entity": "4 个不受控制的小团",
+       "at": "扎克周围（遇墙停下）"
+      },
+      {
+       "type": "special",
+       "desc": "小团先有 1.5 秒不可被选中，然后在剩余时间内向扎克的位置移动；小团受到的伤害（不超过每个小团最大生命的部分）以真实伤害转给扎克，复活期间扎克不受其他伤害；所有小团被杀则扎克死亡"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "resurrecting",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "(0.1 + 0.4 * bloblet_health_frac) * HP"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "碎块治疗 4%→8% 最大生命按 1–18 级线性插值",
+    "复活时间 8/7/6/5/4 秒随等级变化，1/5/9/13/17 级这些分界点是我补的",
+    "复活后生命为 10%→50% 最大生命，资料没说依据什么，这里假设按存活小团的剩余生命占比线性",
+    "技能命中掉落碎块写在各技能的事件里（Q 每段不同目标 1 块最多 2 块、W 命中 1 块、E 每个英雄 1 块、R 每次打中英雄的弹跳 1 块最多 4 块）",
+    "体型随额外生命增大（1.5%，上限 35%）、随已损失生命缩小（最低 70%）未建模",
+    "小团的属性在资料的 Pets 部分，这份资料里没有"
+   ]
+  },
+  "Q": {
+   "name": "Stretching Strikes",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "different_target": "第二段打中的是否是另一个目标（1/0）",
+    "targets_collide": "两个目标是否近到会撞在一起（1/0）"
+   },
+   "cast": {
+    "targeting": "direction",
+    "range": 800,
+    "width": 160,
+    "speed": 2800,
+    "cast_time": 0.33,
+    "cost": {
+     "resource": "health",
+     "amount": "0.08 * cur_hp"
+    },
+    "cooldown": "[14, 12.5, 11, 9.5, 8]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack"
+       ],
+       "duration": null
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.33,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "first_hit",
+       "amount": "[40, 55, 70, 85, 100] + 0.3 * AP + 0.03 * HP"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "first_hit",
+       "strength": "0.4",
+       "duration": 0.5
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "tether"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "first_hit",
+       "duration": 2
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "25",
+       "duration": 2
+      },
+      {
+       "type": "attack_reset"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "chunks",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "tether",
+     "desc": "第二段：牵引期间的下一次普攻被替换（0.25 秒施法时间，不能暴击）",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[40, 55, 70, 85, 100] + 0.3 * AP + 0.03 * HP"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.4",
+       "duration": 0.5
+      },
+      {
+       "type": "attack_reset"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "chunks",
+       "amount": "1 if different_target else 0"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "tether and different_target",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "两个目标",
+       "duration": 0.5
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "两个目标",
+       "to": "彼此",
+       "distance": 300,
+       "delay": 0.4
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "tether and different_target and targets_collide",
+     "desc": "两个目标撞在一起",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "airborne",
+       "to": "两个目标",
+       "duration": 0.25
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "两个目标",
+       "duration": 0.25
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[40, 55, 70, 85, 100] + 0.3 * AP + 0.03 * HP"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.4",
+       "duration": 0.5
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "tether",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "tether"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "Total Magic Damage": "两段都打中同一目标时单段伤害 × 2，即 80/110/140/170/200 + 60% AP + 6% 最大生命"
+   },
+   "assumptions": [
+    "消耗：百科只写“8%”，当前版本数据是 0；按 8% 当前生命值处理是我补的，所以和版本数据不一致",
+    "手臂飞行期间不能移动和普攻，持续多久取决于飞行时间，资料没给",
+    "第二段的普攻本身不造成普攻伤害，而是被 Q 的伤害替换",
+    "撞在一起时范围内敌人受到的伤害，两个主目标是否也再吃一次资料说得不清楚，这里按范围内所有敌人处理",
+    "资料 range 里的 80 含义没说明；命中时间只算了施法前摇"
+   ]
+  },
+  "W": {
+   "name": "Unstable Matter",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "target_is_non_champion": "目标是否是小兵或野怪（1/0）",
+    "n_hit": "打中的敌人数"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 350,
+    "cast_time": 0,
+    "cost": {
+     "resource": "health",
+     "amount": "0.04 * cur_hp"
+    },
+    "cooldown": "[5, 5, 5, 5, 5]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "min([40, 50, 60, 70, 80] + ([0.04, 0.05, 0.06, 0.07, 0.08] + 0.03 * AP / 100) * t_max_hp, [240, 250, 260, 270, 280]) if target_is_non_champion else [40, 50, 60, 70, 80] + ([0.04, 0.05, 0.06, 0.07, 0.08] + 0.03 * AP / 100) * t_max_hp"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "chunks",
+       "amount": "1 if n_hit >= 1 else 0"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "消耗：百科只写“4%”，当前版本数据是 0；按 4% 当前生命值处理是我补的，所以和版本数据不一致",
+    "被打中的已仇恨野怪获得 5 秒幽灵（可穿过单位）状态，未建模",
+    "每捡一块碎块 W 当前冷却 −1 秒，写在被动的事件里"
+   ]
+  },
+  "E": {
+   "name": "Elastic Slingshot",
+   "kind": "charged",
+   "max_rank": 5,
+   "inputs": {
+    "charge_time": "已经蓄力的秒数（0–4.5）",
+    "champions_hit": "落地打中的敌方英雄数"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": "[1200, 1350, 1500, 1650, 1800]",
+    "radius": 250,
+    "speed": 1350,
+    "cast_time": 0,
+    "cost": {
+     "resource": "health",
+     "amount": "0.04 * cur_hp"
+    },
+    "cooldown": "[21, 18, 15, 12, 9]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "e_charge"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "R"
+       ],
+       "duration": 4.5
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "e_charge and charge_time < [0.9, 1, 1.1, 1.2, 1.3]",
+     "desc": "没蓄满：射程随蓄力时间增长，还没到最大",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_location",
+       "speed": 1350
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "e_charge"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "e_charge and charge_time >= [0.9, 1, 1.1, 1.2, 1.3]",
+     "desc": "蓄满：最大射程",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_location",
+       "distance": "[1200, 1350, 1500, 1650, 1800]",
+       "speed": 1350
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "e_charge"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0,
+     "desc": "落地时（从再次施放起算，加上飞行时间）",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[60, 105, 150, 195, 240] + 0.8 * AP"
+      },
+      {
+       "type": "cc",
+       "kind": "airborne",
+       "to": "enemies_in_area",
+       "duration": "1 if charge_time > 1 else 0.5"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "1 if charge_time > 1 else 0.5"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "chunks",
+       "amount": "champions_hit"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "e_charge",
+     "desc": "蓄力时间耗尽没有放出，或扎克自己取消",
+     "do": [
+      {
+       "type": "cooldown",
+       "op": "reduce_pct",
+       "ability": "E",
+       "amount": "0.5"
+      },
+      {
+       "type": "resource",
+       "op": "refund",
+       "resource": "health",
+       "amount": "0.5 * 0.04 * cur_hp"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "消耗：百科只写“4%”，当前版本数据是 0；按 4% 当前生命值处理是我补的，所以和版本数据不一致",
+    "冷却用当前版本的 21/18/15/12/9，百科写的是 22/19/16/13/10",
+    "射程在蓄力到 0.9/1/1.1/1.2/1.3 秒时达到最大，之前如何增长资料没给",
+    "蓄力期间可以用 Q 和 W（表格被截断，其余禁用项按不能移动/普攻/R 处理）",
+    "命中时间没算飞行时间；目标点就在脚下时不会击飞"
+   ]
+  },
+  "R": {
+   "name": "Let's Bounce!",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "bounce_time": "开始弹跳后经过的秒数（0–3）",
+    "hit_champion": "这次弹跳是否打中敌方英雄（1/0）"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 300,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "none",
+     "amount": "[0, 0, 0]"
+    },
+    "cooldown": "[120, 105, 90]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "desc": "第一次弹跳",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[140, 210, 280] + 0.4 * AP"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_in_area",
+       "duration": 1
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.2",
+       "duration": 1
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "r_hit"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bouncing"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "0.2 + 0.3 * bounce_time / 3",
+       "duration": 3
+      },
+      {
+       "type": "lock",
+       "what": [
+        "attack",
+        "Q",
+        "E"
+       ],
+       "duration": 3
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "chunks",
+       "amount": "hit_champion"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "bouncing",
+     "every": 1,
+     "desc": "之后 3 秒内每秒再弹一次，共 3 次",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "([140, 210, 280] + 0.4 * AP) * (0.5 if r_hit else 1)"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.2",
+       "duration": 1
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "chunks",
+       "amount": "hit_champion"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "bouncing",
+     "every": 1,
+     "if": "not r_hit",
+     "desc": "之前没被打中过的敌人才会被击退",
+     "do": [
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_in_area",
+       "duration": 1
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "r_hit"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "Reduced Damage": "弹跳伤害 × 50%（已被打中过的敌人），即 70/105/140 + 20% AP",
+    "Total Magic Damage": "第一次全额 + 后 3 次各 50% = 弹跳伤害 × 2.5，即 350/525/700 + 100% AP"
+   },
+   "assumptions": [
+    "移速 20%→50% 资料只说“取决于持续时间”，按 3 秒内线性增长是我补的",
+    "击退距离资料没给",
+    "后续弹跳对已被打中的敌人是否仍减速资料说得不清楚，这里按每次弹跳都减速处理",
+    "R 期间扎克会吸收 300 码内的碎块，未建模"
+   ]
+  }
+ }
+}

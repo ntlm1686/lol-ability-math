@@ -1,0 +1,162 @@
+{
+ "champion": "Mordekaiser",
+ "state": {
+  "dr_stacks": {"kind": "stack", "on": "self", "max": 3, "duration": 4, "desc": "被动层数，3 层时激活 Darkness Rise"},
+  "darkness_rise": {"kind": "buff", "on": "self", "duration": 4, "desc": "Darkness Rise 光环生效中，命中敌人时刷新"},
+  "potential_shield": {"kind": "accumulator", "desc": "W 被动储存的潜在护盾值，上限 30% 最大生命值"},
+  "w_combat": {"kind": "timer", "on": "self", "duration": 1, "desc": "最近 1 秒内造成或受到过伤害，潜在护盾不衰减"},
+  "w_decay": {"kind": "timer", "on": "self", "duration": 1, "desc": "潜在护盾衰减的 1 秒节拍"},
+  "indestructible": {"kind": "buff", "on": "self", "duration": 4, "desc": "W 护盾存在中"},
+  "realm": {"kind": "buff", "on": "target", "duration": 7, "desc": "R 的死亡领域及属性窃取"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Darkness Rise", "kind": "passive",
+   "inputs": {"n_big_targets_hit": "这次普攻或基础技能命中的敌方英雄和大型野怪数量", "from_basic_ability": "这次命中来自 Q/W/E 而不是 R（1/0）"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.4 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "n_big_targets_hit >= 1", "do": [
+      {"type": "state", "op": "add", "name": "dr_stacks", "amount": "n_big_targets_hit"}
+    ]},
+    {"when": "ability_hit", "if": "from_basic_ability and n_big_targets_hit >= 1", "do": [
+      {"type": "state", "op": "add", "name": "dr_stacks", "amount": "n_big_targets_hit"}
+    ]},
+    {"when": "state_max", "state": "dr_stacks", "do": [
+      {"type": "state", "op": "set", "name": "darkness_rise"}
+    ]},
+    {"when": "attack_hit", "if": "darkness_rise and n_big_targets_hit >= 1", "do": [
+      {"type": "state", "op": "set", "name": "darkness_rise"}
+    ]},
+    {"when": "ability_hit", "if": "darkness_rise and from_basic_ability and n_big_targets_hit >= 1", "do": [
+      {"type": "state", "op": "set", "name": "darkness_rise"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "by_level([[1, 0.03], [6, 0.06], [11, 0.09]]) if darkness_rise else 0"}
+    ]},
+    {"when": "tick", "state": "darkness_rise", "every": 0.125, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "(5 + 0.3 * AP + lerp_level(0.01, 0.05) * t_max_hp) / 8", "radius": 375}
+    ]}
+   ],
+   "assumptions": [
+    "Darkness Rise 的持续时间按层数的 4 秒处理，命中英雄/大型野怪时刷新；光环自身的伤害不刷新（事件里 tick 伤害不走 attack_hit/ability_hit）",
+    "移速 3%/6%/9% 随等级变化的分界点资料没给，暂按 1/6/11 级填写；MS_pct 表示百分比移速",
+    "光环伤害每秒 5 + 30% AP + 1%→5% 目标最大生命值，按 1–18 级线性插值，每 0.125 秒结算 1/8",
+    "对野怪每秒伤害上限 40→200 未建模；资料的半径 375 理解为光环范围"
+   ]
+  },
+  "Q": {
+   "name": "Obliterate", "kind": "active", "max_rank": 5,
+   "inputs": {"targets_hit": "这一锤打中的敌人数量"},
+   "cast": {"targeting": "direction", "width": 160, "cast_time": 0.5,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[8, 7, 6, 5, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "(per_level([0, 2.6470588, 5.2941176, 7.9411765, 10.5882353, 13.2352941, 15.8823529, 18.5294118, 21.1764706, 23.8235294, 26.4705882, 29.1176471, 31.7647059, 34.4117647, 37.0588235, 39.7058824, 42.3529412, 45]) + [80, 115, 150, 185, 220] + 0.7 * AP) * ((1 + [0.30, 0.35, 0.40, 0.45, 0.50]) if targets_hit == 1 else 1)"}
+    ]}
+   ],
+   "assumptions": ["随等级的 0→45 额外伤害是线性的（每级 45/17），per_level 里按资料数值写到 7 位小数", "射程（线的长度）资料没给", "只打中一个敌人时整段伤害（含 AP 加成）都乘以 1.3–1.5，与 notes 里的孤立目标数值一致"]
+  },
+  "W": {
+   "name": "Indestructible", "kind": "active", "max_rank": 5,
+   "inputs": {"vs_champion": "这次伤害的对象/来源是英雄（1/0）", "w_ready": "W 不在冷却中（1/0）", "remaining_shield": "再次施放时护盾剩余量"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "set", "name": "potential_shield", "amount": "min(potential_shield + 0.45 * dmg * (1 if vs_champion else 0.25), 0.3 * HP)"},
+      {"type": "state", "op": "set", "name": "w_combat"},
+      {"type": "state", "op": "clear", "name": "w_decay"}
+    ]},
+    {"when": "damage_taken", "do": [
+      {"type": "state", "op": "set", "name": "potential_shield", "amount": "min(potential_shield + 0.075 * dmg * (1 if vs_champion else 0.25), 0.3 * HP)"},
+      {"type": "state", "op": "set", "name": "w_combat"},
+      {"type": "state", "op": "clear", "name": "w_decay"}
+    ]},
+    {"when": "expire", "state": "w_combat", "do": [
+      {"type": "state", "op": "set", "name": "w_decay"}
+    ]},
+    {"when": "expire", "state": "w_decay", "if": "potential_shield > (0.05 * HP if w_ready else 0)", "do": [
+      {"type": "state", "op": "set", "name": "potential_shield", "amount": "max(potential_shield - lerp_level(8, 25), 0.05 * HP if w_ready else 0)"},
+      {"type": "state", "op": "set", "name": "w_decay"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "self", "amount": "potential_shield", "duration": 4, "decay": "exponential"},
+      {"type": "state", "op": "set", "name": "indestructible"},
+      {"type": "state", "op": "set", "name": "potential_shield", "amount": "0"}
+    ]},
+    {"when": "recast", "if": "indestructible", "window": [0.5, 4], "do": [
+      {"type": "heal", "to": "self", "amount": "[0.35, 0.375, 0.40, 0.425, 0.45] * remaining_shield"},
+      {"type": "state", "op": "clear", "name": "indestructible"}
+    ]}
+   ],
+   "assumptions": [
+    "储存的是造成的减免后伤害的 45% 和受到的减免前伤害的 7.5%，非英雄来源只算 25%；事件里的 dmg 没有区分减免前后",
+    "衰减：1 秒未造成或受到伤害后每秒减少 8→25（按 1–18 级线性插值），这里按每秒一次结算，实际可能是连续衰减",
+    "W 不在冷却时潜在护盾不会衰减到 5% 最大生命值以下；W 冷却结束时若低于该值会被直接设为该值，后半句未写成事件",
+    "护盾在 4 秒内指数衰减，曲线资料没给，remaining_shield 作为输入"
+   ]
+  },
+  "E": {
+   "name": "Death's Grasp", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 700, "width": 200, "speed": 3000, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14, 12, 10, 8]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "magic_pen_pct", "to": "self", "amount": "[0.05, 0.075, 0.10, 0.125, 0.15]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "vision", "duration": null}
+    ]},
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 75, 90, 105, 120] + 0.4 * AP"},
+      {"type": "move", "kind": "pull", "who": "enemies_hit", "distance": 250}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 16/14/12/10/8，百科是 18/16/14/12/10",
+    "爪子在 0.25 秒施法前摇后出现，再过 0.5 秒生效，所以命中记在 0.75 秒；资料没明确 0.5 秒的起点",
+    "资料给的射程 700 / 900、半径 800 / 200 没说明各自用途，这里取射程 700、宽度 200",
+    "视野持续时间资料没给；莫德凯撒死亡后拉拽仍会生效"
+   ]
+  },
+  "R": {
+   "name": "Realm of Death", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 650, "radius": 1200, "cast_time": 0.5,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.75", "duration": 0.5},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 0.5}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "realm"},
+      {"type": "special", "desc": "把目标和自己放逐到死亡领域（半径 1200 的竞技场）7 秒：领域内外互相视为已死亡、无法交互，其他英雄不能进入；任一方死亡或效果被解除时另一方也离开；结束时领域内的宠物全部死亡"},
+      {"type": "heal", "to": "self", "amount": "0.1 * t_max_hp"},
+      {"type": "buff", "stat": "AD", "to": "target", "amount": "-0.1 * t_AD", "duration": 7},
+      {"type": "buff", "stat": "AP", "to": "target", "amount": "-0.1 * t_AP", "duration": 7},
+      {"type": "buff", "stat": "HP", "to": "target", "amount": "-0.1 * t_max_hp", "duration": 7},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-0.1 * t_armor", "duration": 7},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "-0.1 * t_MR", "duration": 7},
+      {"type": "special", "desc": "目标的总攻速和体型也降低 10%，莫德凯撒获得同样数值（表达式里没有目标攻速变量）"}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.1 * t_AD", "duration": 7},
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "0.1 * t_AP", "duration": 7},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "0.1 * t_max_hp", "duration": 7},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "0.1 * t_armor", "duration": 7},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "0.1 * t_MR", "duration": 7}
+    ]},
+    {"when": "kill", "if": "realm", "do": [
+      {"type": "special", "desc": "目标在死亡领域内死亡时，莫德凯撒保留偷来的属性直到对方复活"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 120/110/100，百科是 140/120/100",
+    "减速和暴露持续整个 0.5 秒施法前摇",
+    "窃取的是施放时目标当前的 AD、AP、最大生命值、护甲、魔抗各 10%，按固定数值处理"
+   ]
+  }
+ }
+}

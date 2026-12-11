@@ -1,0 +1,179 @@
+{
+ "champion": "Jayce",
+ "state": {
+  "cannon_stance": {"kind": "flag", "on": "self", "duration": null, "desc": "处于加农炮形态；没有这个状态时是锤形态"},
+  "cannon_shot": {"kind": "flag", "on": "self", "duration": null, "desc": "切到炮形态后强化的下一次普攻（削减双抗），打出或再次切换形态才消失"},
+  "hammer_shot": {"kind": "flag", "on": "self", "duration": null, "desc": "切到锤形态后强化的下一次普攻（附加魔法伤害），打出或再次切换形态才消失"},
+  "field": {"kind": "buff", "on": "self", "duration": 4, "desc": "锤形态 W 的电场"},
+  "hyper": {"kind": "stack", "on": "self", "max": 3, "duration": 4, "desc": "炮形态 W 剩余的强化普攻次数"},
+  "gate": {"kind": "entity", "duration": 4, "desc": "炮形态 E 的加速门"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Hextech Capacitor", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "每次在锤形态和炮形态之间切换时（施放 R）", "do": [
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 0.75},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "40", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": ["触发条件就是施放 R 切换形态；词表里没有“其他技能施放时”的触发，用了 custom"]
+  },
+  "Q": {
+   "name": "To the Skies!", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "unit", "range": 600, "radius": 300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40, 40]"}, "cooldown": "[16, 14, 12, 10, 8, 6]"},
+   "events": [
+    {"when": "cast", "if": "not cannon_stance", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "duration": 0.5}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "not cannon_stance", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[60, 105, 150, 195, 240, 285] + 1.35 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.35, 0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["锤形态的 Q；杰斯的基础技能有 6 级", "跳跃期间可以施放锤形态 W，未建模"]
+  },
+  "Q2": {
+   "name": "Shock Blast", "kind": "active", "max_rank": 6,
+   "inputs": {"through_gate": "电能弹是否穿过了加速门"},
+   "cast": {"targeting": "direction", "width": 140, "speed": 1450, "radius": 170, "cast_time": 0.2143,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75, 80]"}, "cooldown": "[8, 8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.2143, "if": "cannon_stance", "desc": "打中敌人或飞到最远距离时爆炸", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "([60, 110, 160, 210, 260, 310] + 1.4 * bAD) * (1.4 if through_gate else 1)"},
+      {"type": "vision", "duration": 1.25}
+    ]}
+   ],
+   "derived": {"Increased Damage": "穿过加速门后伤害 +40%：基础伤害 × 1.4 = 84/154/224/294/364/434 + 196% 额外AD"},
+   "assumptions": [
+    "炮形态的 Q；冷却 8 秒和消耗 55–80 取自百科（资料打印的当前版本数值只对应锤形态）",
+    "命中时间只算了施法前摇 0.2143 秒，没算飞行时间",
+    "资料的速度 1450 / 2350 和半径 170 / 250 理解为普通 / 穿门强化后的数值；强化后总射程 1600（见备注），普通射程资料没给"
+   ]
+  },
+  "W": {
+   "name": "Lightning Field", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "self_area", "radius": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40, 40]"}, "cooldown": "[10, 10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "attack_hit", "if": "not cannon_stance", "do": [
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[15, 17, 19, 21, 23, 25]"}
+    ]},
+    {"when": "cast", "if": "not cannon_stance", "do": [
+      {"type": "state", "op": "set", "name": "field"}
+    ]},
+    {"when": "tick", "state": "field", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[35, 50, 65, 80, 95, 110] + 0.25 * AP"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "4 秒内每秒一跳，共 4 跳 × 每跳伤害 = 140/200/260/320/380/440 + 100% AP"},
+   "assumptions": ["锤形态的 W；被动回蓝只在锤形态生效是我的理解（它写在锤形态技能下）", "总伤害是 4 跳的量，所以按 1、2、3、4 秒各一跳处理"]
+  },
+  "W2": {
+   "name": "Hyper Charge", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40, 40]"}, "cooldown": "[13, 11.4, 9.8, 8.2, 6.6, 5]"},
+   "events": [
+    {"when": "cast", "if": "cannon_stance", "do": [
+      {"type": "state", "op": "set", "name": "hyper", "amount": "3"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "3.6", "duration": 4},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "hyper", "desc": "这一下普攻的伤害改为下面的数值（替代普通的 100% AD），可以暴击", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[0.70, 0.78, 0.86, 0.94, 1.02, 1.10] * AD"},
+      {"type": "state", "op": "add", "name": "hyper", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": [
+    "炮形态的 W；冷却 13/11.4/9.8/8.2/6.6/5 取自百科（资料打印的当前版本数值只对应锤形态）",
+    "攻速加成在 3 次强化普攻打完后就结束，这里按 4 秒写；层数减 1 会刷新计时，实际 4 秒窗口从施放算起",
+    "伤害是“修改后的普攻伤害”，替代而不是叠加普攻伤害，暴击倍率正常生效，未单独建模"
+   ]
+  },
+  "E": {
+   "name": "Thundering Blow", "kind": "active", "max_rank": 6,
+   "inputs": {"target_is_monster": "目标是否为野怪"},
+   "cast": {"targeting": "unit", "range": 240, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[55, 55, 55, 55, 55, 55]"}, "cooldown": "[20, 18, 16, 14, 12, 10]"},
+   "events": [
+    {"when": "cast", "if": "not cannon_stance", "do": [
+      {"type": "cc", "kind": "root", "to": "target", "duration": 0.25}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not cannon_stance", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "min([0.08, 0.108, 0.136, 0.164, 0.192, 0.22] * t_max_hp + 1.0 * bAD, [200, 300, 400, 500, 600, 700]) if target_is_monster else [0.08, 0.108, 0.136, 0.164, 0.192, 0.22] * t_max_hp + 1.0 * bAD"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": 600},
+      {"type": "lock", "what": ["Q"], "duration": 0.4}
+    ]}
+   ],
+   "assumptions": ["锤形态的 E", "对野怪的伤害上限是按总伤害封顶还是只封顶生命值部分，资料没说清，这里按总伤害封顶", "施法期间目标死亡、不可选取或离开视野则技能取消且不进冷却，未建模"]
+  },
+  "E2": {
+   "name": "Acceleration Gate", "kind": "active", "max_rank": 6,
+   "cast": {"targeting": "location", "range": 650, "width": 750, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50, 50]"}, "cooldown": "[16, 16, 16, 16, 16, 16]"},
+   "events": [
+    {"when": "cast", "if": "cannon_stance", "do": [
+      {"type": "spawn", "entity": "gate", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "gate"},
+      {"type": "vision", "duration": 4}
+    ]},
+    {"when": "tick", "state": "gate", "every": 0.25, "desc": "杰斯和友方英雄穿过或站在门里时获得加速，在门里持续刷新", "do": [
+      {"type": "buff", "stat": "MS", "to": "self_and_allied_champions_in_gate", "amount": "[0.35, 0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 3, "desc": "加速在 3 秒内逐渐衰减"}
+    ]}
+   ],
+   "assumptions": [
+    "炮形态的 E；冷却 16 秒和消耗 50 取自百科（资料打印的当前版本数值只对应锤形态）",
+    "资料说在门内“持续刷新”，这里用每 0.25 秒一次的 tick 近似；衰减曲线资料没给",
+    "门的判定范围宽 750、厚 100（见备注）"
+   ]
+  },
+  "R": {
+   "name": "Transform Mercury Cannon", "kind": "active", "max_rank": 1,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0]"}, "cooldown": "[6]"},
+   "events": [
+    {"when": "cast", "if": "not cannon_stance", "do": [
+      {"type": "state", "op": "set", "name": "cannon_stance"},
+      {"type": "state", "op": "clear", "name": "hammer_shot"},
+      {"type": "state", "op": "set", "name": "cannon_shot"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "500 - 125"}
+    ]},
+    {"when": "attack_hit", "if": "cannon_shot", "do": [
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-per_level([0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15, 0.15, 0.15, 0.15, 0.2, 0.2, 0.2, 0.2, 0.2, 0.25, 0.25, 0.25]) * t_armor", "duration": 5},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "-per_level([0.1, 0.1, 0.1, 0.1, 0.1, 0.15, 0.15, 0.15, 0.15, 0.15, 0.2, 0.2, 0.2, 0.2, 0.2, 0.25, 0.25, 0.25]) * t_MR", "duration": 5},
+      {"type": "state", "op": "clear", "name": "cannon_shot"}
+    ]}
+   ],
+   "assumptions": [
+    "切换到炮形态；杰斯开局就有 R 且不能升级，所以 max_rank 记为 1",
+    "资料只写 10%/15%/20%/25% 随等级变化，1/6/11/16 级这四个分界点是我补的（校验器不接受 1 级技能里的 by_level 嵌套列表，所以展开成 per_level 的 18 个值）",
+    "攻击距离变为 500，写成在基础 125 上加 375；切回锤形态时这个加成消失",
+    "切换形态时触发被动（幽灵 + 40 移速 0.75 秒），写在被动里；削减双抗对建筑无效，未建模"
+   ]
+  },
+  "R2": {
+   "name": "Transform Mercury Hammer", "kind": "active", "max_rank": 1,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0]"}, "cooldown": "[6]"},
+   "events": [
+    {"when": "cast", "if": "cannon_stance", "do": [
+      {"type": "state", "op": "clear", "name": "cannon_stance"},
+      {"type": "state", "op": "clear", "name": "cannon_shot"},
+      {"type": "state", "op": "set", "name": "hammer_shot"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "per_level([5, 5, 5, 5, 5, 15, 15, 15, 15, 15, 25, 25, 25, 25, 25, 35, 35, 35]) + 0.075 * bAD"},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "per_level([5, 5, 5, 5, 5, 15, 15, 15, 15, 15, 25, 25, 25, 25, 25, 35, 35, 35]) + 0.075 * bAD"}
+    ]},
+    {"when": "attack_hit", "if": "hammer_shot", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "per_level([25, 25, 25, 25, 25, 60, 60, 60, 60, 60, 95, 95, 95, 95, 95, 130, 130, 130]) + 0.3 * bAD"},
+      {"type": "state", "op": "clear", "name": "hammer_shot"}
+    ]}
+   ],
+   "assumptions": [
+    "切换到锤形态（近战，攻击距离 125）；双抗加成在锤形态期间一直存在，切到炮形态时消失",
+    "资料只写 5/15/25/35 和 25/60/95/130 随等级变化，1/6/11/16 级这四个分界点是我补的（校验器不接受 1 级技能里的 by_level 嵌套列表，所以展开成 per_level 的 18 个值）",
+    "杰斯开局处于哪个形态资料没说，这里假设开局是锤形态（没有 cannon_stance 状态）"
+   ]
+  }
+ }
+}

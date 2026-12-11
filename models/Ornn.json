@@ -1,0 +1,541 @@
+{
+ "champion": "Ornn",
+ "state": {
+  "brittle": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 3,
+   "desc": "脆弱：被定身效果命中时消耗，造成额外伤害并延长控制"
+  },
+  "masterwork": {
+   "kind": "stack",
+   "on": "self",
+   "max": 5,
+   "duration": null,
+   "desc": "Ornn 已经升级出的杰作装备件数（自己 1 件 + 友军最多 4 件）"
+  },
+  "forge_lock": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 4,
+   "desc": "开始锻造后 4 秒内不能再次锻造"
+  },
+  "pillar": {
+   "kind": "entity",
+   "duration": 4,
+   "desc": "Q 的岩浆柱，不可通过的地形；Ornn 冲锋（E）期间不会消失"
+  },
+  "bellows": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 0.75,
+   "desc": "W 前进喷火的 0.75 秒"
+  },
+  "elemental": {
+   "kind": "entity",
+   "duration": null,
+   "desc": "R 召唤的熔岩元素"
+  }
+ },
+ "abilities": {
+  "P": {
+   "name": "Living Forge",
+   "kind": "passive",
+   "inputs": {
+    "target_is_monster": "目标是野怪"
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "bonus_armor_MR_HP_pct",
+       "to": "self",
+       "amount": "0.10 + 0.04 * masterwork",
+       "desc": "所有来源的额外护甲、额外魔抗、额外生命各提高这个比例"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "if": "not forge_lock",
+     "desc": "Ornn 在野外选择锻造一件非消耗品装备",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "forge_lock"
+      },
+      {
+       "type": "special",
+       "desc": "引导 4 秒，完成时获得装备并支付金币；受到敌方英雄或防御塔的伤害会被打断"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "Ornn 到 13 级时自动升级自己的第一件可升级传说装备；14–17 级每升一级可在 600 范围内为一名友军升级一件（每名友军每局一次，要引导锻造）",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "masterwork",
+       "amount": "1"
+      },
+      {
+       "type": "special",
+       "desc": "把一件传说装备升级为杰作装备：可升级属性的金币价值合计正好增加 1000，各属性平均分配"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "brittle",
+     "do": [
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "target",
+       "distance": "短距离"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "min(lerp_level(0.10, 0.18) * t_max_hp, 250) if target_is_monster else lerp_level(0.10, 0.18) * t_max_hp"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "brittle"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "if": "brittle",
+     "desc": "Ornn 或友军的定身效果命中脆弱的敌人",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "min(lerp_level(0.10, 0.18) * t_max_hp, 250) if target_is_monster else lerp_level(0.10, 0.18) * t_max_hp"
+      },
+      {
+       "type": "special",
+       "desc": "这次控制效果的持续时间延长 30%"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "brittle"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "10%→18% 随 Ornn 等级按 1–18 级线性插值",
+    "普攻的击退被当作定身效果，所以也消耗脆弱并触发额外伤害——资料把两句分开写，没有明说",
+    "基础 10% + 每次升级 4%，5 次后共 30%，和资料给的总数一致",
+    "锻造菜单、推荐装备等界面内容未建模",
+    "普攻击退的距离资料只写了“短距离”，没有数值"
+   ]
+  },
+  "Q": {
+   "name": "Volcanic Rupture",
+   "kind": "active",
+   "max_rank": 5,
+   "cast": {
+    "targeting": "direction",
+    "range": 750,
+    "width": 130,
+    "speed": 1800,
+    "cast_time": 0.25,
+    "cost": {
+     "resource": "mana",
+     "amount": "[45, 45, 45, 45, 45]"
+    },
+    "cooldown": "[9, 8.5, 8, 7.5, 7]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_hit",
+       "amount": "[20, 45, 70, 95, 120] + 1.1 * AD"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "0.4",
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": 1.375,
+     "desc": "裂隙停下后 1.125 秒，岩浆柱升起",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "pillar",
+       "at": "裂隙终点：最大射程处，或第一个被击中的敌方英雄身后 200"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "pillar"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_at_pillar",
+       "distance": "被顶到一旁，不会穿过地形"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "岩浆柱升起时间按施法前摇 0.25 秒 + 1.125 秒计算，没算裂隙的飞行时间",
+    "被顶开的距离和时间资料没给"
+   ]
+  },
+  "W": {
+   "name": "Bellows Breath",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "target_is_monster": "目标是野怪"
+   },
+   "cast": {
+    "targeting": "direction",
+    "range": 500,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[45, 50, 55, 60, 65]"
+    },
+    "cooldown": "[12, 11.5, 11, 10.5, 10]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bellows"
+      },
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_direction",
+       "distance": "0.35 * MS * 0.75",
+       "duration": 0.75
+      },
+      {
+       "type": "status",
+       "kind": "displacement_immune",
+       "to": "self",
+       "duration": 0.75
+      },
+      {
+       "type": "lock",
+       "what": [
+        "attack",
+        "move",
+        "Q",
+        "E",
+        "R"
+       ],
+       "duration": 0.75
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "bellows",
+     "every": 0.15,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_cone",
+       "amount": "min(max([0.024, 0.026, 0.028, 0.03, 0.032] * t_max_hp, [16, 26, 36, 46, 56]), [31, 36, 41, 46, 51]) if target_is_monster else max([0.024, 0.026, 0.028, 0.03, 0.032] * t_max_hp, [16, 26, 36, 46, 56])"
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": 0.75,
+     "desc": "最后一口火焰，射程稍远（560）",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "brittle"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "Total Magic Damage": "0.75 秒内每 0.15 秒一跳，共 5 跳：每跳 2.4/2.6/2.8/3/3.2% × 5",
+    "Total Minimum/Minion Damage": "每跳最低伤害 × 5",
+    "Total Monster Damage Cap": "每跳对野怪的上限 × 5"
+   },
+   "assumptions": [
+    "射程 500 / 560 按普通火焰 / 最后一口火焰理解；数据里的半径 175 没说明含义",
+    "前进距离 = 0.75 秒内以 35% 总移速能走的距离（取自资料备注）",
+    "对小兵固定造成每跳最低伤害，没有单独区分"
+   ]
+  },
+  "E": {
+   "name": "Searing Charge",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "hit_terrain": "冲锋途中撞到了地形"
+   },
+   "cast": {
+    "targeting": "direction",
+    "range": 800,
+    "radius": 360,
+    "speed": 1600,
+    "cast_time": 0.35,
+    "cost": {
+     "resource": "mana",
+     "amount": "[35, 40, 45, 50, 55]"
+    },
+    "cooldown": "[14, 13.5, 13, 12.5, 12]"
+   },
+   "events": [
+    {
+     "when": "after",
+     "t": 0.35,
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_direction",
+       "distance": 800,
+       "speed": 1600
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.35,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_hit",
+       "amount": "[80, 125, 170, 215, 260] + 0.4 * b_armor + 0.4 * b_MR"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.35,
+     "if": "hit_terrain",
+     "desc": "撞到地形产生冲击波",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_shockwave_not_already_hit",
+       "amount": "[80, 125, 170, 215, 260] + 0.4 * b_armor + 0.4 * b_MR"
+      },
+      {
+       "type": "cc",
+       "kind": "airborne",
+       "to": "enemies_in_area",
+       "duration": 1.25
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 1.25
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "pillar"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.35,
+     "desc": "冲锋结束后",
+     "do": [
+      {
+       "type": "lock",
+       "what": [
+        "attack",
+        "Q",
+        "W",
+        "E",
+        "R"
+       ],
+       "duration": 0.5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "射程取 800、冲击波半径取 360；数据里的 650 / 150 没说明含义，未使用",
+    "伤害和撞墙的时间取决于冲锋距离，这里统一写在施法前摇 0.35 秒处",
+    "击飞和眩晕是同一段 1.25 秒，不是先后叠加",
+    "冲击波会部分摧毁敌方英雄制造的地形，未建模"
+   ]
+  },
+  "R": {
+   "name": "Call of the Forge God",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "headbutt": "再次施放的冲刺撞到了熔岩元素",
+    "first_champion": "该目标是第二程里第一个被撞到的敌方英雄"
+   },
+   "cast": {
+    "targeting": "direction",
+    "width": 340,
+    "cast_time": 0.5,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 100, 100]"
+    },
+    "cooldown": "[140, 120, 100]"
+   },
+   "events": [
+    {
+     "when": "after",
+     "t": 0.5,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "elemental",
+       "at": "目标方向的最远处，朝施法位置奔来，速度越来越快"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "elemental"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.5,
+     "limit": "once_per_target",
+     "desc": "第一程：元素穿过的敌人",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[125, 175, 225] + 0.2 * AP"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "[0.40, 0.50, 0.60]",
+       "duration": 2
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "brittle"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "elemental",
+     "window": [
+      1.25,
+      null
+     ],
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_direction"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "attack",
+        "move",
+        "Q",
+        "W",
+        "E"
+       ],
+       "duration": 0.5
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "elemental and headbutt",
+     "window": [
+      1.25,
+      null
+     ],
+     "limit": "once_per_target",
+     "desc": "第二程：元素被顶回去，沿冲刺方向奔出",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[125, 175, 225] + 0.2 * AP"
+      },
+      {
+       "type": "cc",
+       "kind": "airborne",
+       "to": "enemies_hit",
+       "duration": "1 if first_champion else 0.5"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_hit",
+       "duration": "1 if first_champion else 0.5"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "brittle"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "Total Magic Damage": "同一个敌人被两程各打中一次：单程伤害 × 2，即 250/350/450 + 40% AP"
+   },
+   "assumptions": [
+    "第一程的实际命中时间取决于元素跑过来的距离，这里只写了施法前摇 0.5 秒",
+    "数据里的范围 300、半径 3000 / 2550、速度 450 / 1250 没说明各自含义（应是冲刺距离、元素出现的距离、元素的初速和末速），未写进 cast",
+    "再次施放的窗口是“元素存在期间、1.25 秒之后”，元素存在多久资料没给",
+    "“第一个敌方英雄之后降到 0.5 秒”理解为第一个被撞到的敌方英雄以及之前的目标都是 1 秒",
+    "击飞和眩晕是同一段时间；第二程的击飞会消耗第一程挂上的脆弱（见被动），再挂上新的脆弱",
+    "再次施放的冲刺期间及之后 0.5 秒无法行动（资料备注）"
+   ]
+  }
+ }
+}

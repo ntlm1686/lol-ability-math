@@ -1,0 +1,109 @@
+{
+ "champion": "Leona",
+ "state": {
+  "sunlight": {"kind": "mark", "on": "target", "duration": 2.5, "desc": "被动的日光印记，再次命中刷新"},
+  "daybreak": {"kind": "flag", "on": "self", "duration": 6, "desc": "Q 强化的下一次普攻"},
+  "eclipse": {"kind": "buff", "on": "self", "duration": 3, "desc": "W 的防御姿态（前 3 秒）"},
+  "eclipse_ext": {"kind": "buff", "on": "self", "duration": 3, "desc": "W 爆炸命中敌人后延长的 3 秒防御姿态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Sunlight", "kind": "passive",
+   "events": [
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "set", "name": "sunlight"}
+    ]},
+    {"when": "custom", "desc": "友方英雄（不含蕾欧娜自己）的伤害性普攻或技能打中带日光印记的目标", "if": "sunlight", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(32, 151)"},
+      {"type": "state", "op": "clear", "name": "sunlight"}
+    ]}
+   ],
+   "assumptions": ["32–151 按等级 1–18 线性插值，资料没给曲线",
+                   "引爆印记的是队友而不是蕾欧娜本人，格式里没有“队友造成伤害”的触发器，用 custom 表示；这段伤害算在引爆的队友头上还是蕾欧娜头上资料没写"]
+  },
+  "Q": {
+   "name": "Shield of Daybreak", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[5, 5, 5, 5, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "daybreak"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "daybreak", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 35, 60, 85, 110] + 0.3 * AP"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1},
+      {"type": "state", "op": "clear", "name": "daybreak"}
+    ]}
+   ],
+   "assumptions": ["强化普攻的前摇固定为 0.25 秒（事件上的 t=0.25 表示这次普攻的出手时间）",
+                   "这次强化普攻不会让普攻进入冷却（相当于第二次重置普攻）以及闪避/格挡的交互，未建模"]
+  },
+  "W": {
+   "name": "Eclipse", "kind": "active", "max_rank": 5,
+   "inputs": {"enemies_hit_count": "爆炸打中的敌人数量"},
+   "cast": {"targeting": "self_area", "radius": 450, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "eclipse"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "min([8, 12, 16, 20, 24], 0.5 * dmg)", "duration": 3},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[20, 27.5, 35, 42.5, 50] + 0.2 * b_armor", "duration": 3},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[20, 27.5, 35, 42.5, 50] + 0.2 * b_MR", "duration": 3}
+    ]},
+    {"when": "expire", "state": "eclipse", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[55, 85, 115, 145, 175] + 0.4 * AP"}
+    ]},
+    {"when": "expire", "state": "eclipse", "if": "enemies_hit_count >= 1", "do": [
+      {"type": "state", "op": "set", "name": "eclipse_ext"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "min([8, 12, 16, 20, 24], 0.5 * dmg)", "duration": 3},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[20, 27.5, 35, 42.5, 50] + 0.2 * b_armor", "duration": 3},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[20, 27.5, 35, 42.5, 50] + 0.2 * b_MR", "duration": 3}
+    ]}
+   ],
+   "assumptions": ["固定减伤：每段伤害减少 8–24 点，但最多减少该段伤害的 50%；这里的 dmg 指受到的那一段伤害",
+                   "双抗加成里的“额外护甲/额外魔抗”不包含本技能自己提供的固定加成，并在持续期间实时重算",
+                   "法术护盾挡住爆炸伤害时仍然会延长防御姿态，未建模"]
+  },
+  "E": {
+   "name": "Zenith Blade", "kind": "active", "max_rank": 5,
+   "inputs": {"champions_hit": "剑光打中的敌方英雄数量"},
+   "cast": {"targeting": "direction", "range": 900, "width": 140, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[12, 10.5, 9, 7.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack"], "duration": null}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[50, 90, 130, 170, 210] + 0.4 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "champions_hit >= 1", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "最后一个被打中的敌方英雄身后 225 码（需在 3000 码内）"},
+      {"type": "cc", "kind": "root", "to": "最后一个被打中的敌方英雄", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了 0.25 秒前摇，没算飞行时间；冲刺时间资料没给",
+                   "剑光飞行期间不能移动和普攻，持续时间取决于飞行时间，所以 lock 的持续时间写 null；冲刺期间可以施放其他技能",
+                   "法术护盾会阻止冲刺，未建模"]
+  },
+  "R": {
+   "name": "Solar Flare", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 1200, "radius": 325, "inner_radius": 175, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[90, 75, 60]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "vision", "duration": 3.625, "radius": 800}
+    ]},
+    {"when": "hit", "t": 0.625, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 225, 300] + 0.8 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_ring", "strength": "0.8", "duration": 1.75},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_inner", "duration": 1.75}
+    ]}
+   ],
+   "assumptions": ["资料给了三个半径 325 / 175 / 800，没有逐一说明；这里把 325 当作伤害范围、175 当作中心眩晕范围、800 当作视野范围",
+                   "落地时间 0.625 秒按从施放开始算；资料没说明是否包含 0.25 秒前摇",
+                   "视野从落地前持续到落地后 3 秒，合计写成 0.625 + 3 = 3.625 秒"]
+  }
+ }
+}

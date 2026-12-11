@@ -1,0 +1,131 @@
+{
+ "champion": "Jax",
+ "state": {
+  "relentless": {"kind": "stack", "on": "self", "max": 8, "duration": 2.5, "desc": "被动层数，每层加攻速"},
+  "empower": {"kind": "flag", "on": "self", "duration": 10, "desc": "W 强化的下一次普攻或 Q"},
+  "evasion": {"kind": "buff", "on": "self", "duration": 2, "desc": "E 的闪避姿态"},
+  "dodged": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "本次 E 期间闪避掉的攻击数（每次 +20% 伤害，最多 5 次）"},
+  "gm_count": {"kind": "stack", "on": "self", "max": 3, "duration": 2.5, "desc": "R 被动的普攻计数（含触发强化的那一下）：资料里的“2 层后下一次普攻强化”= 计数到 3；R 主动期间计数到 2 就触发"},
+  "gm_active": {"kind": "buff", "on": "self", "duration": 8, "desc": "R 主动打中英雄后的 8 秒强化期"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Relentless Assault", "kind": "passive",
+   "inputs": {"rare_fish": "钓到的是否为稀有鱼（5% 概率）"},
+   "events": [
+    {"when": "attack_hit", "desc": "实际在攻击出手时（on-attack）叠层", "do": [
+      {"type": "state", "op": "add", "name": "relentless", "amount": "1"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "lerp_level(0.05, 0.125) * relentless", "duration": 2.5}
+    ]},
+    {"when": "custom", "desc": "脱离与英雄的战斗并在河道里站着不动 10 秒后，平均每 15 秒钓到一条鱼", "do": [
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "10 if rare_fish else 1", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "每层攻速 5%→12.5% 按 1–18 级线性插值（满 8 层 40%→100%），资料没给具体曲线",
+    "持续时间结束后每 0.25 秒掉一层，这里的状态是到时全部清除，逐层衰减未建模",
+    "钓鱼：资料原文是“获得 1 和 1 法术强度”（稀有鱼 10 和 10），前一个属性名在资料里缺失，这里只写了法术强度；钓鱼是随机事件，用了 custom"
+   ]
+  },
+  "Q": {
+   "name": "Leap Strike", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_enemy_in_range": "目标是敌人且落地时在范围内"},
+   "cast": {"targeting": "unit", "range": 700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"}
+    ]},
+    {"when": "hit", "t": 0, "if": "target_is_enemy_in_range", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[65, 105, 145, 185, 225] + 1.0 * bAD"}
+    ]}
+   ],
+   "assumptions": [
+    "法力消耗用当前版本的 50，百科数据是 65",
+    "冲刺耗时资料没给，命中时间记为 0",
+    "目标可以是友军或守卫（只位移不造成伤害）；W 的强化伤害写在 W 的事件里；冲刺期间可以施放其他技能，未建模"
+   ]
+  },
+  "W": {
+   "name": "Empower", "kind": "active", "max_rank": 5,
+   "inputs": {"is_leap_strike": "这次技能命中是否为 Q（Leap Strike）打中敌人"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[7, 6, 5, 4, 3]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "empower"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 10},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "empower", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 85, 120, 155, 190] + 0.6 * AP"},
+      {"type": "state", "op": "clear", "name": "empower"}
+    ]},
+    {"when": "ability_hit", "if": "empower and is_leap_strike", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 85, 120, 155, 190] + 0.6 * AP"},
+      {"type": "state", "op": "clear", "name": "empower"}
+    ]}
+   ],
+   "assumptions": ["+50 攻击距离只对用普攻打出强化的那一下有效，这里写成强化存在期间的加成", "对建筑伤害减半、强化普攻前摇不可取消，未建模"]
+  },
+  "E": {
+   "name": "Counter Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 375, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[17, 15, 13, 11, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "evasion"},
+      {"type": "state", "op": "clear", "name": "dodged"},
+      {"type": "status", "kind": "dodge", "to": "self", "duration": 2, "desc": "闪避所有非防御塔的普攻"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "0.25", "duration": 2, "desc": "只减免英雄的范围技能伤害"}
+    ]},
+    {"when": "custom", "desc": "姿态期间闪避掉一次普攻", "if": "evasion", "do": [
+      {"type": "state", "op": "add", "name": "dodged", "amount": "1"}
+    ]},
+    {"when": "recast", "if": "evasion", "window": [1, 2], "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([40, 70, 100, 130, 160] + 0.7 * AP + 0.035 * t_max_hp) * (1 + 0.2 * dodged)"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1},
+      {"type": "state", "op": "clear", "name": "evasion"}
+    ]},
+    {"when": "expire", "state": "evasion", "desc": "2 秒到时自动释放", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([40, 70, 100, 130, 160] + 0.7 * AP + 0.035 * t_max_hp) * (1 + 0.2 * dodged)"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "闪避 5 次时伤害 +100%，即最小伤害 × 2 = 80/140/200/260/320 + 140% AP + 7% 目标最大生命值"},
+   "assumptions": ["“闪避了一次攻击”词表里没有对应触发，用了 custom；能触发攻击特效的技能被闪避也算次数", "施法时间资料没给，记为 0"]
+  },
+  "R": {
+   "name": "Grandmaster-at-Arms", "kind": "active", "max_rank": 3,
+   "inputs": {"champions_hit": "灯笼一挥打中的敌方英雄数"},
+   "cast": {"targeting": "self_area", "radius": 375, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 100, 90]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "gm_count", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "gm_count >= (2 if gm_active else 3)", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[75, 130, 185] + 0.6 * AP"},
+      {"type": "state", "op": "clear", "name": "gm_count"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[100, 175, 250] + 1.0 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "champions_hit >= 1", "do": [
+      {"type": "state", "op": "set", "name": "gm_active"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[25, 50, 75] + 0.4 * bAD + (champions_hit - 1) * ([20, 25, 30] + 0.1 * bAD)", "duration": 8},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "0.6 * ([25, 50, 75] + 0.4 * bAD + (champions_hit - 1) * ([20, 25, 30] + 0.1 * bAD))", "duration": 8}
+    ]}
+   ],
+   "derived": {
+    "Bonus Magic Resistance": "护甲加成的 60%：0.6 × (25/50/75 + 40% 额外AD) = 15/30/45 + 24% 额外AD",
+    "Bonus Magic Resistance per Champion Hit": "每多一个英雄的护甲加成的 60%：0.6 × (20/25/30 + 10% 额外AD) = 12/15/18 + 6% 额外AD"
+   },
+   "assumptions": [
+    "被动计数用 gm_count 表示：先 +1 再判断，普通情况下第 3 下触发（即资料说的 2 层后的下一次普攻），R 主动期间第 2 下触发（即 1 层就触发）",
+    "强化普攻对建筑伤害减半、前摇不可取消，未建模；8 秒期间体型增大 10%，未建模",
+    "施法期间可以移动"
+   ]
+  }
+ }
+}

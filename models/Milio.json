@@ -1,0 +1,133 @@
+{
+ "champion": "Milio",
+ "state": {
+  "fired_up": {"kind": "buff", "on": "ally", "duration": 4, "desc": "Fired Up! 附魔：下一次普攻或技能命中附带额外伤害和灼烧"},
+  "burn": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "Fired Up! 的灼烧"},
+  "fuemigo": {"kind": "entity", "duration": 6, "desc": "W 召唤的小火堆，跟随最近的友方英雄"},
+  "fuemigo_fired_up_cd": {"kind": "timer", "duration": 3, "desc": "小火堆再次给予 Fired Up! 的间隔"},
+  "warm_hugs": {"kind": "stack", "on": "ally", "max": 2, "duration": 2.5, "desc": "E 的效果层数，最多叠 2 次"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Fired Up!", "kind": "passive",
+   "inputs": {"ally_AD": "带附魔的那个友军（或米利欧自己）的攻击力"},
+   "events": [
+    {"when": "attack_hit", "if": "fired_up", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "by_level([[1, 0.07], [6, 0.11], [11, 0.15]]) * ally_AD"},
+      {"type": "state", "op": "set", "name": "burn"},
+      {"type": "state", "op": "clear", "name": "fired_up"}
+    ]},
+    {"when": "ability_hit", "if": "fired_up", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "by_level([[1, 0.07], [6, 0.11], [11, 0.15]]) * ally_AD"},
+      {"type": "state", "op": "set", "name": "burn"},
+      {"type": "state", "op": "clear", "name": "fired_up"}
+    ]},
+    {"when": "tick", "state": "burn", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(10, 50) + 0.2 * AP) / 6", "no_proc": true}
+    ]}
+   ],
+   "assumptions": [
+    "附魔由 W/E/R 命中友军或自己时给予，写在各技能的事件里；这里的 attack_hit / ability_hit 指带附魔者（可能是友军）的攻击或技能命中",
+    "7%/11%/15% 随等级变化的分界点资料没给，暂按 1/6/11 级填写",
+    "灼烧 10→50 按 1–18 级线性插值，1.5 秒内每 0.25 秒一跳共 6 跳（资料：每跳 1.67→8.33 + 3.33% AP）",
+    "灼烧是否触发其他伤害特效资料没说，按不触发处理"
+   ]
+  },
+  "Q": {
+   "name": "Ultra Mega Fire Kick", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "火球或爆炸至少命中一名英雄（1/0）"},
+   "cast": {"targeting": "direction", "width": 120, "speed": 1200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["Q", "W", "E", "R"], "duration": 0.25}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "vision", "duration": null},
+      {"type": "move", "kind": "knockback", "who": "first_hit", "duration": 1},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 1},
+      {"type": "special", "desc": "火球从首个目标处沿原方向再弹一次，短暂延迟后爆炸；首个目标不是英雄时击退更远、爆炸范围更大"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 140, 200, 260, 320] + 1.2 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60] + 0.05 * AP / 100", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hit_champion", "limit": "once_per_cast", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "0.5 * [50, 55, 60, 65, 70]"}
+    ]}
+   ],
+   "assumptions": [
+    "击退和眩晕合计持续 1 秒（资料：over 1 second）；击退距离资料没给",
+    "爆炸前的“短暂延迟”资料没给数值，这里把爆炸和首次命中写在同一时间点，且只算了 0.25 秒踢球延迟，没算火球飞行时间",
+    "射程资料没给；半径 100 / 250 / 275 / 190 四个数没说明用途，未写入",
+    "视野持续时间资料没给"
+   ]
+  },
+  "W": {
+   "name": "Cozy Campfire", "kind": "active", "max_rank": 5,
+   "inputs": {"ally_base_range": "受益友军的基础攻击距离"},
+   "cast": {"targeting": "location", "range": 650, "radius": 415, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[90, 100, 110, 120, 130]"}, "cooldown": "[29, 27, 25, 23, 21]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "fuemigo", "at": "target_location_or_ally"},
+      {"type": "state", "op": "set", "name": "fuemigo"},
+      {"type": "vision", "duration": 6},
+      {"type": "buff", "stat": "attack_range", "to": "allies_in_area", "amount": "[0.10, 0.125, 0.15, 0.175, 0.20] * ally_base_range", "duration": 6},
+      {"type": "state", "op": "set", "name": "fired_up"},
+      {"type": "state", "op": "set", "name": "fuemigo_fired_up_cd"}
+    ]},
+    {"when": "tick", "state": "fuemigo", "every": 0.264, "do": [
+      {"type": "heal", "to": "allies_in_area", "amount": "[2.8, 3.6, 4.4, 5.2, 6] + 0.006 * AP"}
+    ]},
+    {"when": "expire", "state": "fuemigo_fired_up_cd", "if": "fuemigo", "do": [
+      {"type": "state", "op": "set", "name": "fired_up"},
+      {"type": "state", "op": "set", "name": "fuemigo_fired_up_cd"}
+    ]},
+    {"when": "recast", "if": "fuemigo", "window": [0.5, 6], "do": [
+      {"type": "special", "desc": "命令小火堆改为跟随目标友方英雄（保持在 150 距离内）"},
+      {"type": "lock", "what": ["W"], "duration": 0.5}
+    ]}
+   ],
+   "derived": {"Total Heal": "每跳回复 × 25 跳：70/90/110/130/150 + 15% AP"},
+   "assumptions": [
+    "总回复对应 25 跳（70 ÷ 2.8），但 6 秒 ÷ 0.264 秒只有约 22.7 跳，资料自身不一致；事件按资料的 0.264 秒间隔写",
+    "也可以对友方英雄施放，资料的射程 650 / 3000 没说明区别，取 650；单位施放有 175 的容错半径",
+    "攻击距离加成在整个持续时间内保留，即使离开范围（见 notes）",
+    "小火堆“召唤时可给予 Fired Up!，之后至多每 3 秒一次”按每 3 秒给一次处理",
+    "小火堆落地时间只算了施法前摇 0.25 秒"
+   ]
+  },
+  "E": {
+   "name": "Warm Hugs", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 650, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[0.5, 0.5, 0.5, 0.5, 0.5]",
+            "charges": {"max": 2, "recharge": "[17, 16, 15, 14, 13]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "ally", "amount": "[45, 75, 105, 135, 165] + 0.45 * AP", "duration": 2.5},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "[0.12, 0.14, 0.16, 0.18, 0.20]", "duration": 2.5},
+      {"type": "state", "op": "add", "name": "warm_hugs", "amount": "1"},
+      {"type": "state", "op": "set", "name": "fired_up"}
+    ]}
+   ],
+   "assumptions": [
+    "目标可以是自己或友方英雄；效果可叠 2 次，用 warm_hugs 层数表示，护盾和移速各算各的",
+    "MS_pct 表示百分比移速；175 的容错半径未写入"
+   ]
+  },
+  "R": {
+   "name": "Breath of Life", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[160, 145, 130]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "heal", "to": "allies_in_area", "amount": "[150, 250, 350] + 0.5 * AP"},
+      {"type": "special", "desc": "净化自己和范围内友方英雄身上除击飞以外的控制效果"},
+      {"type": "buff", "stat": "tenacity", "to": "allies_in_area", "amount": "0.65", "duration": 3},
+      {"type": "state", "op": "set", "name": "fired_up"},
+      {"type": "lock", "what": ["Q", "W", "E"], "duration": 0.75}
+    ]}
+   ],
+   "assumptions": ["allies_in_area 包含米利欧自己；被禁止施法的控制影响时无法施放，未建模"]
+  }
+ }
+}

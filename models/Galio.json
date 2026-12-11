@@ -1,0 +1,133 @@
+{
+ "champion": "Galio",
+ "state": {
+  "smash_ready": {"kind": "flag", "on": "self", "duration": null, "desc": "被动就绪：下一次普攻是强化的"},
+  "smash_cd": {"kind": "timer", "on": "self", "duration": 5, "desc": "被动冷却 5 秒"},
+  "tornado": {"kind": "entity", "duration": 2, "desc": "Q 两道风汇合后形成的龙卷风"},
+  "bulwark_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "W 被动护盾的恢复计时：12/10/8 秒（按等级）没受到伤害后恢复"},
+  "durand": {"kind": "buff", "on": "self", "duration": 2, "desc": "W 蓄力中（最多 2 秒）"},
+  "entrance": {"kind": "timer", "on": "self", "duration": 2.75, "desc": "R 的引导全过程"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Colossal Smash", "kind": "passive",
+   "inputs": {"hit_champion_or_epic": "这次技能至少命中一个敌方英雄或史诗野怪"},
+   "events": [
+    {"when": "expire", "state": "smash_cd", "do": [
+      {"type": "state", "op": "set", "name": "smash_ready"}
+    ]},
+    {"when": "attack_hit", "if": "smash_ready", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "lerp_level(15, 115) + 1.0 * AD + 0.45 * AP + 0.6 * b_MR", "radius": 250},
+      {"type": "state", "op": "clear", "name": "smash_ready"},
+      {"type": "state", "op": "set", "name": "smash_cd"}
+    ]},
+    {"when": "ability_hit", "if": "hit_champion_or_epic", "limit": "once_per_cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "3"}
+    ]}
+   ],
+   "assumptions": ["15→115 按 1–18 级线性插值", "这次强化普攻的伤害整个换成上面的魔法伤害（资料写“modified magic damage”），打在目标和它周围 250 码内的敌人身上", "强化普攻有 40% 额外攻速、前摇不可取消，未写入事件", "AD 部分可以暴击，暴击伤害 175% + 40%，未建模"]
+  },
+  "Q": {
+   "name": "Winds of War", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 825, "radius": 150, "width": 120, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 105, 140, 175, 210] + 0.7 * AP"},
+      {"type": "spawn", "entity": "tornado", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "tornado"}
+    ]},
+    {"when": "tick", "state": "tornado", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "(0.025 + 0.01 * AP / 100) * t_max_hp"}
+    ]}
+   ],
+   "assumptions": ["消耗用当前版本的 60/65/70/75/80，百科数据是 70/75/80/85/90", "两道风从加里奥两侧 250 码处弧线飞向目标点，同一个敌人被两道风都打中是否受两次伤害资料没说，这里只算一次", "风的飞行时间没算，龙卷风写成施法结束就出现；只有一道风到达时不会形成龙卷风", "龙卷风 2 秒共 4 跳，合计 10%（+4% 每 100 AP）最大生命；对野怪每跳上限 150 未建模"]
+  },
+  "W": {
+   "name": "Shield of Durand", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "蓄力了多少秒（0–2）"},
+   "cast": {"targeting": "self_area", "radius": "175–350（随蓄力时间）", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[18, 17, 16, 15, 14]"},
+   "events": [
+    {"when": "expire", "state": "bulwark_cd", "desc": "12/10/8 秒（按等级）没受到伤害", "do": [
+      {"type": "shield", "to": "self", "amount": "[0.075, 0.09, 0.105, 0.12, 0.135] * HP", "desc": "只吸收魔法伤害"}
+    ]},
+    {"when": "damage_taken", "do": [
+      {"type": "state", "op": "set", "name": "bulwark_cd"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "durand"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "-0.15", "duration": 2},
+      {"type": "lock", "what": ["attack", "Q", "E", "R"], "duration": 2},
+      {"type": "status", "kind": "magic_damage_reduction", "to": "self", "amount": "[0.25, 0.30, 0.35, 0.40, 0.45] + 0.04 * AP / 100 + 0.08 * b_MR / 100 + 0.01 * bHP / 100", "duration": 2},
+      {"type": "status", "kind": "physical_damage_reduction", "to": "self", "amount": "[0.125, 0.15, 0.175, 0.20, 0.225] + 0.015 * AP / 100 + 0.04 * b_MR / 100 + 0.005 * bHP / 100", "duration": 2}
+    ]},
+    {"when": "recast", "if": "durand", "window": [0, 2], "do": [
+      {"type": "state", "op": "clear", "name": "durand"},
+      {"type": "status", "kind": "magic_damage_reduction", "to": "self", "amount": "[0.25, 0.30, 0.35, 0.40, 0.45] + 0.04 * AP / 100 + 0.08 * b_MR / 100 + 0.01 * bHP / 100", "duration": 2},
+      {"type": "status", "kind": "physical_damage_reduction", "to": "self", "amount": "[0.125, 0.15, 0.175, 0.20, 0.225] + 0.015 * AP / 100 + 0.04 * b_MR / 100 + 0.005 * bHP / 100", "duration": 2},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([20, 30, 40, 50, 60] + 0.3 * AP) * (1 + 2 * min(charge_time, 1.25) / 1.25)"},
+      {"type": "cc", "kind": "taunt", "to": "enemies_in_area", "duration": "0.5 + min(charge_time, 1.25) / 1.25"},
+      {"type": "special", "desc": "短暂延迟后把被嘲讽者的移速固定为 60，持续时间比嘲讽略长"},
+      {"type": "lock", "what": ["attack", "Q", "E", "R"], "duration": 0.4}
+    ]},
+    {"when": "expire", "state": "durand", "desc": "2 秒到时或被打断时自动释放，效果同再次施放", "do": [
+      {"type": "status", "kind": "magic_damage_reduction", "to": "self", "amount": "[0.25, 0.30, 0.35, 0.40, 0.45] + 0.04 * AP / 100 + 0.08 * b_MR / 100 + 0.01 * bHP / 100", "duration": 2},
+      {"type": "status", "kind": "physical_damage_reduction", "to": "self", "amount": "[0.125, 0.15, 0.175, 0.20, 0.225] + 0.015 * AP / 100 + 0.04 * b_MR / 100 + 0.005 * bHP / 100", "duration": 2},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([20, 30, 40, 50, 60] + 0.3 * AP) * (1 + 2 * min(charge_time, 1.25) / 1.25)"},
+      {"type": "cc", "kind": "taunt", "to": "enemies_in_area", "duration": "0.5 + min(charge_time, 1.25) / 1.25"},
+      {"type": "special", "desc": "短暂延迟后把被嘲讽者的移速固定为 60，持续时间比嘲讽略长"},
+      {"type": "lock", "what": ["attack", "Q", "E", "R"], "duration": 0.4}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "最小伤害 × 300%（蓄满 1.25 秒时 +200%），即 60/90/120/150/180 + 90% AP"},
+   "assumptions": ["被动护盾恢复所需的 12/10/8 秒随等级变化，等级分界资料没给，bulwark_cd 的时长因此留空", "伤害 +0%→200% 和嘲讽 0.5→1.5 秒按蓄力时间在前 1.25 秒内线性增长", "伤害和嘲讽只对范围内的敌方英雄生效", "蓄力时可以移动但自身减速 15%，不能普攻和放其他技能；再次施放后 0.4 秒内不能普攻和施法（取自资料备注）", "物理减伤是魔法减伤的一半，资料单独给了数值，这里照写"]
+  },
+  "E": {
+   "name": "Justice Punch", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 650, "width": 400, "speed": 2300, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "反方向后撤一步", "distance": 250, "duration": 0.4},
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "R"], "duration": 0.4}
+    ]},
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 2300, "desc": "撞到敌方英雄或地形就停下"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[90, 130, 170, 210, 250] + 0.9 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 0.75},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 0.75}
+    ]}
+   ],
+   "derived": {"Non-Champion Damage": "对非英雄单位伤害 × 80%，即 72/104/136/168/200 + 72% AP"},
+   "assumptions": ["资料给了两个距离 250/650：650 是冲刺距离，250 按后撤距离理解", "命中时间只算 0.4 秒后撤，没算向前冲刺的时间"]
+  },
+  "R": {
+   "name": "Hero's Entrance", "kind": "channel", "max_rank": 3,
+   "inputs": {"w_shield": "W 被动魔法护盾的数值（按 W 等级：7.5–13.5% 最大生命）"},
+   "cast": {"targeting": "unit", "range": "[4000, 4750, 5500]", "radius": 650, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[180, 160, 140]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "entrance"},
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "E"], "duration": 2.75},
+      {"type": "shield", "to": "self", "amount": "w_shield", "desc": "重置自己的 W 被动魔法护盾"},
+      {"type": "shield", "to": "allies_in_area", "amount": "w_shield", "duration": 5, "desc": "落点范围内的友方英雄获得同样的魔法护盾"}
+    ]},
+    {"when": "after", "t": 1.25, "do": [
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 1.5},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 1}
+    ]},
+    {"when": "after", "t": 2.05, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "施放时目标友方英雄所在的位置", "duration": 0.2}
+    ]},
+    {"when": "hit", "t": 2.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.7 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 100, "duration": 0.75},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": ["目标是友方英雄，落点是施放瞬间他所在的位置", "时间轴：引导 1.25 秒 → 腾空 0.8 秒 → 0.2 秒冲到落点（施放后 2.25 秒落地）→ 原地停 0.5 秒，合计 2.75 秒", "不可选中从 1.25 秒持续到落地共 1 秒；免控持续到引导结束共 1.5 秒", "给友军的护盾数值来自 W 的等级，R 里没法按 W 等级索引，所以用输入 w_shield"]
+  }
+ }
+}

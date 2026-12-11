@@ -1,0 +1,169 @@
+{
+ "champion": "Elise",
+ "state": {
+  "spider_form": {"kind": "flag", "on": "self", "duration": null, "desc": "处于蜘蛛形态（否则是人形态）"},
+  "spiderlings": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "储存/存活的小蜘蛛数量，上限随 R 等级 2/3/4/5"},
+  "volatile": {"kind": "entity", "duration": 3, "desc": "W 召唤的自爆蜘蛛，不可被选中"},
+  "cocoon_stun": {"kind": "timer", "on": "target", "duration": null, "desc": "E 的眩晕；数值=眩晕秒数，随技能等级"},
+  "skittering": {"kind": "buff", "on": "self", "duration": 3, "desc": "蜘蛛形态 W 的攻速加成"},
+  "rappel": {"kind": "timer", "on": "self", "duration": 1.95, "desc": "蜘蛛形态 E 升空后消失在空中的阶段，最多 1.95 秒"},
+  "rappel_bonus": {"kind": "buff", "on": "self", "duration": 5, "desc": "盘丝落地后被动加成提高的比例（数值=提高的比例）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Spider Queen", "kind": "passive",
+   "events": [
+    {"when": "ability_hit", "if": "spider_form", "limit": "once_per_cast", "do": [
+      {"type": "spawn", "entity": "spiderling", "at": "伊莉丝身边"},
+      {"type": "state", "op": "add", "name": "spiderlings", "amount": "1"}
+    ]}
+   ],
+   "assumptions": ["被动的数值都随 R 的等级变化，所以人形态存小蜘蛛（上限 2/3/4/5）和蜘蛛形态普攻附加伤害、回血这几个事件写在 R 里，这里只留蜘蛛形态下技能命中直接生成小蜘蛛", "小蜘蛛本身的属性和攻击（资料指向宠物页面）未建模", "蜘蛛形态效果对建筑无效"]
+  },
+  "Q": {
+   "name": "Neurotoxin", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是野怪"},
+   "cast": {"targeting": "unit", "range": 575, "speed": 2200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 85, 90, 95, 100]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not spider_form", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[40, 70, 100, 130, 160] + (min((0.04 + 0.03 * AP / 100) * t_cur_hp, [75, 100, 125, 150, 175]) if target_is_monster else (0.04 + 0.03 * AP / 100) * t_cur_hp)"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算施法前摇，没算飞行时间", "施法期间目标不可选中/死亡/超距会取消且不进冷却"]
+  },
+  "Q2": {
+   "name": "Venomous Bite", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是野怪"},
+   "cast": {"targeting": "unit", "range": 475, "speed": 1150, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "if": "spider_form", "do": [
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 0.528},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"},
+      {"type": "move", "kind": "dash", "who": "附近的小蜘蛛和自爆蜘蛛", "to": "target"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "spider_form", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 80, 110, 140, 170] + (min((0.08 + 0.03 * AP / 100) * t_missing_hp, [75, 100, 125, 150, 175]) if target_is_monster else (0.08 + 0.03 * AP / 100) * t_missing_hp)"},
+      {"type": "special", "desc": "这次伤害附带攻击特效（on-hit）"}
+    ]}
+   ],
+   "assumptions": ["蜘蛛形态技能没有法力消耗（资料消耗为空）", "目标已在普攻距离内时伊莉丝不会冲刺", "冲刺被打断，伤害仍在施法时间后结算"]
+  },
+  "W": {
+   "name": "Volatile Spiderling", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 950, "radius": 275, "cast_time": 0.125,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "cast", "if": "not spider_form", "do": [
+      {"type": "spawn", "entity": "volatile", "at": "伊莉丝身边，向目标地点爬行"},
+      {"type": "state", "op": "set", "name": "volatile"},
+      {"type": "special", "desc": "自爆蜘蛛发现附近目标后延迟 0.75 秒爬向它；没发现就先爬到目标地点再搜索（此时无延迟）；离目标越近移速越快；到达前优先最近的敌人，到达后优先英雄"}
+    ]},
+    {"when": "hit", "if": "volatile", "desc": "自爆蜘蛛碰到敌人时立即爆炸，时间取决于距离", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 100, 140, 180, 220] + 0.75 * AP"},
+      {"type": "state", "op": "clear", "name": "volatile"}
+    ]},
+    {"when": "expire", "state": "volatile", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 100, 140, 180, 220] + 0.75 * AP"}
+    ]}
+   ],
+   "assumptions": ["蜘蛛每 0.264 秒检查一次附近目标，所以实际爆炸可能略晚", "3 秒寿命从召唤出来算起"]
+  },
+  "W2": {
+   "name": "Skittering Frenzy", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "spiderlings", "amount": "[0.05, 0.10, 0.15, 0.20, 0.25]"}
+    ]},
+    {"when": "cast", "if": "spider_form", "do": [
+      {"type": "state", "op": "set", "name": "skittering"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.60, 0.75, 0.90, 1.05, 1.20]", "duration": 3},
+      {"type": "buff", "stat": "AS", "to": "spiderlings", "amount": "[0.60, 0.75, 0.90, 1.05, 1.20]", "duration": 3},
+      {"type": "attack_reset"}
+    ]}
+   ],
+   "assumptions": ["冷却 6 秒取自百科（当前版本数据只有人形态 W 的 12 秒）", "切回人形态时立即失去攻速加成（写在 R 的再次施放里）"]
+  },
+  "E": {
+   "name": "Cocoon", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1100, "width": 110, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not spider_form", "do": [
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": "[1.6, 1.8, 2, 2.2, 2.4]"},
+      {"type": "state", "op": "set", "name": "cocoon_stun", "amount": "[1.6, 1.8, 2, 2.2, 2.4]"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": "[1.6, 1.8, 2, 2.2, 2.4]"}
+    ]}
+   ],
+   "assumptions": ["眩晕时长随技能等级变化，除了写在 cc 的 duration 里，也写进计时器 cocoon_stun 的 amount（数值=秒数）", "命中时间只算施法前摇，没算飞行时间", "不造成伤害"]
+  },
+  "E2": {
+   "name": "Rappel", "kind": "active", "max_rank": 5,
+   "inputs": {"has_target": "再次施放时点了一个范围内的敌方单位"},
+   "cast": {"targeting": "location", "range": 825, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[22, 21, 20, 19, 18]"},
+   "events": [
+    {"when": "cast", "if": "spider_form", "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.6},
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "R"], "duration": 0.6}
+    ]},
+    {"when": "after", "t": 0.6, "if": "spider_form", "do": [
+      {"type": "state", "op": "set", "name": "rappel"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 1.95},
+      {"type": "vision", "duration": 1.95, "radius": 900}
+    ]},
+    {"when": "recast", "if": "rappel and has_target", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "目标身后", "duration": 0.4},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.4},
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "R"], "duration": 0.4},
+      {"type": "state", "op": "set", "name": "rappel_bonus", "amount": "[0.40, 0.55, 0.70, 0.85, 1.00]"},
+      {"type": "state", "op": "clear", "name": "rappel"}
+    ]},
+    {"when": "recast", "if": "rappel and not has_target", "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.4},
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "R"], "duration": 0.4},
+      {"type": "state", "op": "set", "name": "rappel_bonus", "amount": "[0.40, 0.55, 0.70, 0.85, 1.00]"},
+      {"type": "state", "op": "clear", "name": "rappel"}
+    ]},
+    {"when": "expire", "state": "rappel", "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.4},
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "R"], "duration": 0.4},
+      {"type": "state", "op": "set", "name": "rappel_bonus", "amount": "[0.40, 0.55, 0.70, 0.85, 1.00]"}
+    ]}
+   ],
+   "assumptions": ["冷却 22/21/20/19/18 取自百科（当前版本数据只有人形态 E）", "对敌方单位可立即再次施放；不选目标的原地降落要等一小段延迟，资料没给具体数值", "小蜘蛛跟着一起升空和落地", "资料给了两个范围 825/900，825 是选目标的范围，900 是视野半径", "落地 0.4 秒结束后才开始 5 秒的被动加成，这里写成再次施放时就开始"]
+  },
+  "R": {
+   "name": "Spider Form / Human Form", "kind": "toggle", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0]"}, "cooldown": "[3, 3, 3, 3]"},
+   "events": [
+    {"when": "ability_hit", "if": "not spider_form and spiderlings < [2, 3, 4, 5]", "limit": "once_per_cast", "do": [
+      {"type": "state", "op": "add", "name": "spiderlings", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "游戏开始或重生", "do": [
+      {"type": "state", "op": "set", "name": "spiderlings", "amount": "[2, 3, 4, 5]"}
+    ]},
+    {"when": "attack_hit", "if": "spider_form", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([12, 22, 32, 42] + 0.15 * AP) * (1 + rappel_bonus)"},
+      {"type": "heal", "to": "self", "amount": "([6, 8, 10, 12] + 0.08 * AP) * (1 + rappel_bonus)"}
+    ]},
+    {"when": "cast", "if": "not spider_form", "do": [
+      {"type": "state", "op": "set", "name": "spider_form"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "25"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "125 - 550"},
+      {"type": "spawn", "entity": "spiderling", "at": "伊莉丝身边（放出全部储存的小蜘蛛并回满生命）"}
+    ]},
+    {"when": "recast", "if": "spider_form", "do": [
+      {"type": "state", "op": "clear", "name": "spider_form"},
+      {"type": "state", "op": "clear", "name": "skittering"},
+      {"type": "special", "desc": "变回远程普攻（射程 550）、移速加成消失，并收回所有存活的小蜘蛛"}
+    ]}
+   ],
+   "assumptions": ["R 开局自带 1 级，6/11/16 级可再升，共 4 级；被动加成（小蜘蛛上限、蜘蛛形态普攻伤害和回血）按 R 等级索引", "盘丝落地后的加成按“附加伤害和回血都乘以 1+比例”处理", "蜘蛛形态普攻距离 125：写成在基础 550 上的变化量", "两个形态的变身冷却各自独立计算", "移速 +25 是固定值不是百分比"]
+  }
+ }
+}

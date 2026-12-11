@@ -1,0 +1,108 @@
+{
+ "champion": "XinZhao",
+ "state": {
+  "determination": {"kind": "stack", "on": "self", "max": 3, "duration": null, "desc": "果决层数，第三层时全部消耗"},
+  "talon": {"kind": "stack", "on": "self", "max": 3, "duration": 5, "desc": "Q 剩余的强化普攻次数，每次强化普攻刷新 5 秒"},
+  "challenged": {"kind": "mark", "on": "target", "duration": 3, "desc": "被挑战的目标（期间被显形，不会被 R 击退）"},
+  "e_attack_speed": {"kind": "buff", "on": "self", "duration": 5, "desc": "E 之后的攻速加成"},
+  "crescent_guard": {"kind": "buff", "on": "self", "duration": 4, "desc": "R 之后对远处敌方英雄免疫伤害"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Determination", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "determination", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "determination", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "by_level([[1, 0.15], [6, 0.30], [11, 0.45], [16, 0.60]]) * AD"},
+      {"type": "heal", "to": "self", "amount": "by_level([[1, 0.03], [7, 0.035], [13, 0.04]]) * HP + 0.65 * AP"},
+      {"type": "state", "op": "clear", "name": "determination"}
+    ]}
+   ],
+   "assumptions": ["资料只写 15%/30%/45%/60% 和 3%/3.5%/4% 随等级变化，1/6/11/16 级和 1/7/13 级这些分界点是我补的", "实际上额外伤害和治疗各有一套独立的层数（伤害在出手时消耗，治疗在命中时消耗），这里合并成一套", "W 的每一段打中至少一个敌人也会加一层，写在 W 的事件里"]
+  },
+  "Q": {
+   "name": "Three Talon Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[7, 6.5, 6, 5.5, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "talon", "amount": "3"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "talon == 1", "desc": "第三下", "do": [
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": 0.75}
+    ]},
+    {"when": "attack_hit", "if": "talon >= 1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[20, 35, 50, 65, 80] + 0.4 * bAD"},
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "1"},
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "1"},
+      {"type": "cooldown", "op": "reduce", "ability": "R", "amount": "1"},
+      {"type": "state", "op": "add", "name": "talon", "amount": "-1"}
+    ]}
+   ],
+   "derived": {"Total Bonus Physical Damage": "单次额外伤害 × 3 下，即 60/105/150/195/240 + 120% 额外AD"},
+   "assumptions": ["额外伤害受暴击加成影响，未建模", "强化普攻的前摇不可取消，未建模"]
+  },
+  "W": {
+   "name": "Wind Becomes Lightning", "kind": "active", "max_rank": 5,
+   "inputs": {"slash_hits": "第一段横扫打中的敌人数", "thrust_hits": "第二段突刺打中的敌人数", "lifesteal": "赵信的生命偷取比例（0–1）"},
+   "cast": {"targeting": "direction", "radius": 275, "inner_radius": 125, "angle": 160, "width": 80, "speed": 6250, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "cast", "desc": "第一段横扫在施法开始时立即打出", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[30, 40, 50, 60, 70] + 0.3 * AD"},
+      {"type": "heal", "to": "self", "amount": "0.333 * lifesteal * ([30, 40, 50, 60, 70] + 0.3 * AD)"},
+      {"type": "state", "op": "add", "name": "determination", "amount": "1 if slash_hits >= 1 else 0"}
+    ]},
+    {"when": "hit", "t": 0.5, "desc": "第二段突刺", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([50, 85, 120, 155, 190] + 0.9 * AD + 0.65 * AP) * (1 + 0.333 * crit)"},
+      {"type": "heal", "to": "self", "amount": "0.333 * lifesteal * ([50, 85, 120, 155, 190] + 0.9 * AD + 0.65 * AP) * (1 + 0.333 * crit)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.5", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "challenged"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 3},
+      {"type": "state", "op": "add", "name": "determination", "amount": "1 if thrust_hits >= 1 else 0"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "横扫 + 突刺：30+50 / 40+85 / … = 80/125/170/215/260，30% + 90% = 120% AD，再加 65% AP"},
+   "assumptions": ["法力消耗用当前版本的 60/60/60/60/60，百科写的是 60/55/50/45/40", "突刺伤害随暴击率提高 0%→33.3%，按暴击率线性是我补的（crit 取 0–1）", "回复量资料写的是“伤害的 33.3% 生命偷取”，这里用减免前伤害近似，实际应按减免后伤害", "对小兵伤害为 50%→100%（随等级）未建模", "突刺的射程资料没给数值；275/160° 是横扫的扇形，125 是身边的圆，80 是突刺宽度", "施放后 0.2 秒起，Q、E 攻速、R 的持续时间会按施法时间顺延，未建模", "挑战标记只对英雄和野怪生效"]
+  },
+  "E": {
+   "name": "Audacious Charge", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 650, "range_vs_challenged": 1100, "radius": 250, "speed": 2500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[11, 11, 11, 11, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 2500}
+    ]},
+    {"when": "hit", "t": 0, "desc": "冲到目标身边时", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 75, 100, 125, 150] + 0.6 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 0.5},
+      {"type": "state", "op": "set", "name": "challenged"},
+      {"type": "state", "op": "set", "name": "e_attack_speed"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 5}
+    ]}
+   ],
+   "assumptions": ["法力消耗用当前版本的 60，百科写的是 50", "命中时间没算冲刺飞行时间", "对被挑战的目标射程提高到 1100，写在 cast.range_vs_challenged 里", "冲刺途中可以施放 Q 和 R，未建模", "E 命中的英雄被挑战（R 的被动）这里直接写在 E 的事件里"]
+  },
+  "R": {
+   "name": "Crescent Guard", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 500, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "attack_hit", "desc": "被动：最后被普攻打中的敌方英雄被挑战", "do": [
+      {"type": "state", "op": "set", "name": "challenged"}
+    ]},
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[75, 175, 275] + 1.0 * bAD + 1.1 * AP + 0.15 * t_cur_hp"},
+      {"type": "move", "kind": "knockback", "who": "未被挑战的被命中敌人", "distance": 700, "duration": 0.75},
+      {"type": "cc", "kind": "stun", "to": "未被挑战的被命中敌人", "duration": 0.75},
+      {"type": "state", "op": "set", "name": "crescent_guard"},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 4, "against": "圈外（远处）的敌方英雄"}
+    ]}
+   ],
+   "assumptions": ["资料给了两个半径 500/450，没说明哪个是横扫范围、哪个是免伤圈，这里取 500 为横扫半径", "对野怪伤害上限 600 未建模", "同一时间只有最后一个被打中的英雄带有挑战标记"]
+  }
+ }
+}

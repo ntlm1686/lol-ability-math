@@ -1,0 +1,146 @@
+{
+ "champion": "Mel",
+ "state": {
+  "overwhelm": {"kind": "stack", "on": "target", "duration": 5, "desc": "Overwhelm 层数，无上限，每次施加刷新 5 秒"},
+  "searing": {"kind": "stack", "on": "self", "max": 9, "duration": 5, "desc": "Searing Brilliance 层数，每次施放技能 +3，下一次普攻全部消耗"},
+  "rebuttal": {"kind": "buff", "on": "self", "duration": 0.75, "desc": "W 屏障存在中"},
+  "solar_field": {"kind": "mark", "on": "target", "duration": 0.75, "desc": "E 辐射区域的效果，离开区域后仍残留 0.75 秒"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Searing Brilliance", "kind": "passive",
+   "inputs": {"r_rank": "Golden Eclipse 当前等级（0–3）"},
+   "events": [
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "add", "name": "overwhelm", "amount": "1"}
+    ]},
+    {"when": "damage_dealt", "if": "overwhelm >= 2 and (50 + 10 * r_rank + 0.1 * AP + (overwhelm - 1) * (2 + 1 * r_rank + 0.0075 * AP)) * 100 / (100 + t_MR) > t_cur_hp", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "50 + 10 * r_rank + 0.1 * AP + (overwhelm - 1) * (2 + 1 * r_rank + 0.0075 * AP)", "no_proc": true},
+      {"type": "state", "op": "clear", "name": "overwhelm"}
+    ]},
+    {"when": "attack_hit", "if": "searing >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "searing * (lerp_level(8, 25) + 0.01 * AP)"},
+      {"type": "state", "op": "clear", "name": "searing"}
+    ]}
+   ],
+   "assumptions": [
+    "储存伤害 = 50/60/70/80（按 R 等级 0–3）+ 10% AP + 层数 ×（2/3/4/5 + 0.75% AP），写成 50 + 10 × r_rank 和 2 + r_rank；资料说第一层也享受每层加成",
+    "斩杀判定：新的一层施加时，若此前各层储存的伤害经魔抗减免后超过目标当前生命值就全部引爆。这里先加层再用（层数 − 1）计算；护盾没有对应变量，未计入",
+    "引爆前额外加 5 层的 bug、对小兵储存伤害降为 60%、对 Undying Rage 不引爆，未建模",
+    "每次施放技能 +3 层 Searing Brilliance 写在 Q/W/E/R 各自的 cast 事件里",
+    "每枚弹体 8→25 伤害按 1–18 级线性插值；每枚弹体是否各自叠一层 Overwhelm 资料没说，未建模",
+    "把“造成伤害的普攻和技能”近似为 damage_dealt 触发"
+   ]
+  },
+  "Q": {
+   "name": "Radiant Volley", "kind": "active", "max_rank": 5,
+   "inputs": {"bolts_hit": "打中同一目标的光弹爆炸次数", "is_minion": "目标是小兵（1/0）"},
+   "cast": {"targeting": "location", "range": 950, "radius": 220, "speed": 4500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "searing", "amount": "3"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "min(bolts_hit, [6, 7, 8, 9, 10]) * ([13, 15.5, 18, 20.5, 23] + 0.085 * AP) * (0.75 if is_minion else 1)"},
+      {"type": "vision", "duration": null, "at": "target_area"}
+    ]}
+   ],
+   "derived": {
+    "Minion Damage per Explosion": "每次爆炸伤害 × 75%：9.75/11.625/13.5/15.375/17.25 + 6.375% AP",
+    "Total Magic Damage": "每次爆炸伤害 × 光弹数 6/7/8/9/10：78/108.5/144/184.5/230 + 51–85% AP",
+    "Total Minion Damage": "总伤害 × 75%"
+   },
+   "assumptions": [
+    "光弹在 0.7 秒内陆续落下，这里把所有命中合并在 0.25 秒（施法前摇结束）一次结算，没按每发时间分开",
+    "资料给了两个半径 220 / 100，取 220 作为单次爆炸半径（notes 说总覆盖半径 220 + 60 = 280）",
+    "消耗用当前版本的 60/65/70/75/80，百科是 70/80/90/100/110",
+    "视野持续时间资料没给"
+   ]
+  },
+  "W": {
+   "name": "Rebuttal", "kind": "active", "max_rank": 5,
+   "inputs": {"reflected_dmg": "被反射的飞行道具原本会造成的伤害"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 75, 50, 25, 0]"}, "cooldown": "[30, 28.5, 27, 25.5, 24]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "searing", "amount": "3"},
+      {"type": "state", "op": "set", "name": "rebuttal"},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 0.75, "except": "防御塔伤害"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.3", "duration": 0.75, "decay": true}
+    ]},
+    {"when": "custom", "desc": "屏障存在期间，敌方非防御塔飞行道具撞上屏障（施放时已在范围内的也算）", "if": "rebuttal", "do": [
+      {"type": "special", "desc": "摧毁该飞行道具，并向原施放者（或按原弹道类型朝其方向/朝自己）发射一枚属性相同的复制品"},
+      {"type": "damage", "dtype": "magic", "to": "projectile_source", "amount": "([0.40, 0.45, 0.50, 0.55, 0.60] + 0.05 * AP / 100) * reflected_dmg"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却和消耗用当前版本的 30–24 秒、100–0 法力，百科是 35–23 秒、80–0 法力",
+    "30% 衰减移速的持续时间资料没单独给，按屏障的 0.75 秒处理；MS_pct 表示百分比移速",
+    "复制品的伤害全部转为魔法伤害，命中时间取决于原飞行道具，无法给出 t"
+   ]
+  },
+  "E": {
+   "name": "Solar Snare", "kind": "active", "max_rank": 5,
+   "inputs": {"is_minion": "目标是小兵（1/0）"},
+   "cast": {"targeting": "direction", "width": 80, "radius": 260, "speed": 1000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 50, 60, 70, 80]"}, "cooldown": "[11, 10.5, 10, 9.5, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "searing", "amount": "3"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "vision", "duration": 0.25},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "([60, 105, 150, 195, 240] + 0.6 * AP) * (0.5 if is_minion else 1)"},
+      {"type": "cc", "kind": "root", "to": "enemies_hit", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "state", "op": "set", "name": "solar_field"}
+    ]},
+    {"when": "after", "t": 0.75, "do": [
+      {"type": "special", "desc": "法球周围的辐射区域在 0.5 秒延迟后扩大"}
+    ]},
+    {"when": "tick", "state": "solar_field", "every": 0.125, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([2, 4, 6, 8, 10] + 0.01 * AP) * (0.5 if is_minion else 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 0.125}
+    ]}
+   ],
+   "derived": {
+    "Orb Root Duration": "不是推导值：1.25/1.5/1.75/2/2.25 秒已原样写在 hit 事件 root 效果的 duration 表达式里（检查器不扫描 duration）",
+    "Field Magic Damage per Second": "每跳伤害 × 8（每 0.125 秒一跳）：16/32/48/64/80 + 8% AP；对小兵再 × 50%",
+    "Orb Minion Magic Damage": "法球伤害 × 50%",
+    "Field Minion Magic Damage per Tick": "区域每跳伤害 × 50%"
+   },
+   "assumptions": [
+    "冷却和消耗用当前版本的 11–9 秒、40–80 法力，百科是 12–10 秒、50–70 法力",
+    "资料的半径 80 / 80 / 260 理解为法球宽度 80、扩大后的区域半径 260；射程资料没给",
+    "区域效果用目标身上的 solar_field 标记表示：只要还在区域内就不断刷新，这里只写了离开后残留的 0.75 秒，实际持续时间取决于目标在区域内停留多久",
+    "区域扩大的 0.5 秒延迟按从法球发出（0.25 秒）算起，资料没说明起点",
+    "命中时间只算施法前摇，没算法球飞行时间"
+   ]
+  },
+  "R": {
+   "name": "Golden Eclipse", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "auto", "range": "global", "cast_time": 0.75,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 90, 60]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "searing", "amount": "3"},
+      {"type": "status", "kind": "revealed", "to": "all_enemies_with_overwhelm", "duration": 1}
+    ]},
+    {"when": "hit", "t": 0.75, "if": "overwhelm >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 150, 200] + 0.3 * AP + overwhelm * ([4, 7, 10] + 0.035 * AP)", "scope": "所有带 Overwhelm 的敌人"}
+    ]}
+   ],
+   "derived": {
+    "Increased Stored Damage": "即 P 储存伤害公式里的 10 × R 等级：10/20/30",
+    "Stored Damage Increase per Stack": "即 P 储存伤害公式里每层的 1 × R 等级：1/2/3"
+   },
+   "assumptions": [
+    "冷却用当前版本的 120/90/60，百科是 120/100/80",
+    "需要至少一名带 Overwhelm 的敌方英雄才能施放；前摇结束时不可选中的敌人不受伤害；未写成条件",
+    "R 的伤害命中所有带 Overwhelm 的敌人，这里 to 写 target 并用 scope 字段说明",
+    "施法期间即将到期的 Overwhelm 持续时间被设为 0.75 秒，未建模"
+   ]
+  }
+ }
+}

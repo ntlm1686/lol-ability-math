@@ -1,0 +1,144 @@
+{
+ "champion": "Shen",
+ "state": {
+  "ki_barrier_cd": {"kind": "timer", "on": "self", "duration": 11, "desc": "被动护盾的冷却"},
+  "spirit_blade": {"kind": "entity", "duration": null, "desc": "魂刃，常驻；Q 和 W 都以它为中心"},
+  "twilight": {"kind": "stack", "on": "self", "max": 3, "duration": 8, "desc": "Q 强化的剩余普攻次数"},
+  "twilight_enhanced": {"kind": "flag", "on": "self", "duration": 8, "desc": "魂刃飞回途中打中过敌方英雄，Q 的强化升级"},
+  "blade_primed": {"kind": "timer", "on": "self", "duration": 2, "desc": "W 的预备阶段：2 秒后或有友军进入时生成保护区域"},
+  "refuge_zone": {"kind": "entity", "duration": 1.75, "desc": "W 的保护区域"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Ki Barrier", "kind": "passive",
+   "inputs": {"hit_other_champion": "这个技能是否影响到至少一名其他英雄（1/0）"},
+   "events": [
+    {"when": "custom", "desc": "任意一个技能的效果结算完毕（Q：魂刃飞回到慎身边；W：保护区域消失后）", "if": "not ki_barrier_cd", "do": [
+      {"type": "shield", "to": "self", "amount": "lerp_level(47, 120) + 0.13 * bHP", "duration": 2.5},
+      {"type": "state", "op": "set", "name": "ki_barrier_cd"}
+    ]},
+    {"when": "ability_hit", "if": "hit_other_champion", "limit": "once_per_cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "lerp_level(4, 8)"}
+    ]}
+   ],
+   "assumptions": [
+    "护盾 47→120 和冷却缩减 4→8 秒按 1–18 级线性插值，资料没给曲线",
+    "被动冷却 11 秒取自资料的 cd 栏，写在 ki_barrier_cd 的持续时间里；冷却缩减效果作用于这个计时器",
+    "魂刃被风墙等拦下时 Q 不给护盾，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Twilight Assault", "kind": "active", "max_rank": 5,
+   "inputs": {"blade_hit_champion": "魂刃飞回途中是否打中至少一名敌方英雄（1/0）", "target_is_monster": "普攻目标是否为野怪（1/0）"},
+   "cast": {"targeting": "auto", "width": 160, "speed": "2000 - 5000", "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[140, 130, 120, 110, 100]"}, "cooldown": "[8, 7.25, 6.5, 5.75, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "spirit_blade", "to": "self"}
+    ]},
+    {"when": "hit", "if": "blade_hit_champion", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemy_champions_hit", "strength": "[0.25, 0.30, 0.35, 0.40, 0.45]", "duration": 2, "condition": "仅在远离慎移动时生效"},
+      {"type": "state", "op": "set", "name": "twilight_enhanced"}
+    ]},
+    {"when": "after", "do": [
+      {"type": "state", "op": "set", "name": "twilight", "amount": "3"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75", "duration": 8}
+    ]},
+    {"when": "after", "if": "twilight_enhanced", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "0.5", "duration": 8}
+    ]},
+    {"when": "attack_hit", "if": "twilight and not twilight_enhanced", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "min(2 * (per_level([10, 11.764706, 13.529412, 15.294118, 17.058824, 18.823529, 20.588235, 22.352941, 24.117647, 25.882353, 27.647059, 29.411765, 31.176471, 32.941176, 34.705882, 36.470588, 38.235294, 40]) + ([0.02, 0.025, 0.03, 0.035, 0.04] + 0.015 * AP / 100) * t_max_hp), [120, 140, 160, 180, 200]) if target_is_monster else (per_level([10, 11.764706, 13.529412, 15.294118, 17.058824, 18.823529, 20.588235, 22.352941, 24.117647, 25.882353, 27.647059, 29.411765, 31.176471, 32.941176, 34.705882, 36.470588, 38.235294, 40]) + ([0.02, 0.025, 0.03, 0.035, 0.04] + 0.015 * AP / 100) * t_max_hp)"},
+      {"type": "state", "op": "add", "name": "twilight", "amount": "-1"}
+    ]},
+    {"when": "attack_hit", "if": "twilight and twilight_enhanced", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "min(2 * (per_level([10, 11.764706, 13.529412, 15.294118, 17.058824, 18.823529, 20.588235, 22.352941, 24.117647, 25.882353, 27.647059, 29.411765, 31.176471, 32.941176, 34.705882, 36.470588, 38.235294, 40]) + ([0.05, 0.055, 0.06, 0.065, 0.07] + 0.02 * AP / 100) * t_max_hp), [120, 140, 160, 180, 200]) if target_is_monster else (per_level([10, 11.764706, 13.529412, 15.294118, 17.058824, 18.823529, 20.588235, 22.352941, 24.117647, 25.882353, 27.647059, 29.411765, 31.176471, 32.941176, 34.705882, 36.470588, 38.235294, 40]) + ([0.05, 0.055, 0.06, 0.065, 0.07] + 0.02 * AP / 100) * t_max_hp)"},
+      {"type": "state", "op": "add", "name": "twilight", "amount": "-1"}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "三次强化普攻之和，即单次伤害 × 3",
+    "Total Increased Damage": "三次升级后的强化普攻之和，即单次伤害 × 3"
+   },
+   "assumptions": [
+    "魂刃飞回耗时取决于距离（速度 2000–5000），hit 和 after 事件都没写延迟，按立即到达处理",
+    "固定伤害部分资料给的是 1–18 级逐级数值（10→40），用 per_level 原样写入",
+    "对野怪：额外伤害提高 100%（×2），总伤害有上限 120/140/160/180/200；这里把上限套在技能的额外伤害上",
+    "对建筑只生效固定伤害部分，未建模；对守卫无效未建模",
+    "50% 攻速按 8 秒强化窗口持续，资料没说三次普攻用完后是否立即消失",
+    "魂刃被风墙等拦下时得不到强化普攻，未建模"
+   ]
+  },
+  "W": {
+   "name": "Spirit's Refuge", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "auto", "radius": 350, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "blade_primed"}
+    ]},
+    {"when": "custom", "desc": "预备阶段内慎或友方英雄进入魂刃周围的区域", "if": "blade_primed", "do": [
+      {"type": "state", "op": "clear", "name": "blade_primed"},
+      {"type": "spawn", "entity": "refuge_zone", "at": "spirit_blade"},
+      {"type": "state", "op": "set", "name": "refuge_zone"},
+      {"type": "status", "kind": "block_basic_attacks", "to": "allies_in_area", "duration": 1.75}
+    ]},
+    {"when": "expire", "state": "blade_primed", "do": [
+      {"type": "spawn", "entity": "refuge_zone", "at": "spirit_blade"},
+      {"type": "state", "op": "set", "name": "refuge_zone"},
+      {"type": "status", "kind": "block_basic_attacks", "to": "allies_in_area", "duration": 1.75}
+    ]}
+   ],
+   "assumptions": [
+    "allies_in_area 包括慎自己；格挡的是命中区域内慎和友方英雄的所有非防御塔普攻",
+    "保护区域激活期间用 Q 可以带着区域移动，未建模",
+    "1 级不能学 W，未建模"
+   ]
+  },
+  "E": {
+   "name": "Shadow Dash", "kind": "active", "max_rank": 5,
+   "inputs": {"from_q_or_e": "这次伤害是否来自 Q 或 E（1/0）"},
+   "cast": {"targeting": "location", "range": 600, "speed": "800 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[150, 150, 150, 150, 150]"}, "cooldown": "[18, 16, 14, 12, 10]"},
+   "events": [
+    {"when": "damage_dealt", "if": "from_q_or_e", "limit": "once_per_cast", "do": [
+      {"type": "resource", "op": "restore", "resource": "energy", "amount": "per_level([30, 30, 30, 30, 30, 30, 40, 40, 40, 40, 40, 40, 50, 50, 50, 50, 50, 50])"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[60, 85, 110, 135, 160] + 0.11 * bHP"},
+      {"type": "cc", "kind": "taunt", "to": "enemies_hit", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "回复能量 30/40/50 随英雄等级变化，资料没给分界等级，1/7/13 级是我补的",
+    "enemies_hit 只包括冲刺经过的敌方英雄和野怪；同一敌人只会被影响一次",
+    "冲刺耗时取决于距离和移速，hit 事件未写延迟",
+    "资料的射程写作 600 / 300，300 的含义未说明，这里取 600",
+    "冲刺中可以施放 Q 和 W，无需事件"
+   ]
+  },
+  "R": {
+   "name": "Stand United", "kind": "channel", "max_rank": 3,
+   "inputs": {"ally_missing_ratio": "护盾随目标已损生命获得的加成比例，0（满血）到 1（加成 60%）"},
+   "cast": {"targeting": "unit", "range": "global", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[200, 180, 160]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "ally", "amount": "([120, 220, 320] + 1.35 * AP + 0.15 * bHP) * (1 + 0.6 * ally_missing_ratio)", "duration": 5},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E"], "duration": 3}
+    ]},
+    {"when": "after", "t": 3, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "目标友军身边，位于友军和最近的敌方英雄之间"},
+      {"type": "move", "kind": "blink", "who": "spirit_blade", "to": "目标友军身边"},
+      {"type": "special", "desc": "引导完成时摧毁所有正以慎为目标的飞行物"}
+    ]}
+   ],
+   "derived": {"Maximum Shield Strength": "最小护盾 × 1.6（目标已损生命加成达到 60% 上限时），即 192/352/512 + 216% AP + 24% 额外生命"},
+   "assumptions": [
+    "护盾加成 0%–60% 取决于目标已损生命，资料没说损失多少时达到上限，用 ally_missing_ratio 输入表示",
+    "引导 3 秒期间按不能移动、攻击、施放其他技能处理，资料没逐项列出；引导被打断的情况未建模"
+   ]
+  }
+ }
+}

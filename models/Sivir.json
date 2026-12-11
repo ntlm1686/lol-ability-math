@@ -1,0 +1,128 @@
+{
+ "champion": "Sivir",
+ "state": {
+  "ricochet": {"kind": "buff", "on": "self", "duration": 4, "desc": "W 的弹射强化"},
+  "spell_shield": {"kind": "buff", "on": "self", "duration": 1.5, "desc": "E 的法术护盾"},
+  "shield_blocked": {"kind": "timer", "on": "self", "duration": 0.25, "desc": "E 成功格挡后到触发治疗和被动之间的 0.25 秒"},
+  "on_the_hunt": {"kind": "buff", "on": "self", "duration": null, "desc": "R 的增益；数值 = 持续秒数（随技能等级 8/10/12）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Fleet of Foot", "kind": "passive",
+   "inputs": {"target_is_champion": "命中的是否为敌方英雄（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "target_is_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "lerp_level(55, 75)", "duration": 1.5, "decaying": true}
+    ]},
+    {"when": "ability_hit", "if": "target_is_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "lerp_level(55, 75)", "duration": 1.5, "decaying": true}
+    ]}
+   ],
+   "assumptions": ["移速 55→75 按 1–18 级线性插值，资料没给曲线", "移速在 1.5 秒内衰减，衰减曲线未建模；再次命中会刷新"]
+  },
+  "Q": {
+   "name": "Boomerang Blade", "kind": "active", "max_rank": 5,
+   "inputs": {"out_reduction": "去程打到该目标前已穿过非英雄单位造成的减伤，0–0.6", "back_reduction": "回程打到该目标前已穿过非英雄单位造成的减伤，0–0.6"},
+   "cast": {"targeting": "direction", "range": 1250, "width": 180, "speed": 1450, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([60, 85, 110, 135, 160] + 1.0 * bAD + 0.6 * AP) * (1 + 0.5 * crit) * (1 - out_reduction)"}
+    ]},
+    {"when": "hit", "t": 1.11, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([60, 85, 110, 135, 160] + 1.0 * bAD + 0.6 * AP) * (1 + 0.5 * crit) * (1 - back_reduction)"}
+    ]}
+   ],
+   "derived": {
+    "Minimum Damage": "减伤达到 60% 上限时：伤害 × (1 − 0.6)，即 24/34/44/54/64 + 40% 额外AD + 24% AP",
+    "Total Maximum Champion Damage": "去程和回程都以全额命中：伤害 × 2，即 120/170/220/270/320 + 200% 额外AD + 120% AP"
+   },
+   "assumptions": [
+    "施法前摇 0.25 秒会随额外攻速缩短到 0.1 秒，这里取 0.25",
+    "伤害随暴击率提升 0%–50%，假设线性（crit 为 0–1）",
+    "每穿过一个非英雄单位伤害降低，最多 60%，资料没给每个单位降多少，用 out_reduction / back_reduction 输入表示；到达最大射程折返时减伤重置",
+    "去程命中时间只算施法前摇；回程时间按飞到最大射程 0.25 + 1250 / 1450 ≈ 1.11 秒算，没算回程飞行",
+    "资料给了宽度 180 / 200 和速度 1450 / 1200 各两个值，推测后者是回程，这里取前者",
+    "每个敌人每程只会被打一次"
+   ]
+  },
+  "W": {
+   "name": "Ricochet", "kind": "active", "max_rank": 5,
+   "inputs": {"attack_crit": "触发弹射的这次普攻是否暴击（1/0）", "bounce_is_minion": "弹射目标是否为小兵（1/0）"},
+   "cast": {"targeting": "self", "radius": 500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "ricochet"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 4},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "ricochet", "do": [
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "[0.40, 0.425, 0.45, 0.475, 0.50] * AD * (1.75 if attack_crit else 1) * (0.65 if bounce_is_minion else 1)", "max_bounces": 8}
+    ]}
+   ],
+   "derived": {
+    "Bounce Critical Damage": "弹射伤害 × 175%（触发的普攻暴击时）",
+    "Minion Bounce Damage": "弹射伤害 × 65%",
+    "Minion Bounce Critical Damage": "弹射伤害 × 175% × 65%"
+   },
+   "assumptions": [
+    "others_hit 指普攻主目标以外被弹射到的敌人；最多弹射 8 次，每个敌人每次强化普攻最多再被弹到一次，优先最近的新目标",
+    "暴击弹射的 (175% + 40%) 里 +40% 是资料原文的附加暴击伤害项，未建模",
+    "对小兵的斩杀（剩余生命低于 15 时直接击杀）未建模",
+    "只有在攻速增益原本不存在时施放才会重置普攻（资料备注的 bug），未建模"
+   ]
+  },
+  "E": {
+   "name": "Spell Shield", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[24, 22.5, 21, 19.5, 18]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "spell_shield", "to": "self", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "spell_shield"}
+    ]},
+    {"when": "custom", "desc": "法术护盾成功挡下一个敌方效果", "if": "spell_shield", "do": [
+      {"type": "state", "op": "clear", "name": "spell_shield"},
+      {"type": "state", "op": "set", "name": "shield_blocked"}
+    ]},
+    {"when": "expire", "state": "shield_blocked", "do": [
+      {"type": "heal", "to": "self", "amount": "[0.60, 0.65, 0.70, 0.75, 0.80] * AD + 0.5 * AP"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "lerp_level(55, 75)", "duration": 1.5, "decaying": true}
+    ]}
+   ],
+   "assumptions": [
+    "资料写“格挡后治疗自己并在 0.25 秒后触发被动”，这里假设治疗和被动移速都在 0.25 秒后生效",
+    "触发的被动移速与 P 相同（55→75，1.5 秒衰减）"
+   ]
+  },
+  "R": {
+   "name": "On the Hunt", "kind": "active", "max_rank": 3,
+   "inputs": {"damaged_within_3s": "参与击杀的敌方英雄是否在 3 秒内被希维尔伤害过（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 1000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "on_the_hunt", "amount": "[8, 10, 12]"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.20, 0.25, 0.30]", "duration": "[8, 10, 12]"},
+      {"type": "buff", "stat": "MS", "to": "allies_in_area", "amount": "[0.20, 0.25, 0.30]", "duration": "[8, 10, 12]"}
+    ]},
+    {"when": "attack_hit", "if": "on_the_hunt", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "0.5"},
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "0.5"},
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "0.5"}
+    ]},
+    {"when": "kill", "if": "on_the_hunt and damaged_within_3s", "do": [
+      {"type": "state", "op": "set", "name": "on_the_hunt", "amount": "[8, 10, 12]"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.20, 0.25, 0.30]", "duration": "[8, 10, 12]"}
+    ]}
+   ],
+   "assumptions": [
+    "持续时间随等级变化，除了写在 buff 的 duration 里，还存进 on_the_hunt 的数值（校验器不读 duration 字段）；on_the_hunt 应在这么多秒后结束",
+    "后来才进入范围的友方英雄只获得剩余时间的增益，未建模",
+    "技能冷却缩减在出手（on-attack）时触发，这里按命中处理",
+    "参与击杀只刷新希维尔自己的增益时间"
+   ]
+  }
+ }
+}

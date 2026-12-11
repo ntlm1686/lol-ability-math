@@ -1,0 +1,175 @@
+{
+ "champion": "Rell",
+ "state": {
+  "mold": {"kind": "stack", "on": "target", "max": 5, "duration": 5, "desc": "被动的削抗层数，每次命中刷新"},
+  "dismounted": {"kind": "flag", "on": "self", "duration": null, "desc": "下马形态（没有该状态即为骑乘形态）"},
+  "crash_shield": {"kind": "buff", "on": "self", "duration": null, "desc": "W 的护盾，持续到被打破或施放 W2"},
+  "mount_attack": {"kind": "flag", "on": "self", "duration": 3.5, "desc": "W2 强化的下一次普攻"},
+  "full_tilt": {"kind": "buff", "on": "self", "duration": 3, "desc": "E 的移速加成（芮尔和被选中的友军）"},
+  "tilt_attack": {"kind": "flag", "on": "self", "duration": 5, "desc": "E 强化的下一次普攻或 Q"},
+  "magnet_storm": {"kind": "timer", "on": "self", "duration": 2, "desc": "R 的引力场"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Break the Mold", "kind": "passive",
+   "inputs": {"target_not_minion": "命中的目标不是小兵"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.05 * armor + 0.05 * MR"}
+    ]},
+    {"when": "attack_hit", "if": "target_not_minion", "do": [
+      {"type": "state", "op": "add", "name": "mold", "amount": "1"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-mold * max(0.03 * t_armor, lerp_level(1.5, 3))", "duration": 5},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "-mold * max(0.03 * t_MR, lerp_level(1.5, 3))", "duration": 5},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "mold * max(0.03 * t_armor, lerp_level(1.5, 3))", "duration": 5},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "mold * max(0.03 * t_MR, lerp_level(1.5, 3))", "duration": 5}
+    ]},
+    {"when": "ability_hit", "if": "target_not_minion", "do": [
+      {"type": "state", "op": "add", "name": "mold", "amount": "1"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-mold * max(0.03 * t_armor, lerp_level(1.5, 3))", "duration": 5},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "-mold * max(0.03 * t_MR, lerp_level(1.5, 3))", "duration": 5},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "mold * max(0.03 * t_armor, lerp_level(1.5, 3))", "duration": 5},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "mold * max(0.03 * t_MR, lerp_level(1.5, 3))", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "每层削减 3% 双抗、5 层共 15%；最低削减 1.5–3 按“每层”理解并随等级线性插值，资料没说明是每层还是总计",
+    "芮尔获得的双抗等于所有被削目标被削掉的总和，这里只写了单个目标",
+    "普攻附加伤害对建筑无效，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Shattering Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 150, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[11, 10.5, 10, 9.5, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "W", "E", "R"], "duration": 0.35}
+    ]},
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": 100},
+      {"type": "special", "desc": "先摧毁命中敌人身上的伤害减免护盾（野怪的护盾除外），再结算伤害"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 100, 140, 180, 220] + 0.6 * AP"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 0.65}
+    ]}
+   ],
+   "assumptions": [
+    "资料没给长矛的射程，只给了宽度 150 和前冲 100",
+    "0.35 秒的锁定按从施放开始计，资料写的是“施放后”"
+   ]
+  },
+  "W": {
+   "name": "Ferromancy: Crash Down", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 400, "radius": 180, "cast_time": 0.625,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "always", "if": "not dismounted", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[20, 25, 30, 35, 40]"}
+    ]},
+    {"when": "cast", "if": "not dismounted", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "duration": 0.625},
+      {"type": "shield", "to": "self", "amount": "[20, 40, 60, 80, 100] + 0.13 * HP"},
+      {"type": "state", "op": "set", "name": "crash_shield"},
+      {"type": "lock", "what": ["attack", "move", "Q"], "duration": 0.625}
+    ]},
+    {"when": "hit", "t": 0.625, "do": [
+      {"type": "state", "op": "set", "name": "dismounted"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 90, 120, 150, 180] + 0.6 * AP"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.8},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 0.4},
+      {"type": "move", "kind": "dash", "who": "self", "to": "forward", "distance": 320, "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "只能在骑乘形态施放；资料的施法距离 400 / 100 取 400（100 未说明含义）",
+    "落地后继续滑行 320 码/0.5 秒，沿途碰到的敌人同样受到伤害和控制，这里没有再写一次",
+    "护盾没有时间上限，持续到被打破或施放 W2",
+    "回城完成或复活时自动变回骑乘并重置 W2 冷却，未建模"
+   ]
+  },
+  "W2": {
+   "name": "Ferromancy: Mount Up", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "always", "if": "dismounted", "do": [
+      {"type": "buff", "stat": "armor_pct", "to": "self", "amount": "0.15"},
+      {"type": "buff", "stat": "MR_pct", "to": "self", "amount": "0.15"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "0.20"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "dismounted", "do": [
+      {"type": "state", "op": "clear", "name": "dismounted"},
+      {"type": "state", "op": "clear", "name": "crash_shield"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.30", "duration": 2},
+      {"type": "state", "op": "set", "name": "mount_attack"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "100", "duration": 3.5},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "t": 0.2, "if": "mount_attack", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "0.40", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 25, 40, 55, 70] + 0.4 * AP"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.6},
+      {"type": "move", "kind": "knockback", "who": "target", "to": "over_self", "distance": 150, "duration": 0.4},
+      {"type": "state", "op": "clear", "name": "mount_attack"}
+    ]}
+   ],
+   "assumptions": [
+    "只能在下马形态施放；百科写无消耗、冷却 10 秒，当前版本数据只有 W 栏位（落地形态）的 40 法力",
+    "变回骑乘发生在 0.25 秒施法前摇结束时，是我假设的",
+    "30% 移速在 2 秒内衰减，衰减曲线资料没给",
+    "强化普攻有 0.2 秒出手时间（写在 attack_hit 的 t 上），冲锋期间的 40% 攻速没有给出持续时间",
+    "下马时的 15% 护甲/魔抗写成 armor_pct / MR_pct（百分比加成）"
+   ]
+  },
+  "E": {
+   "name": "Full Tilt", "kind": "active", "max_rank": 5,
+   "inputs": {"moving_toward": "正朝着 1200 码内的被强化友军或敌人移动", "hit_by_q": "这次命中的技能是 Q"},
+   "cast": {"targeting": "unit", "radius": 300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "full_tilt"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.25 if moving_toward else 0.10", "duration": 3},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "0.25 if moving_toward else 0.10", "duration": 3},
+      {"type": "state", "op": "set", "name": "tilt_attack"}
+    ]},
+    {"when": "attack_hit", "if": "tilt_attack", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([0.05, 0.055, 0.06, 0.065, 0.07] + 0.03 * AP / 100) * t_max_hp"},
+      {"type": "state", "op": "clear", "name": "tilt_attack"}
+    ]},
+    {"when": "ability_hit", "if": "tilt_attack and hit_by_q", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([0.05, 0.055, 0.06, 0.065, 0.07] + 0.03 * AP / 100) * t_max_hp"},
+      {"type": "state", "op": "clear", "name": "tilt_attack"}
+    ]}
+   ],
+   "assumptions": [
+    "资料的半径 300 没说明含义，这里当作爆炸范围",
+    "没有有效目标或对自己施放时自动选择范围内最近的友方英雄",
+    "对野怪和建筑的生命比例伤害上限 150–300（随等级）未建模",
+    "移速加成写成 MS_pct（百分比）"
+   ]
+  },
+  "R": {
+   "name": "Magnet Storm", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 450, "speed": 300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "pull", "who": "enemies_in_area", "to": "self"},
+      {"type": "state", "op": "set", "name": "magnet_storm"}
+    ]},
+    {"when": "tick", "state": "magnet_storm", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[15, 25, 35] + 0.1375 * AP"},
+      {"type": "move", "kind": "pull", "who": "enemies_in_area", "to": "self", "speed": 300}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "2 秒内每 0.25 秒一跳共 8 跳：每跳伤害 × 8，即 120/200/280 + 110% AP"},
+   "assumptions": [
+    "资料给了两个半径 450 / 375，没说明哪个是初始拉扯、哪个是引力场，这里统一取 450；速度 300 当作持续拖拽的速度",
+    "正在位移、被击飞、免疫位移的单位不会被拖拽，未建模"
+   ]
+  }
+ }
+}

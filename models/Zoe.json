@@ -1,0 +1,131 @@
+{
+ "champion": "Zoe",
+ "state": {
+  "sparkles": {"kind": "flag", "on": "self", "duration": 5, "desc": "施放技能后强化的下一次普攻（或 W 的弹）"},
+  "star": {"kind": "entity", "duration": 1, "desc": "Q 的星星在最远处停留 1 秒，期间可以再次施放改变方向"},
+  "shard": {"kind": "flag", "on": "self", "duration": 60, "desc": "佐伊捡到并持有的法术碎片，最多持有 60 秒"},
+  "bolts": {"kind": "stack", "on": "self", "max": 3, "duration": 10, "desc": "W 召唤的环绕弹，共 3 颗，存在 10 秒"},
+  "w_ms_time": {"kind": "timer", "on": "self", "duration": null, "desc": "W 移速加成的持续秒数（随技能等级），数值 = 秒数"},
+  "bubble_trap": {"kind": "entity", "duration": 5, "desc": "E 的泡泡没打中人时留在地上的陷阱"},
+  "drowsy": {"kind": "mark", "on": "target", "duration": 1.4, "desc": "昏昏欲睡：逐渐减速，结束时入睡"},
+  "asleep": {"kind": "mark", "on": "target", "duration": 2.25, "desc": "睡着：魔抗降低，下一次受到的伤害会附加真实伤害并唤醒"}
+ },
+ "abilities": {
+  "P": {
+   "name": "More Sparkles!", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "sparkles", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(16, 130) + 0.2 * AP"},
+      {"type": "state", "op": "clear", "name": "sparkles"}
+    ]}
+   ],
+   "assumptions": ["16→130 按 1–18 级线性插值，资料没给具体曲线", "“施放技能后获得强化”写在 Q、W、E、R 各自的施放事件里（Q 的两次施放都算）", "W 的弹也能消耗这个强化，这里只写了普攻"]
+  },
+  "Q": {
+   "name": "Paddle Star!", "kind": "active", "max_rank": 5,
+   "inputs": {"dist_frac": "星星命中前飞过的距离占满加成所需距离的比例（0–1）；再次施放后重新从 0 算"},
+   "cast": {"targeting": "direction", "radius": 180, "width": 100, "recast_width": 140, "speed": 1200, "recast_speed": 2500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[8.5, 8, 7.5, 7, 6.5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "sparkles"},
+      {"type": "spawn", "entity": "star", "at": "target_direction"},
+      {"type": "state", "op": "set", "name": "star"}
+    ]},
+    {"when": "hit", "t": 0.25, "desc": "星星碰到敌人时爆炸", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "(per_level([2, 4.8235294117647065, 7.647058823529412, 10.470588235294118, 13.294117647058824, 16.11764705882353, 18.941176470588236, 21.764705882352942, 24.58823529411765, 27.411764705882355, 30.23529411764706, 33.05882352941177, 35.88235294117647, 38.70588235294118, 41.529411764705884, 44.352941176470594, 47.1764705882353, 50]) + [50, 80, 110, 140, 170] + 0.6 * AP) * (1 + 1.5 * dist_frac)"},
+      {"type": "state", "op": "clear", "name": "star"}
+    ]},
+    {"when": "recast", "if": "star", "window": [0.25, 1], "limit": "once_per_cast", "desc": "窗口从星星到达最远处开始算", "do": [
+      {"type": "state", "op": "set", "name": "sparkles"},
+      {"type": "move", "kind": "dash", "who": "star", "to": "新的目标方向，最远到离佐伊 800 码处", "speed": 2500}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "最低伤害 × 2.5（飞行距离加成满 150% 时），即 5→125（随等级）+ 125/200/275/350/425 + 150% AP"},
+   "assumptions": ["伤害随飞行距离提高 0%→150%，按距离线性是我补的；资料没给满加成所需的距离，也没给射程", "资料给的两组数 100/140 和 1200/2500 按 第一次施放/再次施放 的宽度和速度理解", "再次施放的窗口（0.25–1 秒）是从星星停在最远处开始算，不是从施放开始算", "被禁止施法的控制期间仍可再次施放", "命中时间只算了施法前摇 0.25 秒，没算飞行时间"]
+  },
+  "W": {
+   "name": "Spell Thief", "kind": "active", "max_rank": 5,
+   "inputs": {"minion_has_shard": "被击杀的小兵是否带着法术碎片（敌方小兵有 10% 概率带）（1/0）"},
+   "cast": {"targeting": "auto", "radius": 2200, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[0.25, 0.25, 0.25, 0.25, 0.25]"},
+   "events": [
+    {"when": "custom", "desc": "附近的敌方英雄使用了特定的召唤师技能或装备主动", "do": [
+      {"type": "spawn", "entity": "对应的法术碎片（留在地上 40 秒，提供 100 半径视野）", "at": "该英雄脚下"}
+    ]},
+    {"when": "kill", "if": "minion_has_shard", "do": [
+      {"type": "spawn", "entity": "随机法术碎片（留在地上 20 秒）", "at": "小兵死亡位置"}
+    ]},
+    {"when": "custom", "desc": "佐伊走到一块法术碎片上", "do": [
+      {"type": "state", "op": "set", "name": "shard"}
+    ]},
+    {"when": "cast", "if": "shard", "do": [
+      {"type": "special", "desc": "施放所持碎片对应的召唤师技能或装备主动效果"},
+      {"type": "state", "op": "clear", "name": "shard"},
+      {"type": "state", "op": "set", "name": "sparkles"},
+      {"type": "state", "op": "set", "name": "w_ms_time", "amount": "[2, 2.25, 2.5, 2.75, 3]"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.30, 0.40, 0.50, 0.60, 0.70]", "duration": "w_ms_time"},
+      {"type": "state", "op": "set", "name": "bolts", "amount": "3"}
+    ]},
+    {"when": "custom", "if": "bolts >= 1", "desc": "射程内有没睡着的敌人且佐伊没有被完全控制时，每次射出一颗弹（优先普攻目标，否则最近的）", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 30, 40, 50, 60] + 0.15 * AP"},
+      {"type": "state", "op": "add", "name": "bolts", "amount": "-1"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "每颗弹伤害 × 3 颗，即 60/90/120/150/180 + 45% AP"},
+   "assumptions": ["消耗用当前版本数据的 0；百科写的“1”指消耗 1 块碎片", "佐伊施放自己的召唤师技能时也触发移速和 3 颗弹，这里只写了施放 W 的情况", "资料给的一串半径 2200/全图/1500/525 没有逐个说明，这里只记了 2200；弹的射程和发射间隔资料没给", "友军击杀带碎片的小兵时，只有佐伊在附近才会掉落", "碎片掉落、捡碎片、弹自动发射都是随局面发生的，现有触发词汇里没有，只能用 custom；模仿别的技能只能写成 special"]
+  },
+  "E": {
+   "name": "Sleepy Trouble Bubble", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 100, "radius": 250, "speed": 1850, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[18, 17, 16, 15, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "sparkles"}
+    ]},
+    {"when": "hit", "t": 0.25, "desc": "泡泡碰到第一个敌人时破裂（飞行途中，或之后作为陷阱被踩到）", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[70, 110, 150, 190, 230] + 0.45 * AP"},
+      {"type": "state", "op": "set", "name": "drowsy"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "[0.10, 0.15, 0.20, 0.25, 0.30]", "duration": 1.4}
+    ]},
+    {"when": "after", "t": 1.25, "desc": "没打中人：在最远处用 1 秒落定，然后变成存在 5 秒的陷阱", "do": [
+      {"type": "spawn", "entity": "bubble_trap", "at": "最大射程处"},
+      {"type": "state", "op": "set", "name": "bubble_trap"}
+    ]},
+    {"when": "expire", "state": "drowsy", "do": [
+      {"type": "state", "op": "set", "name": "asleep"},
+      {"type": "cc", "kind": "sleep", "to": "target", "duration": 2.25},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "-0.3 * t_MR", "duration": 2.25}
+    ]},
+    {"when": "damage_dealt", "if": "asleep", "desc": "睡着的目标受到下一次非持续性伤害（来自英雄、大型野怪或防御塔）", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "min(dmg, [70, 110, 150, 190, 230] + 0.45 * AP)", "no_proc": true},
+      {"type": "state", "op": "clear", "name": "asleep"}
+    ]}
+   ],
+   "derived": {"Maximum Mixed Damage": "泡泡伤害 + 达到上限的唤醒真实伤害 = 泡泡伤害 × 2，即 140/220/300/380/460 + 90% AP"},
+   "assumptions": ["冷却用当前版本的 18/17/16/15/14，百科写的是 16/15/14/13/12", "唤醒的真实伤害等于那次伤害减免后的数值，这里的 dmg 是减免前的，会偏高；上限等于泡泡自身的伤害", "这里只在佐伊自己造成伤害时触发唤醒；实际上队友、大型野怪、防御塔的伤害也会触发，真实伤害仍算佐伊的", "减速在 1.4 秒内逐渐加深到最大值，曲线未建模", "资料没给射程数值；泡泡只能穿过一次地形并把穿墙的距离算作额外射程，未建模", "陷阱出现的时间按 0.25 秒前摇 + 1 秒落定算，没算飞行时间", "资料给的宽度 100/200 没说明区别，这里取 100"]
+  },
+  "R": {
+   "name": "Portal Jump", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40]"}, "cooldown": "[11, 8, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "sparkles"},
+      {"type": "attack_reset"},
+      {"type": "lock", "what": ["all"], "duration": 0.55}
+    ]},
+    {"when": "after", "t": 0.15, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_direction"},
+      {"type": "lock", "what": ["move"], "duration": 0.95},
+      {"type": "vision", "duration": 0.95}
+    ]},
+    {"when": "after", "t": 1.1, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "施放时的位置"},
+      {"type": "lock", "what": ["all"], "duration": 0.3}
+    ]}
+   ],
+   "assumptions": ["资料没给闪现距离", "在目的地停留 0.95–1.25 秒（不稳定），这里取 0.95 秒，所以返回时间写 0.15 + 0.95 = 1.1 秒", "停留期间移速固定为 0，写成不能移动；期间可以普攻和放技能，并有无遮挡视野", "施放后约 0.55–0.75 秒、返回前后约 0.3–0.5 秒不能行动，取自备注，这里都取下限"]
+  }
+ }
+}

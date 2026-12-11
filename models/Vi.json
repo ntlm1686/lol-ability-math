@@ -1,0 +1,138 @@
+{
+ "champion": "Vi",
+ "state": {
+  "blast_shield_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动护盾的冷却；值 = 冷却秒数（1 级 16 秒 → 18 级 12 秒）"},
+  "denting": {"kind": "stack", "on": "target", "max": 3, "duration": 4, "desc": "爆弹重拳层数"},
+  "q_charge": {"kind": "timer", "on": "self", "duration": 4, "desc": "Q 蓄力中"},
+  "relentless": {"kind": "flag", "on": "self", "duration": 6, "desc": "E 强化的下一次普攻"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Blast Shield", "kind": "passive",
+   "events": [
+    {"when": "ability_hit", "if": "not blast_shield_cd", "do": [
+      {"type": "shield", "to": "self", "amount": "0.12 * HP", "duration": 3},
+      {"type": "state", "op": "set", "name": "blast_shield_cd", "amount": "per_level([16, 15.7647, 15.5294, 15.2941, 15.0588, 14.8235, 14.5882, 14.3529, 14.1176, 13.8824, 13.6471, 13.4118, 13.1765, 12.9412, 12.7059, 12.4706, 12.2353, 12])"}
+    ]}
+   ],
+   "assumptions": [
+    "W 的三环伤害不会触发护盾（资料注释）；这里的 ability_hit 指 Q、E、R 命中",
+    "每次消耗 W 的三层时护盾冷却减少 4 秒，写在 W 的事件里"
+   ]
+  },
+  "Q": {
+   "name": "Vault Breaker", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "蓄力时间（秒）", "interrupted": "蓄力是否被打断（1/0）"},
+   "cast": {"targeting": "direction", "range": "250 + 475 * min(charge_time / 1.25, 1)", "speed": "1450 + 90 * min(charge_time / 1.25, 1)", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[12, 10.5, 9, 7.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "q_charge"},
+      {"type": "cc", "kind": "slow", "to": "self", "strength": "0.15", "duration": 4}
+    ]},
+    {"when": "recast", "if": "q_charge", "do": [
+      {"type": "state", "op": "clear", "name": "q_charge"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": "250 + 475 * min(charge_time / 1.25, 1)"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([40, 60, 80, 100, 120] + 0.6 * bAD) * (1 + 1.5 * min(charge_time / 1.25, 1))"},
+      {"type": "state", "op": "add", "name": "denting", "amount": "1"},
+      {"type": "move", "kind": "pull", "who": "non_champions_hit", "to": "self"},
+      {"type": "move", "kind": "knockback", "who": "first_champion_hit", "duration": 0.75},
+      {"type": "cc", "kind": "airborne", "to": "first_champion_hit", "duration": 0.75}
+    ]},
+    {"when": "expire", "state": "q_charge", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "0.5 * [50, 60, 70, 80, 90]"}
+    ]},
+    {"when": "custom", "desc": "蓄力被打断时", "if": "interrupted and q_charge", "do": [
+      {"type": "state", "op": "clear", "name": "q_charge"},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "0.5 * [50, 60, 70, 80, 90]"},
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "3"}
+    ]}
+   ],
+   "derived": {"Maximum Physical Damage": "最小伤害 × 2.5（蓄满 1.25 秒 +150%），即 100/150/200/250/300 + 150% 额外AD"},
+   "assumptions": [
+    "射程 250→725、速度 1450→1540、伤害 +0%→150% 都按蓄力前 1.25 秒线性增长",
+    "蓄满 4 秒不放：技能取消，返还 50% 法力并进入完整冷却",
+    "撞到第一个敌方英雄即停下并把他击退（0.75 秒内，朝蔚面朝的方向），击退距离资料没给；击退期间按浮空处理",
+    "Q 命中给目标叠一层 W（爆弹重拳）",
+    "冲刺途中可以施放 E 和 R；冲刺耗时未计入"
+   ]
+  },
+  "W": {
+   "name": "Denting Blows", "kind": "passive", "max_rank": 5,
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "denting", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "denting", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([0.04, 0.05, 0.06, 0.07, 0.08] + 0.035 * bAD / 100) * t_max_hp"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-0.2 * t_armor", "duration": 4},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 4},
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4"},
+      {"type": "state", "op": "clear", "name": "denting"}
+    ]}
+   ],
+   "assumptions": [
+    "对非英雄 300 伤害上限未建模",
+    "减甲在触发它的那次伤害之后才生效（资料注释），事件里的先后顺序已按此排列",
+    "Q 命中也叠一层，写在 Q 的事件里；E 的溅射只给主目标叠层"
+   ]
+  },
+  "E": {
+   "name": "Relentless Force", "kind": "active", "max_rank": 5,
+   "inputs": {"is_crit": "这次强化普攻是否暴击（1/0）"},
+   "cast": {"targeting": "self", "radius": 600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[26, 32, 38, 44, 50]"}, "cooldown": "[1, 1, 1, 1, 1]",
+            "charges": {"max": 2, "recharge": "[12, 11, 10, 9, 8]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "relentless"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "relentless", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[10, 30, 50, 70, 90] + 1.1 * AD + 1.0 * AP + is_crit * 0.75 * AD"},
+      {"type": "damage", "dtype": "physical", "to": "other_enemies_in_cone", "amount": "[10, 30, 50, 70, 90] + 1.1 * AD + 1.0 * AP + is_crit * 0.75 * AD"},
+      {"type": "state", "op": "clear", "name": "relentless"}
+    ]}
+   ],
+   "assumptions": [
+    "这是“修改后的伤害”：它取代这次普攻本身的伤害，而不是额外附加",
+    "暴击时额外 75% AD（资料写 75% + 40%，其中 40% 理解为暴击伤害装备带来的加成，未建模）；溅射目标吃同样的伤害但不算被暴击",
+    "锥形溅射的长度取资料里的 600，角度资料没给",
+    "强化普攻前摇不可取消"
+   ]
+  },
+  "R": {
+   "name": "Cease and Desist", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 800, "speed": 800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 115, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "revealed", "to": "target", "duration": null},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": null}
+    ]},
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 800}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "through target", "duration": 1.05},
+      {"type": "move", "kind": "knockup", "who": "target"},
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": 1.3}
+    ]},
+    {"when": "hit", "t": 1.0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[150, 250, 350] + 0.9 * bAD"}
+    ]},
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_passed_through", "amount": "[150, 250, 350] + 0.9 * bAD"},
+      {"type": "move", "kind": "knockback", "who": "enemies_passed_through", "distance": 350, "duration": 0.25},
+      {"type": "cc", "kind": "stun", "to": "enemies_passed_through", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": [
+    "冲向目标途中的时间取决于距离，未计入：模型把“进入目标 300 范围、开始抓取”的时刻当作前摇结束（0.25 秒），伤害在抓取开始后 0.75 秒（即 1.0 秒）结算",
+    "免疫位移和目标暴露都持续到抓取结束，所以 duration 留空",
+    "目标跑出 1500 距离会中断冲刺；路过的敌人约 4 秒内不会被再次影响"
+   ]
+  }
+ }
+}

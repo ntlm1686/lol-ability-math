@@ -1,0 +1,181 @@
+{
+ "champion": "Akshan",
+ "state": {
+  "dirty": {"kind": "stack", "on": "target", "max": 3, "duration": 5, "desc": "Dirty Fighting 层数，再次施加时刷新"},
+  "shield_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动护盾的内置冷却，资料只写了“几秒”"},
+  "scoundrel": {"kind": "mark", "on": "target", "duration": 60, "desc": "恶徒标记：击杀过友方英雄的敌方英雄"},
+  "recently_damaged": {"kind": "timer", "on": "target", "duration": 3, "desc": "阿克尚 3 秒内对该英雄造成过伤害"},
+  "going_rogue": {"kind": "buff", "on": "self", "duration": 2, "desc": "W 的伪装；靠近地形或在草丛中时无限持续，否则 2 秒"},
+  "hook": {"kind": "entity", "duration": 2.125, "desc": "E 第一段钩住地形后的准备时间"},
+  "swinging": {"kind": "flag", "on": "self", "duration": null, "desc": "E 第二段：正在绕地形摆荡"},
+  "channel": {"kind": "timer", "on": "self", "duration": 2.5, "desc": "R 的引导（装弹）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Dirty Fighting", "kind": "passive",
+   "inputs": {"is_champion": "目标是否为英雄（1/0）", "bonus_as": "额外攻击速度（1 表示 100%）"},
+   "events": [
+    {"when": "attack_hit", "desc": "每次普攻后延迟追加第二发子弹（视为普攻，附带攻击特效，可独立暴击）", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.5 * AD"},
+      {"type": "state", "op": "add", "name": "dirty", "amount": "2"}
+    ]},
+    {"when": "custom", "desc": "第二发子弹在射出前被取消", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "lerp_level(20, 75) * (1 + 1.0 * bonus_as)", "duration": 1, "decay": "在 1 秒内衰减"}
+    ]},
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "add", "name": "dirty", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "dirty", "do": [
+      {"type": "state", "op": "clear", "name": "dirty"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "by_level([[1, 15], [6, 40], [11, 80], [16, 150]]) + 0.6 * AP"}
+    ]},
+    {"when": "state_max", "state": "dirty", "if": "is_champion and not shield_cd", "do": [
+      {"type": "shield", "to": "self", "amount": "lerp_level(40, 280) + 0.35 * bAD", "duration": 2},
+      {"type": "state", "op": "set", "name": "shield_cd"}
+    ]}
+   ],
+   "assumptions": [
+    "普攻的两发子弹各叠一层，所以一次完整普攻写成 +2 层；第二发的延迟资料没给数值，伤害记在同一时刻",
+    "15/40/80/150 资料只写随等级变化，1/6/11/16 级这四个分界点是我补的",
+    "20→75 和 40→280 按 1–18 级线性插值",
+    "第二发对小兵造成 100% AD、暴击规则（额外伤害系数）未建模",
+    "护盾内置冷却资料只写“几秒”，时长未知"
+   ]
+  },
+  "Q": {
+   "name": "Avengerang", "kind": "active", "max_rank": 5,
+   "inputs": {"is_champion": "命中的是否为敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "width": 120, "speed": 1500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "desc": "去程；每命中一个目标射程延长", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([5, 25, 45, 65, 85] + 0.8 * AD) * (1 if is_champion else [0.4, 0.5, 0.6, 0.7, 0.8])"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 1}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "is_champion", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.2 + 0.05 * AP / 100", "duration": 1, "decay": "在 1 秒内衰减"}
+    ]},
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "desc": "回程：飞过原始射程且最近 500 距离内没有命中目标后折返，对途中敌人施加同样效果", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([5, 25, 45, 65, 85] + 0.8 * AD) * (1 if is_champion else [0.4, 0.5, 0.6, 0.7, 0.8])"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 1},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "(0.2 + 0.05 * AP / 100) * is_champion", "duration": 1, "decay": "在 1 秒内衰减"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "去程 + 回程 = 单次伤害 × 2"},
+   "assumptions": [
+    "冷却用当前版本的 9/8/7/6/5，百科数据是 8/7.25/6.5/5.75/5",
+    "资料没给射程；去程和回程的命中时间都只算了 0.25 秒施法前摇（回程实际更晚）",
+    "资料的速度 1500 / 2400 取作去程 / 回程，radius 400 含义未说明，未使用",
+    "沿途提供视野未建模"
+   ]
+  },
+  "W": {
+   "name": "Going Rogue", "kind": "active", "max_rank": 5,
+   "inputs": {"facing_scoundrel": "是否正朝向 5000 距离内的恶徒（1/0）", "ally_killed_by_enemy": "敌方英雄击杀了友方英雄（阿克尚自己被杀不算）"},
+   "cast": {"targeting": "auto", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[40, 30, 20, 10, 0]"}, "cooldown": "[18, 14, 10, 6, 2]"},
+   "events": [
+    {"when": "custom", "if": "ally_killed_by_enemy", "desc": "被动：敌方英雄击杀友方英雄时被标记为恶徒 60 秒，再次击杀会刷新", "do": [
+      {"type": "state", "op": "set", "name": "scoundrel"}
+    ]},
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "set", "name": "recently_damaged"}
+    ]},
+    {"when": "kill", "if": "scoundrel and recently_damaged", "do": [
+      {"type": "special", "desc": "额外获得 100（资料缺单位，应为金币），1 秒后在泉水复活所有被该恶徒击杀且仍阵亡的友方英雄，并移除其他所有敌人的恶徒标记"},
+      {"type": "state", "op": "clear", "name": "scoundrel"}
+    ]},
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "going_rogue"},
+      {"type": "status", "kind": "camouflage", "to": "self", "duration": 2}
+    ]},
+    {"when": "tick", "state": "going_rogue", "every": 1, "if": "facing_scoundrel", "desc": "伪装期间朝向恶徒时持续获得的加成", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[80, 90, 100, 110, 120]"},
+      {"type": "buff", "stat": "mana_regen", "to": "self", "amount": "0.12 * (max_mana - mana)"}
+    ]},
+    {"when": "recast", "if": "going_rogue", "window": [1.5, 2.5], "desc": "手动结束；持续时间结束时自动触发；普攻或施放技能也会立刻结束", "do": [
+      {"type": "state", "op": "clear", "name": "going_rogue"}
+    ]}
+   ],
+   "assumptions": [
+    "伪装从 0.5 秒施法时间结束后开始计算；靠近地形或在草丛中时无限持续，离开后变为 2 秒，这里只写了 2 秒",
+    "“1 秒后可再次施放”按伪装开始后 1 秒计算",
+    "朝向恶徒时的加成是持续效果，用每秒一次的 tick 近似；法力回复的单位（每几秒回复 12% 已损法力）资料没说明",
+    "恶徒死亡时标记移除、阿克尚阵亡时不能领取等规则只在 special 里概述",
+    "“敌方击杀友方”没有对应触发器，用了 custom"
+   ]
+  },
+  "E": {
+   "name": "Heroic Swing", "kind": "active", "max_rank": 5,
+   "inputs": {"bonus_as": "额外攻击速度（1 表示 100%）", "is_champion": "被击杀的是否为敌方英雄（1/0）"},
+   "cast": {"targeting": "location", "range": 800, "width": 80, "speed": 2500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[18, 16.5, 15, 13.5, 12]"},
+   "events": [
+    {"when": "cast", "desc": "第一段：朝目标方向射出钩索，钩住第一个地形后进入最多 2.125 秒的准备", "do": [
+      {"type": "spawn", "entity": "hook", "at": "first_terrain_hit"},
+      {"type": "state", "op": "set", "name": "hook"}
+    ]},
+    {"when": "expire", "state": "hook", "do": [
+      {"type": "special", "desc": "没钩住地形，或准备期间被位移、定身、禁锢、变形：技能取消"}
+    ]},
+    {"when": "recast", "if": "hook", "desc": "第二段：绕地形顺时针或逆时针摆荡，撞到敌方英雄或地形时停下", "do": [
+      {"type": "state", "op": "clear", "name": "hook"},
+      {"type": "state", "op": "set", "name": "swinging"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "绕钩住的地形摆荡", "speed": 1200}
+    ]},
+    {"when": "tick", "state": "swinging", "every": 0.231, "desc": "摆荡中每 0.231 秒射击最近的可见敌人，附带 25% 效果的攻击特效", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([15, 30, 45, 60, 75] + 0.15 * AD) * (1 + 0.3 * bonus_as)"}
+    ]},
+    {"when": "recast", "if": "swinging", "window": [0.5, 99], "desc": "第三段（第二段 0.5 秒后可用）：跳向目标位置并射出最后一发", "do": [
+      {"type": "state", "op": "clear", "name": "swinging"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 3000},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([15, 30, 45, 60, 75] + 0.15 * AD) * (1 + 0.3 * bonus_as)"}
+    ]},
+    {"when": "kill", "if": "is_champion", "do": [
+      {"type": "cooldown", "op": "set", "ability": "E", "amount": "0.5"}
+    ]}
+   ],
+   "assumptions": [
+    "资料的三个速度 2500 / 1200 / 3000 没说明含义，这里依次取作钩索、摆荡、第三段跳跃的速度",
+    "第三段的 window 上限 99 只是表示“摆荡结束前都可以”，不是资料数值",
+    "摆荡中被定身或变形会被击落、暴击系数、100% 生命偷取、选敌优先级未建模",
+    "R 引导期间摆荡不会射击，未建模"
+   ]
+  },
+  "R": {
+   "name": "Comeuppance", "kind": "active", "max_rank": 3,
+   "inputs": {"channel_time": "松开前已经引导的秒数（0.5–2.5）", "crit_dmg_bonus": "额外暴击伤害加成（没有则为 0）"},
+   "cast": {"targeting": "unit", "range": 2500, "width": 120, "speed": 3200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 85, 70]"},
+   "kind_note": "引导期间可以移动",
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "channel"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 2.5},
+      {"type": "status", "kind": "revealed", "to": "self", "duration": 2.5}
+    ]},
+    {"when": "recast", "if": "channel", "window": [0.5, 2.5], "desc": "引导结束时自动触发，或 0.5 秒后手动提前开火：射出全部已装子弹，每发打中路径上第一个敌人", "do": [
+      {"type": "state", "op": "clear", "name": "channel"},
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "min(1 + floor(channel_time / [0.625, 0.5208, 0.4167] + 0.01), [5, 6, 7]) * ([25, 35, 45] + 0.15 * AD) * (1 + crit * (0.5 + 0.5 * crit_dmg_bonus)) * (1 + 2.0 * (1 - t_hp_pct))"}
+    ]},
+    {"when": "custom", "desc": "引导被取消", "do": [
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "5"}
+    ]}
+   ],
+   "derived": {
+    "Minimum Physical Damage per Bullet": "模型里的单发基础伤害 25/35/45 + 15% AD（资料把它排成 25/30/35/40/45 五个值，实际 3 级对应 25/35/45，可由“最低满弹伤害 ÷ 子弹数”验证：125/5、210/6、315/7）",
+    "Maximum Physical Damage per Bullet": "单发最低伤害 × 300%（已损生命值增幅达到上限 200%）",
+    "Minimum Charged Physical Damage": "满弹 5/6/7 发 × 单发最低伤害 = 125/210/315 + 75/90/105% AD",
+    "Damage to target on 67% missing hp": "满弹最低伤害 × 300%"
+   },
+   "assumptions": [
+    "子弹数按“施放时先装 1 发，之后每个间隔再装 1 发”计算（2.5 秒 ÷ 间隔 + 1 正好等于上限），资料只说逐渐装弹；+0.01 是为了抵消间隔数值四舍五入",
+    "0%→200% 增幅按已损生命值线性计算并在 100% 已损时封顶；资料另有一行“67% 已损生命值时的伤害”等于 3 倍，暗示更早封顶，但没有明确写出，这里没有采用",
+    "每发子弹按命中时目标的已损生命值分别计算，这里用同一个生命值一次算完全部子弹",
+    "暴击加成按 1 + 暴击率 × (50% + 50% × 额外暴击伤害) 计算，资料该处公式残缺",
+    "引导期间每 0.25 秒刷新目标身上的被动层数、对小兵斩杀、可命中建筑未建模",
+    "“引导被取消”没有对应触发器，用了 custom"
+   ]
+  }
+ }
+}

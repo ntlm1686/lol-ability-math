@@ -1,0 +1,866 @@
+﻿champion,champion_zh,slot,name_zh,name_en,category,targeting,damage_type,tags,cd_rank1,cd_max,cost_rank1,range,dmg_formula,dmg_ref_max
+Aatrox,暗裔剑魔,P,赐死剑气,Deathbringer Stance,empowered_attack,passive,magic,damage|empowered_attack|heal,22.0,10.0,,,,
+Aatrox,暗裔剑魔,Q,暗裔利刃,The Darkin Blade,control,skillshot,physical,airborne|aoe|damage|recast,14,6,0,25000,25.5–178.5 + 153–229.5% AD,522.8
+Aatrox,暗裔剑魔,W,恶火束链,Infernal Chains,single_damage,skillshot,physical,damage|slow,18,12,0,825,60–140 + 80% AD,260.0
+Aatrox,暗裔剑魔,E,暗影冲决,Umbral Dash,mobility,ground,none,dash|heal,9,5,0,25000,,
+Aatrox,暗裔剑魔,R,大灭,World Ender,control,instant,none,charm_fear_taunt|heal|reveal,120,80,0,25000,,
+Ahri,九尾妖狐,P,摄魂夺魄,Essence Theft,sustain,passive,none,heal|stacks,,,,,,
+Ahri,九尾妖狐,Q,欺诈宝珠,Orb of Deception,aoe_damage,skillshot,mixed,aoe|damage,7,7,55,970,80–280 + 100% AP,380.0
+Ahri,九尾妖狐,W,妖异狐火,Fox-Fire,single_damage,instant,magic,damage,9,5,30,700,64–192 + 64% AP,256.0
+Ahri,九尾妖狐,E,魅惑妖术,Charm,control,skillshot,magic,airborne|charm_fear_taunt|damage,12,12,60,975,80–240 + 85% AP,325.0
+Ahri,九尾妖狐,R,灵魄突袭,Spirit Rush,mobility,ground,magic,aoe|damage|dash|recast,140,100,100,450,60–120 + 35% AP,155.0
+Akali,离群之刺,P,我流忍法！潜龙印,Assassin's Mark,empowered_attack,passive,magic,damage|empowered_attack|stat_buff,,,,,,
+Akali,离群之刺,Q,我流奥义！寒影,Five Point Strike,aoe_damage,skillshot,magic,aoe|damage|slow|stat_buff,1.5,1.5,110,550,45–145 + 65% AD + 60% AP,302.5
+Akali,离群之刺,W,我流奥义！霞阵,Twilight Shroud,defense,skillshot,none,reveal|stealth,20,16,0,350,,
+Akali,离群之刺,E,我流奥义！隼舞,Shuriken Flip,mobility,skillshot,magic,damage|dash|recast,16,10,30,825,70–350 + 100% AD + 110% AP,610.0
+Akali,离群之刺,R,我流秘奥义！表里杀缭乱,Perfect Execution,mobility,point_click,magic,aoe|damage|dash|execute|recast,120,60,0,675,210–630 + 90% AP,720.0
+Akshan,影哨,P,无所不用,Dirty Fighting,empowered_attack,passive,mixed,damage|defensive|empowered_attack|shield,,,,,,
+Akshan,影哨,Q,去而复还,Avengerang,aoe_damage,skillshot,physical,aoe|damage|reveal,9,5,60,850,10–170 + 160% AD,410.0
+Akshan,影哨,W,赴险夺人,Going Rogue,defense,instant,none,stealth,18,2,40,5500,,
+Akshan,影哨,E,骄行荡寇,Heroic Swing,mobility,instant,physical,damage|dash|dot|recast,18,12,70,800,15% AD,22.5
+Akshan,影哨,R,恩怨相抵,Comeuppance,single_damage,point_click,physical,channel|damage|recast|reveal,100,70,100,2500,225–315% AD,472.5
+Alistar,牛头酋长,P,凯旋怒吼,Triumphant Roar,control,passive,none,heal|stacks|stun,3.0,3.0,,,,
+Alistar,牛头酋长,Q,大地粉碎,Pulverize,control,instant,magic,airborne|aoe|damage|stun,14,10,50,365,60–220 + 80% AP,300.0
+Alistar,牛头酋长,W,野蛮冲撞,Headbutt,control,point_click,magic,airborne|damage|dash|stun,14,10,50,650,55–275 + 100% AP,375.0
+Alistar,牛头酋长,E,践踏,Trample,control,instant,magic,damage|dot|empowered_attack|stacks|stun,12,10,50,350,80–200 + 70% AP,270.0
+Alistar,牛头酋长,R,坚定意志,Unbreakable Will,defense,instant,none,defensive,120,80,100,1,,
+Ambessa,铁血狼母,P,龙犬诡步,Drakehound's Step,mobility,passive,physical,damage|dash|reset|stat_buff,,,,,,
+Ambessa,铁血狼母,Q,暗袭 / 裂斩,Cunning Sweep / Sundering Slam,aoe_damage,skillshot,physical,aoe|damage,14,10,70,650,20–60 + 30% 额外AD,84.0
+Ambessa,铁血狼母,W,铁令,Repudiation,mobility,instant,physical,aoe|damage|dash|defensive|shield,18,14,70,325,50–150 + 50% 额外AD,190.0
+Ambessa,铁血狼母,E,血戮,Lacerate,mobility,instant,physical,aoe|damage|dash|slow,13,9,70,325,80–240 + 80–120% 额外AD,336.0
+Ambessa,铁血狼母,R,公开处刑,Public Execution,control,skillshot,physical,blink|damage|defensive|heal|shred|stun|suppress,130,100,0,1250,150–350 + 80% 额外AD,414.0
+Amumu,殇之木乃伊,P,诅咒之触,Cursed Touch,single_damage,passive,true,damage|true_damage,,,,,,
+Amumu,殇之木乃伊,Q,绷带牵引,Bandage Toss,control,skillshot,magic,airborne|damage|dash|stun,3,3,50,1100,70–170 + 85% AP,255.0
+Amumu,殇之木乃伊,W,绝望光环,Despair,aoe_damage,instant,magic,aoe|damage|dot,1,1,8,300,5,5.0
+Amumu,殇之木乃伊,E,阿木木的愤怒,Tantrum,aoe_damage,instant,magic,aoe|damage|defensive,9,5,35,350,65–185 + 50% AP,235.0
+Amumu,殇之木乃伊,R,木乃伊之咒,Curse of the Sad Mummy,control,instant,magic,airborne|aoe|damage|stun,150,100,100,550,200–400 + 80% AP,480.0
+Anivia,冰晶凤凰,P,寒霜涅槃,Rebirth,utility,passive,none,,240.0,240.0,,,,
+Anivia,冰晶凤凰,Q,寒冰闪耀,Flash Frost,control,skillshot,magic,aoe|damage|delayed|recast|slow|stun|summon,11,7,80,1075,110–330 + 70% AP,400.0
+Anivia,冰晶凤凰,W,寒冰屏障,Crystallize,defense,ground,none,defensive|summon|terrain,17,17,70,1000,,
+Anivia,冰晶凤凰,E,霜寒刺骨,Frostbite,single_damage,point_click,magic,damage,4,4,50,650,100–300 + 110% AP,410.0
+Anivia,冰晶凤凰,R,冰川风暴,Glacial Storm,aoe_damage,ground,magic,aoe|damage|dot|slow|summon,4,2,60,750,45–90 + 18.75% AP,108.8
+Annie,黑暗之女,P,嗜火,Pyromania,control,passive,none,stacks|stun,,,,,,
+Annie,黑暗之女,Q,碎裂之火,Disintegrate,single_damage,point_click,magic,damage|reset,4,4,60,625,80–240 + 80% AP,320.0
+Annie,黑暗之女,W,焚烧,Incinerate,aoe_damage,skillshot,magic,aoe|damage,7,7,70,600,70–250 + 80% AP,330.0
+Annie,黑暗之女,E,熔岩护盾,Molten Shield,aoe_damage,point_click,magic,aoe|damage|shield|summon,10,10,60,800,25–65 + 40% AP,105.0
+Annie,黑暗之女,R,提伯斯之怒,Summon: Tibbers,control,ground,magic,damage|recast|shred|stun|summon,130,100,100,600,150–400 + 75% AP,475.0
+Aphelios,残月之肃,P,传知者与真知者,The Hitman and the Seer,summon,passive,none,summon,,,,,,
+Aphelios,残月之肃,Q,武器技能,Weapon Abilites,control,other,none,ms_buff|root|slow,9,9,60,1450,,
+Aphelios,残月之肃,W,月相轮转,Phase,utility,instant,none,,0.8,0.8,0,250,,
+Aphelios,残月之肃,E,武器队列系统,Weapon Queue System,utility,instant,none,,0,0,0,1000,,
+Aphelios,残月之肃,R,清辉夜凝,Moonlight Vigil,aoe_damage,skillshot,physical,aoe|damage,120,100,100,1300,,
+Ashe,寒冰射手,P,冰霜射击,Frost Shot,empowered_attack,passive,physical,damage|empowered_attack|slow,,,,,,
+Ashe,寒冰射手,Q,射手的专注,Ranger's Focus,single_damage,instant,physical,damage|stacks,0,0,30,400,110–140% AD,210.0
+Ashe,寒冰射手,W,万箭齐发,Volley,aoe_damage,skillshot,physical,aoe|damage,18,4,75,1200,60–200 + 110% 额外AD,288.0
+Ashe,寒冰射手,E,鹰击长空,Hawkshot,utility,ground,none,reveal,5,5,0,25000,,
+Ashe,寒冰射手,R,魔法水晶箭,Enchanted Crystal Arrow,control,skillshot,magic,aoe|damage|slow|stun,100,60,100,25000,200–600 + 120% AP,720.0
+AurelionSol,铸星龙王,P,星海焕然,Cosmic Creator,utility,passive,none,execute|stacks,,,,,,
+AurelionSol,铸星龙王,Q,星河冲荡,Breath of Light,single_damage,skillshot,magic,channel|damage|defensive|dot|pct_health_damage,3,3,30,750,55–95% 目标最大生命 + 30% AP,2405.0
+AurelionSol,铸星龙王,W,星穹流丽,Astral Flight,utility,skillshot,none,channel|recast|reset,22,14,50,1500,,
+AurelionSol,铸星龙王,E,星芒凝汇,Singularity,control,ground,magic,airborne|aoe|damage|dot|execute|summon,12,12,90,750,50–150 + 60% AP,210.0
+AurelionSol,铸星龙王,R,星天落瀑,Falling Star / The Skies Descend,control,ground,magic,airborne|aoe|damage|slow|stun,120,100,100,1250,150–350 + 75% AP,425.0
+Aurora,双界灵兔,P,驱灵奇术,Spirit Abjuration,single_damage,passive,magic,damage|heal|stacks,,,,,,
+Aurora,双界灵兔,Q,飞去来咒,Twofold Hex,aoe_damage,skillshot,magic,aoe|damage|recast,9,7,60,900,67.5–217.5 + 60% AP,277.5
+Aurora,双界灵兔,W,灵纱洞开,Across the Veil,mobility,skillshot,none,dash|reset|stealth,22,18,80,700,,
+Aurora,双界灵兔,E,怪奇喷涌,The Weirding,aoe_damage,skillshot,magic,aoe|damage|slow,15,11,80,825,70–230 + 70% AP,300.0
+Aurora,双界灵兔,R,双界合一,Between Worlds,mobility,skillshot,magic,aoe|blink|damage|dash|defensive|recast|slow,140,100,100,250,175–375 + 70% AP,445.0
+Azir,沙漠皇帝,P,恕瑞玛的传承,Shurima's Legacy,single_damage,point_click,physical,damage|summon,90.0,90.0,,,,
+Azir,沙漠皇帝,Q,狂沙猛攻,Conquering Sands,mobility,ground,magic,aoe|damage|dash|slow,14,6,70,740,60–140 + 35% AP,175.0
+Azir,沙漠皇帝,W,沙兵现身,Arise!,empowered_attack,ground,magic,aoe|damage|empowered_attack|summon,1.5,1.5,40,525,50–110 + 45–65% AP,175.0
+Azir,沙漠皇帝,E,流沙移形,Shifting Sands,mobility,point_click,magic,aoe|damage|dash|shield,22,16,60,1100,60–220 + 40% AP,260.0
+Azir,沙漠皇帝,R,禁军之墙,Emperor's Divide,control,skillshot,magic,airborne|aoe|damage|dash|defensive|summon|terrain,120,90,100,250,200–600 + 75% AP,675.0
+Bard,星界游神,P,旅者的召唤,Traveler's Call,empowered_attack,passive,magic,damage|empowered_attack|slow,50.0,8.0,,,,
+Bard,星界游神,Q,星界束缚,Cosmic Binding,control,skillshot,magic,aoe|damage|slow|stun|terrain,11,7,60,25000,80–240 + 80% AP,320.0
+Bard,星界游神,W,游神圣坛,Caretaker's Shrine,sustain,ground,none,heal|reveal,0,0,70,800,,
+Bard,星界游神,E,神奇旅程,Magical Journey,utility,skillshot,none,,22,16,30,900,,
+Bard,星界游神,R,调和命运,Tempered Fate,defense,ground,none,defensive|summon,110,80,100,3400,,
+Belveth,虚空女皇,P,溶烛化紫 ,Death in Lavender ,buff,passive,none,empowered_attack|stacks|stat_buff,,,,,,
+Belveth,虚空女皇,Q,虚空激流,Void Surge,mobility,skillshot,physical,damage|dash,4,1,0,450,0–20 + 100% AD,170.0
+Belveth,虚空女皇,W,上觐沉渊,Above and Below,control,skillshot,magic,airborne|aoe|damage|slow,12,8,0,715,70–230 + 100% 额外AD + 125% AP,435.0
+Belveth,虚空女皇,E,搠面皇锋,Royal Maelstrom,control,instant,physical,channel|damage|defensive|dot|empowered_attack|heal|recast|root|stat_buff,24,12,0,500,24–40 + 32% AD,88.0
+Belveth,虚空女皇,R,万载豪筵,Endless Banquet,empowered_attack,point_click,true,damage|empowered_attack|execute|pct_health_damage|slow|stacks|summon|true_damage,1,1,0,450,150–250 + 100% AP + 25% 目标已损生命,662.5
+Blitzcrank,蒸汽机器人,P,法力屏障,Mana Barrier,sustain,passive,none,shield,90.0,90.0,,,,
+Blitzcrank,蒸汽机器人,Q,机械飞爪,Rocket Grab,single_damage,skillshot,magic,damage,20,16,100,1079,110–310 + 120% AP,430.0
+Blitzcrank,蒸汽机器人,W,过载运转,Overdrive,single_damage,instant,magic,damage|slow|stat_buff,15,15,75,1,,
+Blitzcrank,蒸汽机器人,E,能量铁拳,Power Fist,control,instant,physical,airborne|damage|empowered_attack,7,5,25,300,,
+Blitzcrank,蒸汽机器人,R,静电力场,Static Field,empowered_attack,instant,magic,damage|delayed|empowered_attack|shield|silence_blind_etc|stacks,60,20,100,600,275–525 + 100% AP,625.0
+Brand,复仇焰魂,P,炽热之焰,Blaze,single_damage,passive,magic,damage|delayed|stacks,,,,,,
+Brand,复仇焰魂,Q,火焰烙印,Sear,control,skillshot,magic,damage|stun,8,6,70,1050,70–190 + 65% AP,255.0
+Brand,复仇焰魂,W,烈焰之柱,Pillar of Flame,aoe_damage,ground,magic,aoe|damage|delayed,10,8,60,900,75–255 + 60% AP,315.0
+Brand,复仇焰魂,E,烈火燃烧,Conflagration,aoe_damage,point_click,magic,aoe|damage,13,9,90,625,55–155 + 60% AP,215.0
+Brand,复仇焰魂,R,烈焰风暴,Pyroclasm,aoe_damage,point_click,magic,aoe|damage|slow|stacks,100,80,100,750,300–750 + 75% AP,825.0
+Braum,弗雷尔卓德之心,P,震荡猛击,Concussive Blows,control,passive,magic,damage|empowered_attack|stacks|stun,,,,,,
+Braum,弗雷尔卓德之心,Q,寒冬之咬,Winter's Bite,single_damage,skillshot,magic,damage|shield|slow|stacks,8,6,45,1000,75–275 + 2.5% 最大生命,337.5
+Braum,弗雷尔卓德之心,W,挺身而出,Stand Behind Me,mobility,point_click,none,dash,12,8,40,650,,
+Braum,弗雷尔卓德之心,E,坚不可摧,Unbreakable,sustain,skillshot,none,defensive|shield,16,8,30,25000,,
+Braum,弗雷尔卓德之心,R,冰川裂隙,Glacial Fissure,control,skillshot,magic,airborne|aoe|damage|slow,130,100,100,1250,150–450 + 60% AP,510.0
+Briar,狂厄蔷薇,P,猩红诅咒,Crimson Curse,single_damage,passive,physical,damage|heal|stacks,,,,,,
+Briar,狂厄蔷薇,Q,冲头,Head Rush,control,point_click,magic,damage|dash|shred|stun,13,9,0,475,60–180 + 80% 额外AD + 60% AP,304.0
+Briar,狂厄蔷薇,W,血莽 / 噬击,Blood Frenzy / Snack Attack,control,ground,physical,charm_fear_taunt|damage|dash|empowered_attack|heal|recast,14,10,0,350,60–100% AD,150.0
+Briar,狂厄蔷薇,E,惊吼,Chilling Scream,control,skillshot,magic,airborne|aoe|channel|damage|defensive|heal|slow|stun|terrain,16,16,0,400,220–660 + 340% 额外AD + 340% AP,1272.0
+Briar,狂厄蔷薇,R,毙除,Certain Death,control,skillshot,magic,aoe|charm_fear_taunt|damage|heal,120,80,0,12000,150–350 + 50% 额外AD + 120% AP,510.0
+Caitlyn,皮城女警,P,爆头,Headshot,empowered_attack,passive,physical,damage|empowered_attack|stacks|summon,,,,,,
+Caitlyn,皮城女警,Q,和平使者,Piltover Peacemaker,aoe_damage,skillshot,physical,aoe|damage|reveal|summon,10,6,55,1250,50–210 + 125–205% AD,517.5
+Caitlyn,皮城女警,W,约德尔诱捕器,Yordle Snap Trap,control,ground,none,reveal|root|summon,0.5,0.5,20,800,,
+Caitlyn,皮城女警,E,90口径绳网,90 Caliber Net,single_damage,skillshot,magic,damage|slow,16,8,75,750,80–280 + 80% AP,360.0
+Caitlyn,皮城女警,R,让子弹飞,Ace in the Hole,single_damage,point_click,physical,channel|damage|reveal,90,90,100,3500,300–650 + 100% 额外AD,730.0
+Camille,青钢影,P,适应性防御,Adaptive Defenses,sustain,passive,none,empowered_attack|shield,18.0,10.0,,,,
+Camille,青钢影,Q,精准礼仪,Precision Protocol,empowered_attack,instant,mixed,damage|empowered_attack|ms_buff|recast,9,5,25,325,20–40% AD,60.0
+Camille,青钢影,W,战术横扫,Tactical Sweep,aoe_damage,skillshot,physical,aoe|damage|delayed|heal|slow,12,10,50,610,50–150 + 60% 额外AD,198.0
+Camille,青钢影,E,钩索,Hookshot,control,skillshot,none,airborne|dash|recast|stun|terrain,16,12,70,800,,
+Camille,青钢影,R,海克斯最后通牒,The Hextech Ultimatum,control,point_click,magic,airborne|channel|damage|dash|defensive|pct_health_damage|summon,140,90,100,475,4–8% 目标当前生命,100.0
+Cassiopeia,魔蛇之拥,P,优雅蛇行,Serpentine Grace,buff,passive,none,ms_buff,,,,,,
+Cassiopeia,魔蛇之拥,Q,瘟毒爆炸,Noxious Blast,aoe_damage,ground,magic,aoe|damage|delayed|dot|ms_buff,3.5,3.5,50,850,75–215 + 65% AP,280.0
+Cassiopeia,魔蛇之拥,W,剧毒迷雾,Miasma,aoe_damage,ground,magic,aoe|damage|dot|silence_blind_etc|slow,24,16,70,700,100–200 + 50% AP,250.0
+Cassiopeia,魔蛇之拥,E,双生毒牙,Twin Fang,single_damage,point_click,magic,damage|heal|reset,0.75,0.75,45,700,20–100 + 65% AP,165.0
+Cassiopeia,魔蛇之拥,R,石化凝视,Petrifying Gaze,control,skillshot,magic,aoe|damage|slow|stun,120,80,100,825,150–350 + 50% AP,400.0
+Chogath,虚空恐惧,P,肉食者,Carnivore,sustain,passive,none,heal,,,,,,
+Chogath,虚空恐惧,Q,破裂,Rupture,control,ground,magic,airborne|aoe|damage|slow,6,6,50,950,80–300 + 100% AP,400.0
+Chogath,虚空恐惧,W,野性尖叫,Feral Scream,aoe_damage,skillshot,magic,aoe|damage|silence_blind_etc,11,9,70,300,80–280 + 70% AP,350.0
+Chogath,虚空恐惧,E,恐惧之刺,Vorpal Spikes,empowered_attack,instant,magic,aoe|damage|empowered_attack|pct_health_damage|slow|stacks,8,4,30,40,60–300 + 90% AP + 7.5–11.7% 目标最大生命,682.5
+Chogath,虚空恐惧,R,盛宴,Feast,single_damage,point_click,true,damage|stacks|true_damage,80,60,100,175,300–650 + 50% AP + 10% 额外生命,800.0
+Corki,英勇投弹手,P,海克斯科技军备,Hextech Munitions,empowered_attack,passive,mixed,damage|empowered_attack,,,,,,
+Corki,英勇投弹手,Q,磷光炸弹,Phosphorus Bomb,aoe_damage,ground,magic,aoe|damage|reveal,9,7,60,825,70–250 + 130% 额外AD + 100% AP,454.0
+Corki,英勇投弹手,W,瓦尔基里俯冲,Valkyrie,aoe_damage,ground,magic,aoe|damage|dot,20,12,80,600,200–500 + 200% 额外AD + 150% AP,810.0
+Corki,英勇投弹手,E,格林机枪,Gatling Gun,aoe_damage,instant,physical,aoe|damage|dot|shred|stacks,12,12,50,600,80–280 + 240% 额外AD,472.0
+Corki,英勇投弹手,R,火箭轰击,Missile Barrage,empowered_attack,skillshot,physical,aoe|damage|empowered_attack,2,2,35,1225,180–500 + 170% 额外AD,636.0
+Darius,诺克萨斯之手,P,出血,Hemorrhage,empowered_attack,passive,physical,damage|empowered_attack|stacks,,,,,,
+Darius,诺克萨斯之手,Q,大杀四方,Decimate,aoe_damage,instant,physical,aoe|damage|delayed|heal|stacks,9,4,25,1,50–170 + 100–140% AD,380.0
+Darius,诺克萨斯之手,W,致残打击,Crippling Strike,empowered_attack,instant,physical,damage|empowered_attack|reset|slow,5,5,40,300,40–60% AD,90.0
+Darius,诺克萨斯之手,E,无情铁手,Apprehend,control,skillshot,none,airborne|shred|slow,26,16,70,535,,
+Darius,诺克萨斯之手,R,诺克萨斯断头台,Noxian Guillotine,mobility,point_click,true,damage|dash|recast|stacks|true_damage,120,80,100,460,250–750 + 150% 额外AD,870.0
+Diana,皎月女神,P,月银之刃,Moonsilver Blade,aoe_damage,passive,magic,aoe|damage,,,,,,
+Diana,皎月女神,Q,新月打击,Crescent Strike,aoe_damage,ground,magic,aoe|damage|reveal|stealth,8,6,50,900,70–210 + 70% AP,280.0
+Diana,皎月女神,W,苍白之瀑,Pale Cascade,aoe_damage,instant,magic,aoe|damage|delayed|shield,15,9,40,800,60–204 + 54% AP,258.0
+Diana,皎月女神,E,月神冲刺,Lunar Rush,mobility,point_click,magic,damage|dash,22,14,40,825,50–130 + 60% AP,190.0
+Diana,皎月女神,R,月之降临,Moonfall,control,instant,magic,airborne|aoe|damage|delayed|reveal|slow,100,80,100,475,340–740 + 120% AP,860.0
+DrMundo,祖安狂人,P,想去哪就去哪,Goes Where He Pleases,control,passive,none,heal|root,60.0,15.0,,,,
+DrMundo,祖安狂人,Q,病毒屠刀,Infected Bonesaw,single_damage,skillshot,magic,damage|heal|pct_health_damage|slow,4,4,0,975,20–30% 目标当前生命,375.0
+DrMundo,祖安狂人,W,电击疗法,Heart Zapper,single_damage,instant,magic,damage|delayed|dot|heal|recast,17,15,0,325,80–320,320.0
+DrMundo,祖安狂人,E,大力行医,Blunt Force Trauma,single_damage,instant,physical,damage|stat_buff,9,6,0,,7–63 + 9.8% 额外生命,161.0
+DrMundo,祖安狂人,R,极限剂量,Maximum Dosage,sustain,instant,none,heal|ms_buff,120,120,0,20,,
+Draven,荣耀行刑官,P,德莱文联盟,League of Draven,summon,passive,none,stacks|summon,,,,,,
+Draven,荣耀行刑官,Q,旋转飞斧,Spinning Axe,empowered_attack,instant,physical,damage|empowered_attack,12,8,45,300,40–60 + 75–115% 额外AD,152.0
+Draven,荣耀行刑官,W,血性冲刺,Blood Rush,buff,instant,none,ms_buff|reset|stat_buff,12,12,40,1000,,
+Draven,荣耀行刑官,E,开道利斧,Stand Aside,control,skillshot,physical,airborne|aoe|damage|slow,16,12,70,1050,75–215 + 50% 额外AD,255.0
+Draven,荣耀行刑官,R,冷血追命,Whirling Death,aoe_damage,skillshot,physical,aoe|damage|execute|recast|stacks,100,80,100,20000,350–750 + 220–300% 额外AD,990.0
+Ekko,时间刺客,P,Z型驱动共振,Z-Drive Resonance,empowered_attack,passive,magic,damage|empowered_attack|ms_buff|stacks,,,,,,
+Ekko,时间刺客,Q,时间卷曲器,Timewinder,aoe_damage,skillshot,magic,aoe|damage|delayed|slow,9,7,40,1075,120–280 + 90% AP,370.0
+Ekko,时间刺客,W,时光交错,Parallel Convergence,control,ground,none,delayed|empowered_attack|shield|slow|stun,22,14,30,1600,,
+Ekko,时间刺客,E,相位俯冲,Phase Dive,mobility,skillshot,magic,blink|damage|dash|empowered_attack|stat_buff,9,7,40,325,50–150 + 40% AP,190.0
+Ekko,时间刺客,R,时空断裂,Chronobreak,mobility,instant,magic,aoe|blink|damage|defensive|heal|reveal,110,50,100,850,200–500 + 175% AP,675.0
+Elise,蜘蛛女皇,P,蜘蛛女皇,Spider Queen,empowered_attack,passive,magic,damage|empowered_attack|heal,,,,,,
+Elise,蜘蛛女皇,Q,神经毒素 / 剧毒之蜇,Neurotoxin / Venomous Bite,mobility,point_click,magic,damage|dash,6,6,80,615,40–160,160.0
+Elise,蜘蛛女皇,W,自爆蜘蛛 / 掠行狂暴,Volatile Spiderling / Skittering Frenzy,aoe_damage,ground,magic,aoe|damage|delayed|summon,12,12,60,950,60–220 + 75% AP,295.0
+Elise,蜘蛛女皇,E,结茧 / 盘丝,Cocoon / Rappel,control,skillshot,none,heal|reveal|stealth|stun,12,10,50,1075,,
+Elise,蜘蛛女皇,R,蜘蛛形态,Spider Form,summon,instant,none,summon,3,3,0,20,,
+Evelynn,痛苦之拥,P,恶魔魅影,Demon Shade,sustain,passive,none,heal|stealth,,,,,,
+Evelynn,痛苦之拥,Q,憎恨之刺,Hate Spike,single_damage,skillshot,magic,damage|recast,4,4,40,800,145–345 + 175% AP,520.0
+Evelynn,痛苦之拥,W,引诱,Allure,control,point_click,magic,charm_fear_taunt|damage|delayed|reset|shred|slow,15,11,60,1200,250–450 + 60% AP,510.0
+Evelynn,痛苦之拥,E,鞭笞,Whiplash,mobility,point_click,magic,damage|dash|empowered_attack|ms_buff,8,8,40,210,60–180,180.0
+Evelynn,痛苦之拥,R,最终抚慰,Last Caress,mobility,skillshot,magic,aoe|blink|damage|defensive,120,80,100,25000,300–900 + 180% AP,1080.0
+Ezreal,探险家,P,咒能高涨,Rising Spell Force,utility,passive,none,stacks,,,,,,
+Ezreal,探险家,Q,秘术射击,Mystic Shot,single_damage,skillshot,physical,damage,5.5,4.5,28,1150,20–120 + 130% AD + 15% AP,330.0
+Ezreal,探险家,W,精华跃动,Essence Flux,single_damage,skillshot,magic,damage|delayed|reset,8,8,50,1150,80–300 + 100% 额外AD + 70–90% AP,470.0
+Ezreal,探险家,E,奥术跃迁,Arcane Shift,mobility,ground,magic,blink|damage,26,14,70,475,80–280 + 50% 额外AD + 75% AP,395.0
+Ezreal,探险家,R,精准弹幕,Trueshot Barrage,aoe_damage,skillshot,magic,aoe|damage|delayed,120,90,100,25000,350–750 + 100% 额外AD + 90% AP,920.0
+Fiddlesticks,远古恐惧,P,巫骇草人,A Harmless Scarecrow,utility,vector,none,,,,,,,
+Fiddlesticks,远古恐惧,Q,恐惧,Terrify,control,point_click,magic,charm_fear_taunt|damage,15,13,65,575,40–120,120.0
+Fiddlesticks,远古恐惧,W,五骨丰登,Bountiful Harvest,aoe_damage,proximity,magic,aoe|channel|damage|dot|execute|heal|pct_health_damage,10,8,60,650,120–360 + 90% AP + 12–22% 目标已损生命,725.0
+Fiddlesticks,远古恐惧,E,夜割,Reap,aoe_damage,ground,magic,aoe|damage|silence_blind_etc|slow,10,6,40,850,70–210 + 50% AP,260.0
+Fiddlesticks,远古恐惧,R,群鸦风暴,Crowstorm,mobility,ground,magic,aoe|blink|channel|damage|dot,140,80,100,800,750–1750 + 250% AP,2000.0
+Fiora,无双剑姬,P,决斗之舞,Duelist's Dance,single_damage,passive,true,damage|heal|reveal|true_damage,,,,,,
+Fiora,无双剑姬,Q,破空斩,Lunge,mobility,ground,physical,damage|dash|empowered_attack,13,6,20,400,70–110 + 90–110% 额外AD,198.0
+Fiora,无双剑姬,W,劳伦特心眼刀,Riposte,control,skillshot,magic,aoe|damage|defensive|root|slow|stun,24,16,50,750,110–270 + 100% AP,370.0
+Fiora,无双剑姬,E,夺命连刺,Bladework,single_damage,instant,physical,damage|slow|stat_buff,11,7,40,425,,
+Fiora,无双剑姬,R,无双挑战,Grand Challenge,sustain,point_click,none,heal|ms_buff|reveal,110,70,100,500,,
+Fizz,潮汐海灵,P,伶俐斗士,Nimble Fighter,defense,passive,none,defensive,,,,,,
+Fizz,潮汐海灵,Q,淘气打击,Urchin Strike,mobility,point_click,mixed,damage|dash|empowered_attack,8,6,50,550,10–70 + 55% AP,125.0
+Fizz,潮汐海灵,W,海石三叉戟,Seastone Trident,empowered_attack,instant,magic,damage|dot|empowered_attack|reset,7,3,30,600,50–130 + 45% AP,175.0
+Fizz,潮汐海灵,E,古灵/精怪,Playful / Trickster,mobility,ground,magic,aoe|damage|dash|defensive|recast|slow,16,8,75,400,80–280 + 95% AP,375.0
+Fizz,潮汐海灵,R,巨鲨强袭,Chum the Waters,control,ground,magic,airborne|aoe|damage|delayed|reveal|slow,120,80,100,1300,300–500 + 120% AP,620.0
+Galio,正义巨像,P,巨像重击,Colossal Smash,empowered_attack,passive,magic,aoe|damage|empowered_attack|stat_buff,5.0,5.0,,,,
+Galio,正义巨像,Q,战争罡风,Winds of War,single_damage,ground,magic,damage,11,7,60,825,70–210 + 70% AP,280.0
+Galio,正义巨像,W,杜朗护盾,Shield of Durand,control,instant,magic,aoe|charm_fear_taunt|damage|defensive|shield|slow,18,14,50,275,60–180 + 90% AP,270.0
+Galio,正义巨像,E,正义冲拳,Justice Punch,control,ground,magic,airborne|aoe|damage|dash,11,7,50,650,90–250 + 90% AP,340.0
+Galio,正义巨像,R,英雄登场,Hero's Entrance,control,point_click,magic,airborne|aoe|damage|delayed|shield,180,140,100,4000,150–350 + 70% AP,420.0
+Gangplank,海洋之灾,P,烈火审讯,Trial by Fire,empowered_attack,passive,true,damage|empowered_attack|ms_buff|true_damage,15.0,15.0,,,,
+Gangplank,海洋之灾,Q,枪火谈判,Parrrley,empowered_attack,point_click,physical,damage|empowered_attack,4.5,4.5,50,625,10–130 + 100% AD,280.0
+Gangplank,海洋之灾,W,坏血病疗法,Remove Scurvy,sustain,instant,none,heal,22,14,60,400,,
+Gangplank,海洋之灾,E,火药桶,Powder Keg,aoe_damage,ground,physical,aoe|damage|delayed|slow|summon,0,0,0,1000,75–195,195.0
+Gangplank,海洋之灾,R,加农炮幕,Cannon Barrage,aoe_damage,ground,magic,aoe|damage|dot|slow,160,120,100,30000,840–2100 + 210% AP,2310.0
+Garen,德玛西亚之力,P,坚韧,Perseverance,utility,passive,none,,,,,,,
+Garen,德玛西亚之力,Q,致命打击,Decisive Strike,single_damage,instant,physical,damage|ms_buff|silence_blind_etc|slow,8,8,0,300,30–150 + 50% AD,225.0
+Garen,德玛西亚之力,W,勇气,Courage,sustain,instant,none,defensive|shield|stat_buff,22,12,0,,,
+Garen,德玛西亚之力,E,审判,Judgment,aoe_damage,instant,physical,aoe|damage|dot|recast|stat_buff,9,6,0,325,4–16 + 36–48% AD,88.0
+Garen,德玛西亚之力,R,德玛西亚正义,Demacian Justice,single_damage,point_click,true,damage|execute|pct_health_damage|true_damage,120,80,0,400,150–350 + 25–35% 目标已损生命,787.5
+Gnar,迷失之牙,P,狂怒基因,Rage Gene,utility,passive,none,,,,,,,
+Gnar,迷失之牙,Q,投掷回力标 / 投掷顽石,Boomerang Throw / Boulder Toss,aoe_damage,skillshot,physical,aoe|damage|defensive|slow,16,10,0,1100,5–165 + 125% AD,352.5
+Gnar,迷失之牙,W,亢奋 /  痛殴,Hyper / Wallop,control,passive,magic,damage|empowered_attack|pct_health_damage|stacks|stun,7,7,0,,0–40 + 6–14% 目标最大生命 + 100% AP,490.0
+Gnar,迷失之牙,E,轻跳 / 猛踏,Hop / Crunch,mobility,ground,physical,damage|dash|slow|stat_buff,22,12,0,475,50–190 + 6% 最大生命,340.0
+Gnar,迷失之牙,R,呐啊！,GNAR!,control,skillshot,physical,airborne|aoe|damage|slow|stun|terrain,90,30,0,590,200–400 + 50% 额外AD + 100% AP,540.0
+Gragas,酒桶,P,欢乐时光,Happy Hour,sustain,passive,none,heal,12.0,6.0,,,,
+Gragas,酒桶,Q,滚动酒桶,Barrel Roll,aoe_damage,ground,magic,aoe|damage|delayed|recast|slow,10,6,80,850,120–360 + 120% AP,480.0
+Gragas,酒桶,W,醉酒狂暴,Drunken Rage,empowered_attack,instant,magic,aoe|damage|defensive|empowered_attack|pct_health_damage,5,5,30,20,20–140 + 7% 目标最大生命 + 70% AP,385.0
+Gragas,酒桶,E,肉弹冲击,Body Slam,control,skillshot,magic,airborne|aoe|damage|dash|stun,14,12,50,600,80–260 + 60% AP,320.0
+Gragas,酒桶,R,爆破酒桶,Explosive Cask,control,ground,magic,airborne|aoe|damage,100,70,100,1000,200–400 + 80% AP,480.0
+Graves,法外狂徒,P,新命运,New Destiny,control,passive,physical,airborne|damage|stat_buff,,,,,,
+Graves,法外狂徒,Q,穷途末路,End of the Line,aoe_damage,skillshot,physical,aoe|damage|delayed,13,6,80,925,130–350 + 120–220% 额外AD,526.0
+Graves,法外狂徒,W,烟幕弹,Smoke Screen,aoe_damage,ground,magic,aoe|damage|defensive|slow,26,18,70,950,60–260 + 60% AP,320.0
+Graves,法外狂徒,E,快速拔枪,Quickdraw,mobility,ground,none,dash|stacks,16,12,40,425,,
+Graves,法外狂徒,R,终极爆弹,Collateral Damage,single_damage,skillshot,physical,damage,100,60,100,1000,275–575 + 150% 额外AD,695.0
+Gwen,灵罗娃娃,P,千穿百孔,A Thousand Cuts,empowered_attack,passive,magic,damage|empowered_attack|heal,,,,,,
+Gwen,灵罗娃娃,Q,快刀剪乱,Snip Snip!,empowered_attack,skillshot,mixed,aoe|damage|defensive|empowered_attack|stacks,6.5,3.5,40,450,110–310 + 45% AP,355.0
+Gwen,灵罗娃娃,W,丝缕缠流,Hallowed Mist,defense,instant,none,defensive|recast|summon,22,18,60,,,
+Gwen,灵罗娃娃,E,断续疾走,Skip 'n Slash,mobility,ground,magic,damage|dash|empowered_attack|reset|stat_buff,13,11,35,400,8–20 + 25% AP,45.0
+Gwen,灵罗娃娃,R,引针簇射,Needlework,aoe_damage,skillshot,magic,aoe|damage|recast|slow,120,80,100,1200,270–810 + 72% AP,882.0
+Hecarim,战争之影,P,征战之路,Warpath,buff,passive,none,ms_buff|stat_buff,,,,,,
+Hecarim,战争之影,Q,暴走,Rampage,aoe_damage,instant,physical,aoe|damage|stacks,4,4,28,350,60–160 + 90% 额外AD,232.0
+Hecarim,战争之影,W,恐惧之灵,Spirit of Dread,aoe_damage,instant,magic,aoe|damage|dot|heal,14,14,50,525,100–300 + 100% AP,400.0
+Hecarim,战争之影,E,毁灭冲锋,Devastating Charge,control,instant,physical,airborne|damage|ms_buff,20,16,60,300,60–180 + 100% 额外AD,260.0
+Hecarim,战争之影,R,暗影冲击,Onslaught of Shadows,control,ground,magic,aoe|charm_fear_taunt|damage|dash|summon,140,100,100,50000,150–350 + 100% AP,450.0
+Heimerdinger,大发明家,P,海克斯科技亲和,Hextech Affinity,buff,passive,none,ms_buff|summon,,,,,,
+Heimerdinger,大发明家,Q,H-28 G 进化炮台,H-28 G Evolution Turret,single_damage,ground,magic,damage|delayed|summon,1,1,20,350,,
+Heimerdinger,大发明家,W,海克斯科技微型导弹,Hextech Micro-Rockets,aoe_damage,ground,magic,aoe|damage|defensive|summon,11,7,50,1325,40–140 + 55% AP,195.0
+Heimerdinger,大发明家,E,CH-2电子风暴手雷,CH-2 Electron Storm Grenade,control,ground,magic,aoe|damage|slow|stun|summon,11,11,85,970,60–220 + 60% AP,280.0
+Heimerdinger,大发明家,R,升级！！！,UPGRADE!!!,control,instant,none,defensive|recast|slow|stun|summon,100,70,100,1,,
+Hwei,异画师,P,落款,Signature of the Visionary,aoe_damage,passive,magic,aoe|damage|delayed,,,,,,
+Hwei,异画师,Q,主题：灾,Subject: Disaster,control,instant,none,root|slow,10,6,80,,,
+Hwei,异画师,W,主题：靖,Subject: Serenity,control,instant,none,charm_fear_taunt|empowered_attack|shield,18,16,90,,,
+Hwei,异画师,E,主题：悚,Subject: Torment,control,instant,none,charm_fear_taunt|root|slow,12,10,50,,,
+Hwei,异画师,R,焚心绚华绘,Spiraling Despair,single_damage,skillshot,magic,damage|dot|slow|stacks,120,80,100,1300,230–540 + 95% AP,635.0
+Illaoi,海兽祭司,P,古神先知,Prophet of an Elder God,empowered_attack,passive,physical,aoe|damage|empowered_attack|heal|summon,20.0,7.25,,,,
+Illaoi,海兽祭司,Q,触手猛击,Tentacle Smash,aoe_damage,skillshot,physical,aoe|damage,10,6,40,850,,
+Illaoi,海兽祭司,W,严酷训诫,Harsh Lesson,mobility,instant,physical,damage|dash|empowered_attack|pct_health_damage|stat_buff,4,4,30,400,3–5% 目标最大生命,125.0
+Illaoi,海兽祭司,E,灵魂试炼,Test of Spirit,single_damage,skillshot,mixed,damage|slow|summon,16,12,35,900,,
+Illaoi,海兽祭司,R,过界信仰,Leap of Faith,aoe_damage,skillshot,physical,aoe|damage|defensive|summon,120,70,100,450,150–350 + 50% 额外AD,390.0
+Irelia,刀锋舞者,P,艾欧尼亚热诚,Ionian Fervor,empowered_attack,passive,magic,damage|empowered_attack|stacks|stat_buff,,,,,,
+Irelia,刀锋舞者,Q,利刃冲击,Bladesurge,mobility,point_click,physical,damage|dash|empowered_attack|heal,10,6,15,600,5–85 + 70% AD,190.0
+Irelia,刀锋舞者,W,距破之舞,Defiant Dance,aoe_damage,instant,physical,aoe|damage,20,12,70,825,30–150 + 120% AD + 120% AP,450.0
+Irelia,刀锋舞者,E,比翼双刃,Flawless Duet,control,ground,magic,aoe|damage|recast|stun,16,10,50,850,70–230 + 80% AP,310.0
+Irelia,刀锋舞者,R,先锋之刃,Vanguard's Edge,aoe_damage,skillshot,magic,aoe|damage|slow|terrain,125,85,100,950,125–275 + 70% AP,345.0
+Ivern,翠神,P,森林之友,Friend of the Forest,utility,point_click,none,,,,,,,
+Ivern,翠神,Q,根深敌固,Rootcaller,control,skillshot,magic,damage|dash|recast|root,14,10,60,1125,80–260 + 70% AP,330.0
+Ivern,翠神,W,揠苗助攻,Brushmaker,empowered_attack,ground,magic,damage|empowered_attack|reveal,0.5,0.5,30,1150,20–50 + 20% AP,70.0
+Ivern,翠神,E,种豆得瓜,Triggerseed,aoe_damage,point_click,magic,aoe|damage|delayed|shield|slow|summon,11,7,70,750,70–150 + 80% AP,230.0
+Ivern,翠神,R,小菊！,Daisy!,control,skillshot,physical,airborne|aoe|damage|dash|recast|summon,140,120,100,600,,
+Janna,风暴之怒,P,顺风而行,Tailwind,buff,passive,none,ms_buff,,,,,,
+Janna,风暴之怒,Q,飓风呼啸,Howling Gale,control,skillshot,magic,airborne|aoe|damage|recast|summon,14,14,90,1075,85–285 + 80% AP,365.0
+Janna,风暴之怒,W,和风守护,Zephyr,single_damage,point_click,magic,damage|ms_buff|slow|summon,8,6,50,4294967295,55–175 + 50% AP,225.0
+Janna,风暴之怒,E,风暴之眼,Eye Of The Storm,control,point_click,none,airborne|reset|shield|summon,16,12,70,800,,
+Janna,风暴之怒,R,复苏季风,Monsoon,control,instant,none,airborne|heal|summon,130,100,100,725,,
+JarvanIV,德玛西亚皇子,P,战争律动,Martial Cadence,empowered_attack,passive,physical,damage|empowered_attack,,,,,,
+JarvanIV,德玛西亚皇子,Q,巨龙撞击,Dragon Strike,control,skillshot,physical,airborne|aoe|damage|shred,10,6,45,770,90–250 + 145% 额外AD,366.0
+JarvanIV,德玛西亚皇子,W,黄金圣盾,Golden Aegis,sustain,instant,none,shield|slow|summon,9,9,30,625,,
+JarvanIV,德玛西亚皇子,E,德邦军旗,Demacian Standard,aoe_damage,ground,magic,aoe|damage|stat_buff|summon,12,10,55,860,80–240 + 80% AP,320.0
+JarvanIV,德玛西亚皇子,R,天崩地裂,Cataclysm,mobility,point_click,physical,aoe|damage|dash|recast|terrain,120,90,100,650,200–450 + 180% 额外AD,594.0
+Jax,武器大师,P,无情连打,Relentless Assault,utility,passive,none,stacks,,,,,,
+Jax,武器大师,Q,跳斩,Leap Strike,mobility,point_click,physical,damage|dash,8,6,50,700,65–225 + 100% 额外AD,305.0
+Jax,武器大师,W,蓄力一击,Empower,mobility,instant,magic,damage|dash|empowered_attack,7,3,30,300,50–190 + 60% AP,250.0
+Jax,武器大师,E,反击风暴,Counter Strike,control,instant,magic,aoe|damage|defensive|pct_health_damage|recast|stun|summon,17,9,50,300,80–320 + 140% AP + 7% 目标最大生命,635.0
+Jax,武器大师,R,武器大师,Grandmaster-at-Arms,single_damage,instant,magic,damage|stacks,110,90,100,260,100–250 + 100% AP,350.0
+Jayce,未来守护者,P,海克斯科技电容,Hextech Capacitor,buff,passive,none,ms_buff,,,,,,
+Jayce,未来守护者,Q,苍穹之跃 / 电能震荡,To the Skies! / Shock Blast,mobility,point_click,physical,aoe|damage|dash|delayed|slow,16,6,40,600,60–285 + 135% 额外AD,393.0
+Jayce,未来守护者,W,闪电领域 / 超能电荷,Lightning Field / Hyper Charge,aoe_damage,instant,magic,aoe|damage|dot,10,10,40,285,140–440 + 100% AP,540.0
+Jayce,未来守护者,E,雷霆一击 / 加速之门,Thundering Blow / Acceleration Gate,control,point_click,magic,airborne|damage|pct_health_damage,20,10,55,240,8–22% 目标最大生命 + 100% 额外AD,630.0
+Jayce,未来守护者,R,墨丘利之炮 / 墨丘利之锤,Mercury Cannon / Mercury Hammer,utility,instant,none,shred,6,6,0,600,,
+Jhin,戏命师,P,低语,Whisper,single_damage,passive,physical,damage|execute,,,,,,
+Jhin,戏命师,Q,曼舞手雷,Dancing Grenade,aoe_damage,point_click,physical,aoe|damage,7,5,40,550,90.2–295.2 + 90.2–151.7% AD + 123% AP,645.8
+Jhin,戏命师,W,致命华彩,Deadly Flourish,control,skillshot,physical,damage|root|summon,12,12,50,3000,60–200 + 50% AD,275.0
+Jhin,戏命师,E,万众倾倒,Captive Audience,aoe_damage,ground,magic,aoe|damage|delayed|slow|stealth|summon,2,2,30,750,20–260 + 120% AD + 100% AP,540.0
+Jhin,戏命师,R,完美谢幕,Curtain Call,single_damage,skillshot,physical,channel|damage|execute|silence_blind_etc|slow,120,90,100,25000,512–1536 + 200% AD,1836.0
+Jinx,暴走萝莉,P,罪恶快感,Get Excited!,buff,passive,none,ms_buff|summon,,,,,,
+Jinx,暴走萝莉,Q,枪炮交响曲！,Switcheroo!,single_damage,instant,physical,damage|stacks|stat_buff,0.9,0.9,20,600,,
+Jinx,暴走萝莉,W,震荡电磁波！,Zap!,single_damage,skillshot,physical,damage|reveal|slow,8,4,40,1450,10–210 + 140% AD,420.0
+Jinx,暴走萝莉,E,嚼火者手雷！,Flame Chompers!,control,ground,magic,aoe|damage|delayed|root,24,10,90,925,70–270 + 100% AP,370.0
+Jinx,暴走萝莉,R,超究极死神飞弹！,Super Mega Death Rocket!,aoe_damage,skillshot,physical,aoe|damage|execute|pct_health_damage,85,45,100,25000,300–600 + 155% 额外AD + 25–35% 目标已损生命,1161.5
+KSante,纳祖芒荣耀,P,血性本能,Dauntless Instinct,empowered_attack,passive,physical,damage|empowered_attack,,,,,,
+KSante,纳祖芒荣耀,Q,无双陀斧,Ntofo Strikes,control,skillshot,physical,airborne|aoe|damage|slow|stacks|stun,3.5,3.5,20,450,70–190 + 40% 护甲 + 40% 魔抗,242.0
+KSante,纳祖芒荣耀,W,辟路先锋,Path Maker,control,skillshot,physical,airborne|aoe|damage|dash|defensive|stun,14,10,45,600,81–297,297.0
+KSante,纳祖芒荣耀,E,大步驰援,Footwork,mobility,ground,none,dash|shield,10,8,45,525,,
+KSante,纳祖芒荣耀,R,傲岸雄姿,All Out,control,point_click,physical,airborne|blink|damage|dash|heal|root|shred|stat_buff|terrain,120,80,100,250,160–300 + 5% 额外生命,350.0
+Kaisa,虚空之女,P,体表活肤,Second Skin,control,passive,magic,damage|empowered_attack|root|stacks,,,,,,
+Kaisa,虚空之女,Q,艾卡西亚暴雨,Icathian Rain,single_damage,proximity,physical,damage|dot|stat_buff,10,6,55,600,150–375 + 206.25% 额外AD + 75% AP,615.0
+Kaisa,虚空之女,W,虚空索敌,Void Seeker,single_damage,skillshot,magic,damage|reveal|stacks,20,14,55,3000,30–130 + 130% AD + 45% AP,370.0
+Kaisa,虚空之女,E,极限超载,Supercharge,defense,instant,none,stat_buff|stealth,16,10,30,1,,
+Kaisa,虚空之女,R,猎手本能,Killer Instinct,mobility,ground,none,dash|shield,130,70,100,2000,,
+Kalista,复仇之矛,P,武术姿态,Martial Poise,mobility,skillshot,none,dash|stat_buff,,,,,,
+Kalista,复仇之矛,Q,穿刺,Pierce,mobility,skillshot,physical,damage|dash|stacks,9,9,60,1150,10–270 + 105% AD,427.5
+Kalista,复仇之矛,W,哨兵,Sentinel,empowered_attack,ground,magic,damage|empowered_attack|pct_health_damage|reveal,30,30,0,5000,10–18% 目标最大生命,450.0
+Kalista,复仇之矛,E,撕裂,Rend,empowered_attack,proximity,physical,aoe|damage|empowered_attack|reset|slow|stacks,0,0,30,1000,5–45 + 70% AD + 20% AP,170.0
+Kalista,复仇之矛,R,命运的召唤,Fate's Call,control,proximity,none,airborne|blink|dash|defensive,160,120,100,1000,,
+Karma,天启者,P,聚能之炎,Gathering Fire,utility,passive,none,,,,,,,
+Karma,天启者,Q,心灵烈焰,Inner Flame,aoe_damage,skillshot,magic,aoe|damage|delayed|slow,9,5,40,950,60–260 + 70% AP,330.0
+Karma,天启者,W,坚定不移,Focused Resolve,control,point_click,magic,damage|heal|reveal|root|summon,12,12,50,675,80–280 + 90% AP,370.0
+Karma,天启者,E,鼓舞,Inspire,sustain,point_click,none,ms_buff|shield|summon,10,8,60,800,,
+Karma,天启者,R,梵咒,Mantra,control,instant,none,heal|root|shield|slow,40,34,0,1100,,
+Karthus,死亡颂唱者,P,死亡契约,Death Defied,defense,passive,none,defensive,,,,,,
+Karthus,死亡颂唱者,Q,荒芜,Lay Waste,single_damage,ground,magic,damage,0,0,20,875,80–232 + 70% AP,302.0
+Karthus,死亡颂唱者,W,痛苦之墙,Wall of Pain,utility,ground,none,shred|slow|terrain,15,15,70,1000,,
+Karthus,死亡颂唱者,E,亵渎,Defile,aoe_damage,instant,magic,aoe|damage|dot,0.5,0.5,30,550,30–110 + 20% AP,130.0
+Karthus,死亡颂唱者,R,安魂曲,Requiem,aoe_damage,instant,magic,aoe|channel|damage,200,160,100,10000,200–500 + 70% AP,570.0
+Kassadin,虚空行者,P,虚空之石,Void Stone,utility,passive,none,,,,,,,
+Kassadin,虚空行者,Q,虚无法球,Null Sphere,single_damage,point_click,magic,channel|damage|shield,9,7,60,650,65–185 + 60% AP,245.0
+Kassadin,虚空行者,W,虚空之刃,Nether Blade,empowered_attack,instant,magic,damage|empowered_attack,7,7,1,1,,
+Kassadin,虚空行者,E,能量脉冲,Force Pulse,aoe_damage,skillshot,magic,aoe|damage|slow,21,17,60,400,70–190 + 65% AP,255.0
+Kassadin,虚空行者,R,虚空行走,Riftwalk,mobility,ground,magic,aoe|blink|damage|stacks,5,2,40,500,210–330 + 78% AP + 6% 法力,468.0
+Katarina,不祥之刃,P,贪婪,Voracity,aoe_damage,passive,magic,aoe|damage,,,,,,
+Katarina,不祥之刃,Q,弹射之刃,Bouncing Blade,aoe_damage,point_click,magic,aoe|damage,11,7,0,625,80–220 + 40% AP,260.0
+Katarina,不祥之刃,W,伺机待发,Preparation,buff,instant,none,ms_buff,15,11,0,25000,,
+Katarina,不祥之刃,E,瞬步,Shunpo,mobility,ground,magic,blink|damage,12,8,0,725,20–60 + 40% AD + 25% AP,145.0
+Katarina,不祥之刃,R,死亡莲华,Death Lotus,aoe_damage,proximity,magic,aoe|channel|damage,75,45,0,550,375–750 + 285% AP,1035.0
+Kayle,正义天使,P,登神长阶,Divine Ascent,empowered_attack,passive,magic,aoe|damage|empowered_attack|stacks,,,,,,
+Kayle,正义天使,Q,耀焰冲击,Radiant Blast,aoe_damage,skillshot,magic,aoe|damage|shred|slow|summon,10,8,60,900,60–220 + 60% 额外AD + 50% AP,318.0
+Kayle,正义天使,W,星界恩典,Celestial Blessing,sustain,point_click,none,heal,15,15,70,900,,
+Kayle,正义天使,E,星火符刃,Starfire Spellblade,empowered_attack,instant,magic,damage|empowered_attack|execute|pct_health_damage,8,6,0,550,8–10% 目标已损生命,125.0
+Kayle,正义天使,R,圣裁之刻,Divine Judgment,aoe_damage,point_click,magic,aoe|damage|defensive,140,80,100,900,200–400 + 100% 额外AD + 70% AP,550.0
+Kayn,影流之镰,P,暗裔魔镰,The Darkin Scythe,sustain,passive,none,heal|summon,,,,,,
+Kayn,影流之镰,Q,巨镰横扫,Reaping Slash,mobility,skillshot,physical,aoe|damage|dash,7,5,40,350,150–350 + 170% 额外AD,486.0
+Kayn,影流之镰,W,利刃纵贯,Blade's Reach,control,skillshot,physical,airborne|aoe|damage|slow,13,9,40,700,85–265 + 110% 额外AD,353.0
+Kayn,影流之镰,E,掠影步,Shadow Step,control,instant,none,heal|ms_buff|root,21,13,90,400,,
+Kayn,影流之镰,R,裂舍影,Umbral Trespass,single_damage,point_click,physical,damage|defensive|heal|recast,120,80,100,550,150–350 + 150% 额外AD,470.0
+Kennen,狂暴之心,P,【忍法！雷缚印】,Mark of the Storm,control,passive,none,stacks|stun,,,,,,
+Kennen,狂暴之心,Q,奥义！千鸟,Thundering Shuriken,single_damage,skillshot,magic,damage,7,4,60,950,75–275 + 75% AP,350.0
+Kennen,狂暴之心,W,奥义！电刃,Electrical Surge,empowered_attack,proximity,magic,damage|empowered_attack|stacks,13,6,40,725,70–170 + 80% AP,250.0
+Kennen,狂暴之心,E,奥义！雷铠,Lightning Rush,aoe_damage,instant,magic,aoe|damage|ms_buff|recast,10,6,80,170,80–240 + 80% AP,320.0
+Kennen,狂暴之心,R,秘奥义！万雷天牢引,Slicing Maelstrom,aoe_damage,instant,magic,aoe|damage|dot|summon,120,120,0,550,300–825 + 168.75% AP,993.8
+Khazix,虚空掠夺者,P,无形威胁,Unseen Threat,empowered_attack,passive,magic,damage|empowered_attack|slow,,,,,,
+Khazix,虚空掠夺者,Q,品尝恐惧,Taste Their Fear,control,point_click,physical,charm_fear_taunt|damage|reset,4,4,20,325,80–180 + 110% 额外AD,268.0
+Khazix,虚空掠夺者,W,虚空突刺,Void Spike,aoe_damage,skillshot,physical,aoe|damage|heal|reveal|slow,9,9,55,1000,85–205 + 100% 额外AD,285.0
+Khazix,虚空掠夺者,E,跃击,Leap,mobility,ground,physical,aoe|damage|dash|reset,20,12,50,700,65–205 + 40% 额外AD,237.0
+Khazix,虚空掠夺者,R,虚空来袭,Void Assault,control,instant,none,charm_fear_taunt|dash|recast|slow|stealth,100,70,100,25000,,
+Kindred,永猎双子,P,千珏之印,Mark of the Kindred,utility,passive,none,stacks,,,,,,
+Kindred,永猎双子,Q,乱箭之舞,Dance of Arrows,mobility,ground,physical,aoe|damage|dash|stat_buff,9,9,35,340,40–140 + 75% 额外AD,200.0
+Kindred,永猎双子,W,狼灵狂热,Wolf's Frenzy,empowered_attack,ground,magic,aoe|damage|empowered_attack|heal|pct_health_damage|stacks,18,14,40,560,25–45 + 20% 额外AD + 20% AP + 1.5% 目标当前生命,99.8
+Kindred,永猎双子,E,横生惧意,Mounting Dread,empowered_attack,point_click,physical,damage|empowered_attack|execute|pct_health_damage|slow|stacks,14,8,0,500,80–200 + 100% 额外AD + 5% 目标已损生命,342.5
+Kindred,永猎双子,R,羊灵生息,Lamb's Respite,sustain,instant,none,defensive|heal,160,120,100,500,,
+Kled,暴怒骑士,P,怯战蜥蜴斯嘎尔,"Skaarl, the Cowardly Lizard",utility,passive,none,,,,,,,
+Kled,暴怒骑士,Q,飞索捕熊器,Bear Trap on a Rope,control,skillshot,physical,airborne|damage|reveal|slow|summon,11,7,0,800,90–390 + 180% 额外AD,534.0
+Kled,暴怒骑士,W,暴烈秉性,Violent Tendencies,empowered_attack,passive,physical,damage|empowered_attack,13,9,0,,20–60,60.0
+Kled,暴怒骑士,E,比武,Jousting,mobility,skillshot,physical,aoe|damage|dash|recast|reveal,13,9,0,550,70–270 + 110% 额外AD,358.0
+Kled,暴怒骑士,R,冲啊——！！,Chaaaaaaaarge!!!,control,ground,magic,airborne|damage|dash|ms_buff|pct_health_damage|shield,140,110,0,3500,12–24% 目标最大生命,600.0
+KogMaw,深渊巨口,P,来自艾卡西亚的惊喜,Icathian Surprise,aoe_damage,passive,true,aoe|damage|defensive|ms_buff|true_damage,,,,,,
+KogMaw,深渊巨口,Q,腐蚀唾液,Caustic Spittle,single_damage,skillshot,magic,damage|stat_buff,7,7,40,1175,80–260 + 80% AP,340.0
+KogMaw,深渊巨口,W,生化弹幕,Bio-Arcane Barrage,empowered_attack,instant,magic,damage|empowered_attack|pct_health_damage|stat_buff,17,17,40,530,3–6% 目标最大生命,150.0
+KogMaw,深渊巨口,E,虚空淤泥,Void Ooze,aoe_damage,skillshot,magic,aoe|damage|slow,12,12,40,1200,70–230 + 65% AP,295.0
+KogMaw,深渊巨口,R,活体大炮,Living Artillery,aoe_damage,ground,magic,aoe|damage|reveal|stealth,2,1,40,1300,200–360 + 150% 额外AD + 70% AP,550.0
+Leblanc,诡术妖姬,P,镜花水月,Mirror Image,defense,passive,none,stealth|summon,60.0,60.0,,,,
+Leblanc,诡术妖姬,Q,恶意魔印,Sigil of Malice,single_damage,point_click,magic,damage|delayed|reset,6,6,50,700,130–330 + 80% AP,410.0
+Leblanc,诡术妖姬,W,魔影迷踪,Distortion,mobility,ground,magic,aoe|damage|dash|recast,15,10,60,600,75–235 + 70% AP,305.0
+Leblanc,诡术妖姬,E,幻影锁链,Ethereal Chains,control,skillshot,magic,airborne|damage|reveal|root,14,11,50,925,130–370 + 125% AP,495.0
+Leblanc,诡术妖姬,R,故技重施,Mimic,control,other,magic,damage|root,45,25,0,25000,210–630 + 125% AP,755.0
+LeeSin,盲僧,P,疾风骤雨,Flurry,buff,passive,none,empowered_attack|stat_buff,,,,,,
+LeeSin,盲僧,Q,天音波/回音击,Sonic Wave / Resonating Strike,mobility,skillshot,physical,damage|dash|recast|reveal,10,6,50,1100,55–155 + 115% 额外AD,247.0
+LeeSin,盲僧,W,金钟罩/铁布衫,Safeguard / Iron Will,mobility,point_click,none,dash|heal|recast|shield,8,8,50,700,,
+LeeSin,盲僧,E,天雷破/摧筋断骨,Tempest / Cripple,aoe_damage,instant,magic,aoe|damage|recast|reveal|silence_blind_etc|slow|stealth,8,8,50,450,35–135 + 100% AD,285.0
+LeeSin,盲僧,R,猛龙摆尾,Dragon's Rage,control,point_click,physical,airborne|damage|root,110,60,0,375,175–625 + 200% 额外AD,785.0
+Leona,曙光女神,P,日光,Sunlight,single_damage,passive,magic,damage,,,,,,
+Leona,曙光女神,Q,破晓之盾,Shield of Daybreak,control,instant,magic,damage|empowered_attack|shield|stun,5,5,30,100,10–110 + 30% AP,140.0
+Leona,曙光女神,W,日蚀,Eclipse,aoe_damage,instant,magic,aoe|damage|defensive|delayed|shield|stat_buff,14,10,60,450,55–175 + 40% AP,215.0
+Leona,曙光女神,E,天顶之刃,Zenith Blade,control,skillshot,magic,aoe|damage|dash|root,12,6,40,875,50–210 + 40% AP,250.0
+Leona,曙光女神,R,日炎耀斑,Solar Flare,control,ground,magic,aoe|damage|slow|stun,90,60,100,1200,150–300 + 80% AP,380.0
+Lillia,含羞蓓蕾,P,梦满枝,Dream-Laden Bough,single_damage,passive,magic,damage|dot|heal,,,,,,
+Lillia,含羞蓓蕾,Q,飞花挞,Blooming Blows,aoe_damage,instant,mixed,aoe|damage|stacks,6,4,65,450,70–150 + 70% AP,220.0
+Lillia,含羞蓓蕾,W,惊惶木,Watch Out! Eep!,mobility,ground,magic,aoe|damage|dash|delayed,14,10,50,500,80–160 + 35% AP,195.0
+Lillia,含羞蓓蕾,E,流涡种,Swirlseed,aoe_damage,ground,magic,aoe|damage|delayed|reveal|slow|terrain,12,12,70,700,60–160 + 50% AP,210.0
+Lillia,含羞蓓蕾,R,夜阑谣,Lilting Lullaby,control,instant,magic,damage|sleep_poly,150,110,50,1600,100–200 + 40% AP,240.0
+Lissandra,冰霜女巫,P,冰脉驱役,Iceborn Subjugation,aoe_damage,passive,magic,aoe|damage|delayed|summon,,,,,,
+Lissandra,冰霜女巫,Q,寒冰碎片,Ice Shard,aoe_damage,skillshot,magic,aoe|damage|slow,7,3,55,725,80–220 + 75% AP,295.0
+Lissandra,冰霜女巫,W,冰霜之环,Ring of Frost,control,instant,magic,aoe|damage|root,10,8,40,450,70–210 + 70% AP,280.0
+Lissandra,冰霜女巫,E,冰川之径,Glacial Path,mobility,skillshot,magic,aoe|blink|damage|recast,24,12,80,1050,70–210 + 60% AP,270.0
+Lissandra,冰霜女巫,R,冰封陵墓,Frozen Tomb,control,point_click,magic,aoe|damage|defensive|heal|slow|stun,120,80,100,550,150–350 + 75% AP,425.0
+Locke,灰烬驱魔人,P,圣银穿心,Silver Stake,empowered_attack,passive,magic,damage|empowered_attack,,,,,,
+Locke,灰烬驱魔人,Q,伏魔三钉,Ritual Nails,aoe_damage,other,magic,aoe|damage|slow|stacks,10,6,70,950,,
+Locke,灰烬驱魔人,W,灵焰仪式,Soul Ignition,single_damage,other,true,damage|heal|recast|true_damage,18,14,60,250,,
+Locke,灰烬驱魔人,E,灰猎无影,Ashen Pursuit,mobility,other,magic,aoe|blink|damage|dash|reset,10,10,30,425,,
+Locke,灰烬驱魔人,R,万魔狱,Purgatory,aoe_damage,other,magic,aoe|damage|execute|reset|slow,120,80,100,1000,,
+Lucian,圣枪游侠,P,圣光银弹,Lightslinger,control,passive,physical,damage|empowered_attack|heal|root|shield,,,,,,
+Lucian,圣枪游侠,Q,透体圣光,Piercing Light,aoe_damage,point_click,physical,aoe|damage,9,5,48,500,85–205 + 60–120% 额外AD,301.0
+Lucian,圣枪游侠,W,热诚烈弹,Ardent Blaze,aoe_damage,skillshot,magic,aoe|damage|reveal,14,10,60,900,75–215 + 90% AP,305.0
+Lucian,圣枪游侠,E,冷酷追击,Relentless Pursuit,mobility,ground,none,dash,16,14,32,445,,
+Lucian,圣枪游侠,R,圣枪洗礼,The Culling,aoe_damage,skillshot,physical,aoe|damage|dot|recast,110,90,100,1400,330–990 + 575% AD + 345% AP,2197.5
+Lulu,仙灵女巫,P,皮克斯，仙灵伙伴,"Pix, Faerie Companion",single_damage,passive,magic,damage,,,,,,
+Lulu,仙灵女巫,Q,闪耀长枪,Glitterlance,aoe_damage,skillshot,magic,aoe|damage|slow,7,7,50,925,90–300 + 75% AP,375.0
+Lulu,仙灵女巫,W,奇思妙想,Whimsy,control,point_click,none,sleep_poly,18,18,65,650,,
+Lulu,仙灵女巫,E,帮忙，皮克斯！,"Help, Pix!",mobility,point_click,magic,damage|dash|reveal|shield,10,8,60,650,80–240 + 50% AP,290.0
+Lulu,仙灵女巫,R,狂野生长,Wild Growth,control,point_click,none,airborne|slow,120,80,100,900,,
+Lux,光辉女郎,P,光芒四射,Illumination,empowered_attack,passive,magic,damage|empowered_attack,,,,,,
+Lux,光辉女郎,Q,光之束缚,Light Binding,control,skillshot,magic,aoe|damage|root,10,10,50,1175,80–240 + 65% AP,305.0
+Lux,光辉女郎,W,曲光屏障,Prismatic Barrier,sustain,skillshot,none,shield,12,10,60,1150,,
+Lux,光辉女郎,E,透光奇点,Lucent Singularity,aoe_damage,ground,magic,aoe|damage|delayed|recast|reveal|slow,10,8,70,1100,65–265 + 80% AP,345.0
+Lux,光辉女郎,R,终极闪光,Final Spark,aoe_damage,skillshot,magic,aoe|damage,60,40,100,3340,300–500 + 120% AP,620.0
+Malphite,熔岩巨兽,P,花岗岩护盾,Granite Shield,sustain,passive,none,shield,8.0,6.0,,,,
+Malphite,熔岩巨兽,Q,地震碎片,Seismic Shard,single_damage,point_click,magic,damage|slow,8,8,70,625,70–270 + 60% AP,330.0
+Malphite,熔岩巨兽,W,雷霆拍击,Thunderclap,empowered_attack,instant,physical,damage|empowered_attack|shield|stat_buff,10,8,30,400,30–70 + 20% AP + 15% 护甲,102.0
+Malphite,熔岩巨兽,E,大地震颤,Ground Slam,aoe_damage,instant,magic,aoe|damage,7,7,50,400,70–230 + 60% AP + 40% 护甲,322.0
+Malphite,熔岩巨兽,R,势不可挡,Unstoppable Force,control,ground,magic,airborne|aoe|damage|dash,130,100,100,1000,200–400 + 90% AP,490.0
+Malzahar,虚空先知,P,虚空穿越,Void Shift,defense,passive,none,defensive,30.0,12.0,,,,
+Malzahar,虚空先知,Q,虚空召唤,Call of the Void,aoe_damage,ground,magic,aoe|damage|delayed|silence_blind_etc,6,6,60,900,70–210 + 55% AP,265.0
+Malzahar,虚空先知,W,虚空虫群,Void Swarm,aoe_damage,ground,magic,aoe|damage|stacks|summon,8,8,40,150,12–20 + 40% 额外AD + 20% AP,72.0
+Malzahar,虚空先知,E,煞星幻象,Malefic Visions,single_damage,point_click,magic,damage|dot|execute,11,7,60,650,80–220 + 80% AP,300.0
+Malzahar,虚空先知,R,冥府之握,Nether Grasp,control,point_click,magic,channel|damage|dot|pct_health_damage|suppress,140,80,100,700,10–20% 目标最大生命,500.0
+Maokai,扭曲树精,P,吸元秘术,Sap Magic,sustain,passive,none,empowered_attack|heal,30.0,20.0,,,,
+Maokai,扭曲树精,Q,荆棘重击,Bramble Smash,control,skillshot,magic,airborne|aoe|damage|pct_health_damage|slow,7,5,40,600,65–245 + 2–4% 目标最大生命 + 40% AP,385.0
+Maokai,扭曲树精,W,扭曲突刺,Twisted Advance,control,point_click,magic,damage|dash|defensive|root,14,10,60,525,60–160 + 40% AP,200.0
+Maokai,扭曲树精,E,树苗投掷,Sapling Toss,control,ground,magic,airborne|damage|delayed|dot|slow,18,14,60,1100,100–300 + 10% 额外生命 + 50% AP,450.0
+Maokai,扭曲树精,R,自然之握,Nature's Grasp,control,skillshot,magic,aoe|damage|root|summon|terrain,130,90,100,3000,150–300 + 75% AP,375.0
+MasterYi,无极剑圣,P,双重打击,Double Strike,empowered_attack,passive,physical,damage|empowered_attack|stacks,,,,,,
+MasterYi,无极剑圣,Q,阿尔法突袭,Alpha Strike,mobility,point_click,physical,aoe|blink|damage|defensive|silence_blind_etc,20,18,50,600,35–175 + 122.5% AD,358.8
+MasterYi,无极剑圣,W,冥想,Meditate,sustain,instant,none,channel|defensive|heal|stacks,10,10,40,20,,
+MasterYi,无极剑圣,E,无极剑道,Wuju Style,empowered_attack,instant,true,damage|empowered_attack|true_damage,14,14,0,20,20–40 + 35% 额外AD,68.0
+MasterYi,无极剑圣,R,高原血统,Highlander,utility,instant,none,slow,85,85,100,1,,
+Mel,流光镜影,P,灼灼之光,Searing Brilliance,empowered_attack,passive,magic,damage|delayed|empowered_attack|execute|stacks,,,,,,
+Mel,流光镜影,Q,耀光弹幕,Radiant Barrage,aoe_damage,ground,magic,aoe|damage,10,6,60,950,78–230 + 51–85% AP,315.0
+Mel,流光镜影,W,灵魂折镜,Rebuttal,single_damage,instant,magic,damage|defensive|shield|summon,30,24,100,400,,
+Mel,流光镜影,E,阳炎涡旋,Solar Snare,control,skillshot,magic,damage|dot|root|slow,11,9,40,1000,60–240 + 60% AP,300.0
+Mel,流光镜影,R,鎏金蚀日,Golden Eclipse,single_damage,instant,magic,damage|stacks,120,60,100,25000,100–200 + 30% AP,230.0
+Milio,明烛,P,热情洋溢！,Fired Up!,empowered_attack,passive,magic,damage|dot|empowered_attack,,,,,,
+Milio,明烛,Q,火爆飞踢,Ultra Mega Fire Kick,control,skillshot,magic,airborne|aoe|damage|reset|slow|stun,10,10,50,1200,80–320 + 120% AP,440.0
+Milio,明烛,W,依依不舍,Cozy Campfire,sustain,ground,none,heal|recast|summon,29,21,90,350,,
+Milio,明烛,E,融融情谊,Warm Hugs,sustain,point_click,none,shield|stacks,0.5,0.5,50,650,,
+Milio,明烛,R,生生不息,Breath of Life,control,instant,none,airborne|heal|root,160,130,100,700,,
+MissFortune,赏金猎人,P,厄运的眷顾,Love Tap,empowered_attack,passive,physical,damage|empowered_attack,,,,,,
+MissFortune,赏金猎人,Q,一箭双雕,Double Up,empowered_attack,point_click,physical,damage|empowered_attack,7,3,40,650,20–120 + 100% AD + 35% AP,305.0
+MissFortune,赏金猎人,W,大步流星,Strut,buff,instant,none,ms_buff|stat_buff,12,12,45,600,,
+MissFortune,赏金猎人,E,枪林弹雨,Make It Rain,aoe_damage,ground,magic,aoe|damage|dot|reveal|slow,18,14,80,1000,70–190 + 120% AP,310.0
+MissFortune,赏金猎人,R,弹幕时间,Bullet Time,aoe_damage,skillshot,physical,aoe|channel|damage|dot,120,100,100,25000,1050–1350% AD + 350–450% AP,2475.0
+MonkeyKing,齐天大圣,P,金刚不坏,Stone Skin,buff,passive,none,stacks|stat_buff,,,,,,
+MonkeyKing,齐天大圣,Q,粉碎打击,Crushing Blow,empowered_attack,instant,physical,damage|empowered_attack|shred|stat_buff|summon,8,6,20,250,20–120 + 55% 额外AD,164.0
+MonkeyKing,齐天大圣,W,真假猴王,Warrior Trickster,mobility,ground,physical,damage|dash|stealth|summon,22,18,60,275,,
+MonkeyKing,齐天大圣,E,腾云突击,Nimbus Strike,mobility,point_click,magic,aoe|damage|dash|defensive|summon,10,7,30,650,80–200 + 100% AP,300.0
+MonkeyKing,齐天大圣,R,大闹天宫,Cyclone,control,instant,physical,airborne|aoe|damage|dot|ms_buff|pct_health_damage,130,110,100,315,16–32% 目标最大生命 + 550% AD,1625.0
+Mordekaiser,铁铠冥魂,P,黑暗起兮,Darkness Rise,empowered_attack,passive,magic,aoe|damage|dot|empowered_attack,,,,,,
+Mordekaiser,铁铠冥魂,Q,破灭之锤,Obliterate,single_damage,skillshot,magic,damage,8,4,0,675,80–220 + 70% AP,290.0
+Mordekaiser,铁铠冥魂,W,不坏之身,Indestructible,sustain,instant,none,heal|recast|shield,12,8,0,25000,,
+Mordekaiser,铁铠冥魂,E,断魂一扼,Death's Grasp,control,ground,magic,airborne|aoe|damage|shred,16,8,0,700,60–120 + 40% AP,160.0
+Mordekaiser,铁铠冥魂,R,轮回绝境,Realm of Death,utility,point_click,none,,120,100,0,650,,
+Morgana,堕落天使,P,灵魂吸取,Soul Siphon,sustain,passive,none,heal,,,,,,
+Morgana,堕落天使,Q,暗之禁锢,Dark Binding,control,skillshot,magic,damage|root,10,10,50,1250,80–300 + 90% AP,390.0
+Morgana,堕落天使,W,折磨之影,Tormented Shadow,aoe_damage,ground,magic,aoe|damage|dot|heal,12,12,70,900,162–756 + 229.5% AP,985.5
+Morgana,堕落天使,E,黑暗之盾,Black Shield,control,point_click,none,defensive|root|shield,26,16,80,800,,
+Morgana,堕落天使,R,灵魂镣铐,Soul Shackles,control,proximity,magic,aoe|damage|delayed|ms_buff|reveal|slow|stun,120,100,100,625,400–700 + 160% AP,860.0
+Naafiri,百裂冥犬,P,狂烈种群,We Are More,summon,passive,none,summon,30.0,10.0,,,,
+Naafiri,百裂冥犬,Q,暗裔犬牙,Darkin Daggers,mobility,skillshot,physical,aoe|damage|dash|dot|heal|recast,9,7,50,900,130–370 + 240% 额外AD,562.0
+Naafiri,百裂冥犬,W,暴吼,The Call of the Pack,defense,instant,none,defensive|stat_buff|summon,26,18,60,400,,
+Naafiri,百裂冥犬,E,剔骨本能,Eviscerate,mobility,ground,physical,aoe|damage|dash|defensive|heal,11,7,40,450,75–215 + 120% 额外AD,311.0
+Naafiri,百裂冥犬,R,猎狗血性,Hounds' Pursuit,mobility,point_click,physical,damage|dash|defensive|recast|reveal|shield|slow,110,80,100,900,150–350 + 120% 额外AD,446.0
+Nami,唤潮鲛姬,P,踏浪之行,Surging Tides,utility,passive,none,,,,,,,
+Nami,唤潮鲛姬,Q,碧波之牢,Aqua Prison,control,ground,magic,aoe|damage|reveal|stun,12,8,60,875,90–310 + 50% AP,360.0
+Nami,唤潮鲛姬,W,冲击之潮,Ebb and Flow,aoe_damage,point_click,magic,aoe|damage|heal,10,10,70,725,60–200 + 50% AP,250.0
+Nami,唤潮鲛姬,E,唤潮之佑,Tidecaller's Blessing,empowered_attack,point_click,magic,damage|dot|empowered_attack|slow,11,11,55,800,60–180 + 60% AP,240.0
+Nami,唤潮鲛姬,R,怒涛之啸,Tidal Wave,control,skillshot,magic,airborne|aoe|damage|slow|summon,120,100,100,2550,150–350 + 60% AP,410.0
+Nasus,沙漠死神,P,吞噬灵魂,Soul Eater,sustain,passive,none,heal,,,,,,
+Nasus,沙漠死神,Q,汲魂痛击,Siphoning Strike,empowered_attack,instant,physical,damage|empowered_attack|stacks|stat_buff,7.5,3.5,20,255,35–115,115.0
+Nasus,沙漠死神,W,枯萎,Wither,utility,point_click,none,slow,15,11,80,700,,
+Nasus,沙漠死神,E,灵魂烈焰,Spirit Fire,aoe_damage,ground,magic,aoe|damage|dot|shred,12,12,60,650,100–340 + 120% AP,460.0
+Nasus,沙漠死神,R,死神降临,Fury of the Sands,aoe_damage,instant,magic,aoe|damage|dot|pct_health_damage|stat_buff,120,80,100,400,45–75% 目标最大生命,1875.0
+Nautilus,深海泰坦,P,排山倒海,Staggering Blow,control,passive,physical,damage|empowered_attack|root,,,,,,
+Nautilus,深海泰坦,Q,疏通航道,Dredge Line,control,skillshot,magic,airborne|damage|stun,14,10,60,1150,85–265 + 90% AP,355.0
+Nautilus,深海泰坦,W,泰坦之怒,Titan's Wrath,empowered_attack,instant,magic,damage|empowered_attack|shield,12,12,60,350,30–70 + 40% AP,110.0
+Nautilus,深海泰坦,E,暗流涌动,Riptide,aoe_damage,instant,magic,aoe|damage|slow,7,5,50,600,110–390 + 100% AP,490.0
+Nautilus,深海泰坦,R,深海冲击,Depth Charge,control,point_click,magic,airborne|aoe|damage|stun,120,80,100,825,125–225 + 40% AP,265.0
+Neeko,万花通灵,P,天生幻魅,Inherent Glamour,control,instant,none,root,,,,,,
+Neeko,万花通灵,Q,盛开花种,Blooming Burst,aoe_damage,ground,magic,aoe|damage,9,7,50,800,130–530 + 110% AP,640.0
+Neeko,万花通灵,W,两生花影,Shapesplitter,empowered_attack,skillshot,magic,damage|empowered_attack|recast|stacks|stealth|summon,16,12,0,900,30–170 + 60% AP,230.0
+Neeko,万花通灵,E,缠结倒刺,Tangle-Barbs,control,skillshot,magic,aoe|damage|root,12,10,60,1000,70–210 + 65% AP,275.0
+Neeko,万花通灵,R,怒放,Pop Blossom,control,instant,magic,airborne|aoe|damage|dash|delayed|stun,120,90,100,600,150–550 + 120% AP,670.0
+Nidalee,狂野女猎手,P,寻觅,Prowl,buff,passive,none,ms_buff|reveal,,,,,,
+Nidalee,狂野女猎手,Q,标枪投掷 / 推倒,Javelin Toss / Takedown,single_damage,skillshot,magic,damage,6,6,50,1500,227.5–487.5 + 162.5% AP,650.0
+Nidalee,狂野女猎手,W,丛林伏击 / 猛扑,Bushwhack / Pounce,mobility,ground,magic,damage|dash|dot|reveal|stealth|summon,13,9,30,900,40–200 + 20% AP,220.0
+Nidalee,狂野女猎手,E,野性奔腾 / 挥击,Primal Surge / Swipe,sustain,point_click,none,channel|heal|stat_buff,12,12,50,900,,
+Nidalee,狂野女猎手,R,美洲狮形态,Aspect Of The Cougar,utility,instant,none,,3,3,0,20,,
+Nilah,不羁之悦,P,喜色川流,Joy Unending,sustain,passive,none,heal|shield,,,,,,
+Nilah,不羁之悦,Q,游刃万变,Formless Blade,empowered_attack,skillshot,physical,damage|empowered_attack|heal|shield|shred,4,4,30,600,10–50 + 180–220% AD,380.0
+Nilah,不羁之悦,W,轻纱飞漾,Jubilant Veil,defense,instant,none,defensive|summon,26,22,60,150,,
+Nilah,不羁之悦,E,纵情逐流,Slipstream,mobility,point_click,physical,aoe|damage|dash,0.5,0.5,40,550,60–100 + 20% 额外AD,116.0
+Nilah,不羁之悦,R,神恩激荡,Apotheosis,control,instant,physical,airborne|aoe|damage|dot|heal|shield|slow,110,80,100,400,185–465 + 140% 额外AD,577.0
+Nocturne,永恒梦魇,P,暗影之刃,Umbra Blades,empowered_attack,passive,physical,damage|empowered_attack|heal,13.0,13.0,,,,
+Nocturne,永恒梦魇,Q,梦魇之径,Duskbringer,aoe_damage,skillshot,physical,aoe|damage,8,8,60,1125,65–245 + 85% 额外AD,313.0
+Nocturne,永恒梦魇,W,黑暗庇护,Shroud of Darkness,defense,instant,none,defensive|empowered_attack|stat_buff,20,12,50,20,,
+Nocturne,永恒梦魇,E,无言恐惧,Unspeakable Horror,control,point_click,magic,charm_fear_taunt|damage|dot|ms_buff,15,11,60,425,80–260 + 100% AP,360.0
+Nocturne,永恒梦魇,R,鬼影重重,Paranoia,single_damage,instant,physical,damage|recast|silence_blind_etc,160,100,100,2500,150–400 + 120% 额外AD,496.0
+Nunu,雪原双子,P,弗雷尔卓德的召唤,Call of the Freljord,single_damage,passive,physical,damage|dot,,,,,,
+Nunu,雪原双子,Q,吞噬,Consume,single_damage,point_click,mixed,damage|heal,13,9,60,125,60–220 + 65% AP + 5% 额外生命,335.0
+Nunu,雪原双子,W,史上最大雪球！,Biggest Snowball Ever!,control,skillshot,magic,airborne|aoe|damage|recast|terrain,14,14,50,7500,180–360 + 150% AP,510.0
+Nunu,雪原双子,E,雪球飞射,Snowball Barrage,control,skillshot,magic,aoe|damage|dot|recast|root|slow,14,10,50,625,144–432 + 135% AP,567.0
+Nunu,雪原双子,R,绝对零度,Absolute Zero,aoe_damage,instant,magic,aoe|channel|damage|delayed|recast|shield|slow,110,90,100,650,625–1275 + 300% AP,1575.0
+Olaf,狂战士,P,狂战之怒,Berserker Rage,sustain,passive,none,heal|stat_buff,,,,,,
+Olaf,狂战士,Q,逆流投掷,Undertow,aoe_damage,ground,physical,aoe|damage|reset|shred|slow,9,9,50,1000,60–260 + 100% 额外AD,340.0
+Olaf,狂战士,W,挺过去,Tough It Out,sustain,instant,none,shield|stat_buff,16,12,50,700,,
+Olaf,狂战士,E,鲁莽挥击,Reckless Swing,single_damage,point_click,true,damage|heal|reset|true_damage,11,7,0,325,70–250 + 50% AD,325.0
+Olaf,狂战士,R,诸神黄昏,Ragnarok,control,instant,none,root|stat_buff,100,80,100,400,,
+Orianna,发条魔灵,P,发条协奏,Clockwork Windup,single_damage,passive,magic,damage,,,,,,
+Orianna,发条魔灵,Q,指令：攻击,Command: Attack,aoe_damage,ground,magic,aoe|damage,7,3,35,815,60–180 + 55% AP,235.0
+Orianna,发条魔灵,W,指令：杂音,Command: Dissonance,aoe_damage,instant,magic,aoe|damage|slow,7,7,60,225,70–270 + 70% AP,340.0
+Orianna,发条魔灵,E,指令：防卫,Command: Protect,aoe_damage,point_click,magic,aoe|damage|shield,9,9,60,1095,60–180 + 30% AP,210.0
+Orianna,发条魔灵,R,指令：冲击波,Command: Shockwave,control,instant,magic,airborne|aoe|damage|delayed|stun,110,80,100,410,250–550 + 95% AP,645.0
+Ornn,山隐之焰,P,活体锻炉,Living Forge,single_damage,passive,magic,damage|stat_buff,,,,,,
+Ornn,山隐之焰,Q,火山突堑,Volcanic Rupture,aoe_damage,skillshot,physical,aoe|damage|slow,9,7,45,800,20–120 + 110% AD,285.0
+Ornn,山隐之焰,W,风箱炎息,Bellows Breath,control,skillshot,magic,airborne|aoe|damage|dot|pct_health_damage|root,12,10,45,25000,12–16% 目标最大生命,400.0
+Ornn,山隐之焰,E,炽烈冲锋,Searing Charge,control,skillshot,physical,airborne|aoe|damage,14,12,35,450,80–260 + 40% 护甲 + 40% 魔抗,312.0
+Ornn,山隐之焰,R,熔铸之神的召唤,Call of the Forge God,control,skillshot,magic,airborne|aoe|damage|dash|recast|slow|summon,140,100,100,2500,250–450 + 40% AP,490.0
+Pantheon,不屈之枪,P,矢志不退,Mortal Will,utility,passive,none,empowered_attack|stacks,,,,,,
+Pantheon,不屈之枪,Q,贯星长枪,Comet Spear,aoe_damage,instant,physical,aoe|damage|reset,11,8,25,575,70–190 + 115% 额外AD + 50% AP,332.0
+Pantheon,不屈之枪,W,斗盾跃击,Shield Vault,control,point_click,physical,damage|dash|pct_health_damage|stun,13,9,55,600,6–8% 目标最大生命,200.0
+Pantheon,不屈之枪,E,神佑枪阵,Aegis Assault,aoe_damage,skillshot,physical,aoe|channel|damage|defensive|shield,22,18,80,400,55–255 + 150% 额外AD,375.0
+Pantheon,不屈之枪,R,大荒星陨,Grand Starfall,mobility,ground,mixed,aoe|damage|dash|shred|slow,180,150,100,5500,300–700 + 100% AP,800.0
+Poppy,圣锤之毅,P,钢铁大使,Iron Ambassador,empowered_attack,passive,magic,damage|empowered_attack|shield|stat_buff,16.0,8.0,,,,
+Poppy,圣锤之毅,Q,圣锤猛击,Hammer Shock,aoe_damage,skillshot,physical,aoe|damage|delayed|pct_health_damage|slow,8,4,35,430,60–260 + 200% 额外AD + 18% 目标最大生命,870.0
+Poppy,圣锤之毅,W,坚定风采,Steadfast Presence,mobility,instant,magic,aoe|damage|dash|silence_blind_etc|slow,20,12,50,400,70–230 + 70% AP,300.0
+Poppy,圣锤之毅,E,英勇冲锋,Heroic Charge,control,point_click,physical,damage|dash|stun|terrain,14,10,70,475,80–240 + 120% 额外AD,336.0
+Poppy,圣锤之毅,R,持卫的裁决,Keeper's Verdict,control,instant,physical,airborne|aoe|channel|damage|defensive|slow,140,100,100,500,100–200 + 45% 额外AD,236.0
+Pyke,血港鬼影,P,溺水之幸,Gift of the Drowned Ones,utility,passive,none,,,,,,,
+Pyke,血港鬼影,Q,透骨尖钉,Bone Skewer,control,instant,physical,airborne|channel|damage|reset|slow,10,8,70,400,100–300 + 75% 额外AD,360.0
+Pyke,血港鬼影,W,幽潭潜行,Ghostwater Dive,defense,instant,none,stealth,14,10,65,600,,
+Pyke,血港鬼影,E,魅影浪洄,Phantom Undertow,control,skillshot,physical,aoe|damage|dash|stun,15,11,40,550,100–300 + 100% 额外AD,380.0
+Pyke,血港鬼影,R,涌泉之恨,Death From Below,mobility,ground,mixed,blink|damage|execute|recast,100,70,100,750,,
+Qiyana,元素女皇,P,凌人贵气,Royal Privilege,empowered_attack,passive,physical,damage|empowered_attack,,,,,,
+Qiyana,元素女皇,Q,元素之怒 / 以绪塔尔之锋,Elemental Wrath / Edge of Ixtal,control,skillshot,physical,aoe|damage|root|slow|stealth,7,7,35,525,60–180 + 90% 额外AD,252.0
+Qiyana,元素女皇,W,方圆塑令,Terrashape,mobility,ground,magic,damage|dash|ms_buff,7,7,25,1100,8–40 + 20% 额外AD + 45% AP,101.0
+Qiyana,元素女皇,E,天纵之勇,Audacity,mobility,point_click,physical,damage|dash,11,7,40,650,50–210 + 50% 额外AD,250.0
+Qiyana,元素女皇,R,惊才绝景,Supreme Display of Talent,control,skillshot,physical,airborne|aoe|damage|delayed|pct_health_damage|stun,120,120,100,950,100–300 + 125% 额外AD + 10% 目标最大生命,650.0
+Quinn,德玛西亚之翼,P,侵扰,Harrier,empowered_attack,passive,physical,damage|empowered_attack|reveal,8.0,8.0,,,,
+Quinn,德玛西亚之翼,Q,炫目攻势,Blinding Assault,aoe_damage,skillshot,physical,aoe|damage|silence_blind_etc,11,9,50,1025,65–205 + 80–120% 额外AD + 50% AP,351.0
+Quinn,德玛西亚之翼,W,敏锐感知,Heightened Senses,buff,instant,none,ms_buff|reveal|stat_buff,50,30,0,2100,,
+Quinn,德玛西亚之翼,E,旋翔掠杀,Vault,control,point_click,physical,airborne|damage|dash|slow,12,8,50,675,40–140 + 20% 额外AD,156.0
+Quinn,德玛西亚之翼,R,深入敌后,Behind Enemy Lines,mobility,instant,none,channel|dash|recast|silence_blind_etc,3,3,50,700,,
+Rakan,幻翎,P,异色羽裳,Fey Feathers,sustain,passive,none,shield,40.0,14.5,,,,
+Rakan,幻翎,Q,微光飞翎,Gleaming Quill,control,skillshot,magic,airborne|damage|heal,11,7,45,850,70–250 + 70% AP,320.0
+Rakan,幻翎,W,盛大登场,Grand Entrance,control,ground,magic,airborne|aoe|damage|dash,14,10,50,600,70–270 + 80% AP,350.0
+Rakan,幻翎,E,轻舞成双,Battle Dance,mobility,point_click,none,dash|recast|shield,0,0,40,650,,
+Rakan,幻翎,R,惊鸿过隙,The Quickness,control,instant,magic,aoe|charm_fear_taunt|damage,130,90,100,150,100–300 + 50% AP,350.0
+Rammus,披甲龙龟,P,锥刺甲壳,Spiked Shell,buff,passive,none,stat_buff,,,,,,
+Rammus,披甲龙龟,Q,动力冲刺,Powerball,control,instant,magic,airborne|aoe|damage|recast|slow,12,6,60,300,80–240 + 100% AP,340.0
+Rammus,披甲龙龟,W,尖刺防御,Defensive Ball Curl,empowered_attack,instant,magic,aoe|damage|empowered_attack|recast|stat_buff,7,7,40,300,,
+Rammus,披甲龙龟,E,狂乱嘲讽,Frenzying Taunt,control,point_click,none,charm_fear_taunt,12,12,50,325,,
+Rammus,披甲龙龟,R,冲天猛撞,Soaring Slam,control,ground,magic,airborne|aoe|damage|dash|slow,120,90,100,25000,150–350 + 60% AP,410.0
+RekSai,虚空遁地兽,P,艾克塞之怒,Fury of the Xer'Sai,sustain,passive,none,heal,,,,,,
+RekSai,虚空遁地兽,Q,女王之怒 / 猎物搜寻,Queen's Wrath / Prey Seeker,empowered_attack,instant,physical,damage|empowered_attack|reveal,4,2,0,325,30–50% AD,75.0
+RekSai,虚空遁地兽,W,遁地 / 破土而出,Burrow / Un-burrow,control,instant,none,airborne|ms_buff|reveal,4,4,0,1650,,
+RekSai,虚空遁地兽,E,狂野之噬 / 挖掘隧道,Furious Bite / Tunnel,single_damage,point_click,physical,damage,6,6,0,250,100–240 + 80% 额外AD,304.0
+RekSai,虚空遁地兽,R,虚空猛冲,Void Rush,mobility,point_click,physical,damage|dash|defensive|pct_health_damage|reset,120,80,0,1500,150–350 + 100% 额外AD + 15–25% 目标最大生命,1055.0
+Rell,镕铁少女,P,溃敌沉力,Break the Mold,empowered_attack,passive,magic,damage|empowered_attack|shred,,,,,,
+Rell,镕铁少女,Q,裂阵,Shattering Strike,control,skillshot,magic,aoe|damage|shield|stun,11,9,50,600,60–220 + 60% AP,280.0
+Rell,镕铁少女,W,驭铁术：轰落,Ferromancy: Crash Down,control,ground,magic,airborne|aoe|damage|dash|ms_buff|shield|slow,10,10,40,450,60–180 + 60% AP,240.0
+Rell,镕铁少女,E,全速冲锋,Full Tilt,aoe_damage,point_click,magic,aoe|damage|ms_buff|pct_health_damage,14,10,40,1200,5–7% 目标最大生命,175.0
+Rell,镕铁少女,R,极涌,Magnet Storm,control,instant,magic,airborne|aoe|damage|dot,120,80,100,200,120–280 + 110% AP,390.0
+Renata,炼金男爵,P,物尽其用,Leverage,empowered_attack,passive,magic,damage|empowered_attack,,,,,,
+Renata,炼金男爵,Q,铁腕竞合,Handshake,control,skillshot,magic,damage|recast|root|stun,16,16,80,900,80–260 + 80% AP,340.0
+Renata,炼金男爵,W,及时救难,Bailout,sustain,point_click,none,heal|ms_buff|stat_buff,28,24,80,800,,
+Renata,炼金男爵,E,忠诚激励,Loyalty Program,aoe_damage,ground,magic,aoe|damage|shield|slow,14,10,70,800,65–185 + 55% AP,240.0
+Renata,炼金男爵,R,恶意收购,Hostile Takeover,control,skillshot,none,charm_fear_taunt|stat_buff,150,110,100,2000,,
+Renekton,荒漠屠夫,P,怒之领域,Reign of Anger,utility,passive,none,empowered_attack,,,,,,
+Renekton,荒漠屠夫,Q,巨鳄狂袭,Cull the Meek,aoe_damage,instant,physical,aoe|damage|heal,7,7,0,325,90–270 + 140% 额外AD,382.0
+Renekton,荒漠屠夫,W,冷酷捕猎,Ruthless Predator,control,instant,physical,damage|dot|empowered_attack|shield|stun,16,8,0,300,15–195 + 225% AD,532.5
+Renekton,荒漠屠夫,E,横冲直撞,Slice and Dice,mobility,skillshot,physical,aoe|damage|dash|recast|shred,16,10,0,450,40–160 + 90% 额外AD,232.0
+Renekton,荒漠屠夫,R,终极统治,Dominus,aoe_damage,instant,magic,aoe|damage|dot|stat_buff,120,80,0,20,900–3600 + 150% 额外AD + 150% AP,3870.0
+Rengar,傲之追猎者,P,无形掠食者,Unseen Predator,mobility,passive,none,dash|empowered_attack|ms_buff|stat_buff,,,,,,
+Rengar,傲之追猎者,Q,残忍无情,Savagery,empowered_attack,instant,physical,damage|empowered_attack|stat_buff,0.25,0.25,0,450,30–150 + 0–15% AD,172.5
+Rengar,傲之追猎者,W,战争咆哮,Battle Roar,aoe_damage,instant,magic,aoe|damage|heal,0.25,0.25,0,450,50–170 + 80% AP,250.0
+Rengar,傲之追猎者,E,套索打击,Bola Strike,control,skillshot,physical,damage|reveal|root|slow,0.25,0.25,0,1000,55–235 + 80% 额外AD,299.0
+Rengar,傲之追猎者,R,狩猎律动,Thrill of the Hunt,mobility,instant,physical,damage|dash|reveal|shred|stealth,100,80,0,2500,,
+Riven,放逐之刃,P,符文之刃,Runic Blade,empowered_attack,passive,physical,damage|empowered_attack|stacks,,,,,,
+Riven,放逐之刃,Q,折翼之舞,Broken Wings,control,instant,physical,airborne|aoe|damage|dash|recast,13,13,0,275,135–495 + 195–255% 额外AD,699.0
+Riven,放逐之刃,W,震魂怒吼,Ki Burst,control,instant,physical,aoe|damage|stun,11,7,0,260,65–185 + 100% 额外AD,265.0
+Riven,放逐之刃,E,勇往直前,Valor,mobility,skillshot,none,dash|defensive|shield,10,6,0,250,,
+Riven,放逐之刃,R,放逐之锋,Blade of the Exile,buff,instant,none,recast|stat_buff,120,60,0,200,,
+Rumble,机械公敌,P,机械重组,Junkyard Titan,single_damage,passive,magic,damage|stat_buff,,,,,,
+Rumble,机械公敌,Q,纵火盛宴,Flamespitter,aoe_damage,instant,magic,aoe|damage|dot|pct_health_damage,10,6,0,600,90–270 + 165% AP + 9–13.8% 目标最大生命,780.0
+Rumble,机械公敌,W,破碎护盾,Scrap Shield,sustain,instant,none,ms_buff|shield,6,6,0,20,,
+Rumble,机械公敌,E,电子鱼叉,Electro Harpoon,single_damage,skillshot,magic,damage|shred|slow|stacks,0.5,0.5,0,850,165–465 + 150% AP,615.0
+Rumble,机械公敌,R,恒温灼烧,The Equalizer,aoe_damage,vector,magic,aoe|damage|dot|slow|terrain,130,80,0,1750,700–1400 + 175% AP,1575.0
+Ryze,符文法师,P,奥术专精,Arcane Mastery,utility,passive,none,,,,,,,
+Ryze,符文法师,Q,超负荷,Overload,single_damage,skillshot,magic,damage|reset|stacks,5,5,40,1000,75–155 + 55% AP + 2% 法力,230.0
+Ryze,符文法师,W,符文禁锢,Rune Prison,control,point_click,magic,damage|root|slow|summon,11,9,50,615,60–180 + 70% AP + 4% 法力,290.0
+Ryze,符文法师,E,法术涌动,Spell Flux,single_damage,point_click,magic,damage,3.5,2.5,40,615,60–180 + 50% AP + 2% 法力,250.0
+Ryze,符文法师,R,曲境折跃,Realm Warp,mobility,ground,none,blink,180,140,100,3000,,
+Samira,沙漠玫瑰,P,悍勇本色,Daredevil Impulse,control,passive,magic,airborne|damage|dash|empowered_attack|root|stacks,,,,,,
+Samira,沙漠玫瑰,Q,交火,Flair,single_damage,skillshot,physical,damage,6,2,30,950,5–25 + 95–125% AD,212.5
+Samira,沙漠玫瑰,W,锋旋,Blade Whirl,aoe_damage,instant,physical,aoe|damage|dot,30,22,60,325,40–160 + 100% 额外AD,240.0
+Samira,沙漠玫瑰,E,狂飙,Wild Rush,mobility,point_click,magic,aoe|damage|dash|reset|stat_buff,20,12,40,600,50–90 + 20% 额外AD,106.0
+Samira,沙漠玫瑰,R,炼狱扳机,Inferno Trigger,aoe_damage,proximity,physical,aoe|damage|dot|heal,5,5,0,600,50–250 + 450% AD,925.0
+Sejuani,北地之怒,P,北地之怒,Fury of the North,control,passive,magic,damage|empowered_attack|stun,,,,,,
+Sejuani,北地之怒,Q,极寒突袭,Arctic Assault,control,ground,magic,airborne|aoe|damage|dash,18,12,60,650,90–290 + 60% AP,350.0
+Sejuani,北地之怒,W,凛冬之怒,Winter's Wrath,control,skillshot,physical,airborne|aoe|damage|slow|stacks,9,5,60,600,10–130 + 80% AP + 12% 最大生命,510.0
+Sejuani,北地之怒,E,永冻领域,Permafrost,control,point_click,magic,damage|empowered_attack|stacks|stun,1.5,1.5,20,560,55–255 + 60% AP,315.0
+Sejuani,北地之怒,R,极冰寒狱,Glacial Prison,control,skillshot,magic,damage|reveal|slow|stun,120,90,100,1300,125–175 + 40% AP,215.0
+Senna,涤魂圣枪,P,赦除,Absolution,summon,passive,none,empowered_attack|stacks|summon,,,,,,
+Senna,涤魂圣枪,Q,黑暗洞灭,Piercing Darkness,aoe_damage,point_click,physical,aoe|damage|heal|slow,15,15,70,600,30–150 + 40% 额外AD,182.0
+Senna,涤魂圣枪,W,无尽厮守,Last Embrace,control,skillshot,physical,damage|delayed|root,11,11,50,1250,70–250 + 70% 额外AD,306.0
+Senna,涤魂圣枪,E,黑雾咒附,Curse of the Black Mist,defense,instant,none,stealth,26,20,70,400,,
+Senna,涤魂圣枪,R,暗影燎原,Dawning Shadow,aoe_damage,skillshot,physical,aoe|damage|global|reveal|shield,140,100,100,25000,250–550 + 115% 额外AD + 70% AP,712.0
+Seraphine,星籁歌姬,P,星光漫射,Stage Presence,empowered_attack,passive,magic,damage|empowered_attack|stacks,,,,,,
+Seraphine,星籁歌姬,Q,清籁穿云,High Note,aoe_damage,ground,magic,aoe|damage,8,6,60,900,105–280 + 87.5% AP,367.5
+Seraphine,星籁歌姬,W,聚和心声,Surround Sound,sustain,instant,none,heal|ms_buff|shield,22,22,70,800,,
+Seraphine,星籁歌姬,E,增幅节拍,Beat Drop,control,skillshot,magic,aoe|damage|root|slow|stun,11,11,60,1300,70–190 + 50% AP,240.0
+Seraphine,星籁歌姬,R,炫音返场,Encore,control,skillshot,magic,aoe|charm_fear_taunt|damage|reveal|slow,160,120,100,25000,150–250 + 40% AP,290.0
+Sett,腕豪,P,沙场豪情,Pit Grit,single_damage,passive,physical,damage,,,,,,
+Sett,腕豪,Q,屈人之威,Knuckle Down,empowered_attack,instant,physical,damage|empowered_attack|stat_buff,9,5,0,,20–100,100.0
+Sett,腕豪,W,蓄意轰拳,Haymaker,aoe_damage,skillshot,mixed,aoe|damage|shield,18,12,0,25000,80–160,160.0
+Sett,腕豪,E,强手裂颅,Facebreaker,control,skillshot,physical,airborne|aoe|damage|slow|stun,16,10,0,490,50–130 + 60% AD,220.0
+Sett,腕豪,R,叹为观止,The Show Stopper,control,point_click,physical,aoe|damage|dash|slow|suppress,120,80,0,400,200–400 + 120% 额外AD,496.0
+Shaco,恶魔小丑,P,背刺,Backstab,empowered_attack,passive,physical,damage|empowered_attack,,,,,,
+Shaco,恶魔小丑,Q,欺诈魔术,Deceive,mobility,ground,physical,blink|damage|stealth,13,11,40,400,25–65 + 65% 额外AD,117.0
+Shaco,恶魔小丑,W,惊吓魔盒,Jack In The Box,control,ground,magic,aoe|charm_fear_taunt|damage|reveal|stealth|summon,15,15,70,500,10–30 + 12% AP,42.0
+Shaco,恶魔小丑,E,双面毒刃,Two-Shiv Poison,single_damage,point_click,magic,damage|slow,8,8,75,625,70–170 + 80% 额外AD + 60% AP,294.0
+Shaco,恶魔小丑,R,幻像,Hallucinate,control,skillshot,magic,blink|charm_fear_taunt|damage|defensive|delayed|summon,100,80,100,200,150–300 + 70% AP,370.0
+Shen,暮光之眼,P,忍法！气合盾,Ki Barrier,sustain,passive,none,shield,11.0,11.0,,,,
+Shen,暮光之眼,Q,奥义！暮临,Twilight Assault,single_damage,instant,magic,damage|slow,8,5,140,400,30–120,120.0
+Shen,暮光之眼,W,奥义！魂佑,Spirit's Refuge,defense,instant,none,defensive,16,10,40,400,,
+Shen,暮光之眼,E,奥义！影缚,Shadow Dash,control,ground,physical,aoe|charm_fear_taunt|damage|dash,18,10,150,600,60–160 + 11% 额外生命,270.0
+Shen,暮光之眼,R,秘奥义！慈悲度魂落,Stand United,mobility,point_click,none,blink|channel|shield,200,160,0,35000,,
+Shyvana,龙血武姬,P,龙鳞铁衣,Scalemail,buff,passive,none,stacks|stat_buff,,,,,,
+Shyvana,龙血武姬,Q,焚焰打击,Emberstrike,empowered_attack,instant,physical,damage|empowered_attack|recast,10,6,0,25000,20–100% AD + 25% AP,175.0
+Shyvana,龙血武姬,W,烈火圣盾,Inferno Aegis,aoe_damage,instant,magic,aoe|damage|delayed|dot|heal|ms_buff|recast|shield,13,10,0,350,10–30 + 10% 额外AD,38.0
+Shyvana,龙血武姬,E,爆炎吐息,Molten Burst,single_damage,skillshot,magic,damage|slow,12,8,0,800,85–245 + 50% 额外AD + 70% AP,355.0
+Shyvana,龙血武姬,R,魔龙降世,Dragon's Descent,control,ground,magic,aoe|charm_fear_taunt|damage|dash|defensive,0,0,0,1050,150–350 + 100% AP,450.0
+Singed,炼金术士,P,剧毒冲流,Noxious Slipstream,buff,passive,none,ms_buff|stacks,,,,,,
+Singed,炼金术士,Q,剧毒踪迹,Poison Trail,aoe_damage,instant,magic,aoe|damage|dot,0,0,13,20,40–120 + 85% AP,205.0
+Singed,炼金术士,W,强力粘胶,Mega Adhesive,utility,ground,none,silence_blind_etc|slow,17,13,60,1000,,
+Singed,炼金术士,E,过肩摔,Fling,control,point_click,magic,airborne|damage|pct_health_damage|root,10,8,60,125,50–90 + 6–8% 目标最大生命 + 55% AP,345.0
+Singed,炼金术士,R,疯狂药剂,Insanity Potion,buff,instant,none,ms_buff|stat_buff,100,100,100,20,,
+Sion,亡灵战神,P,死亡荣耀,Glory in Death,single_damage,passive,physical,damage|heal,,,,,,
+Sion,亡灵战神,Q,残虐猛击,Decimating Smash,control,skillshot,physical,airborne|aoe|damage|slow|stun,10,6,45,10000,90–350 + 120–240% AD,710.0
+Sion,亡灵战神,W,灵魂熔炉,Soul Furnace,aoe_damage,instant,magic,aoe|damage|delayed|pct_health_damage|recast|shield,15,11,75,500,40–140 + 40% AP + 14% 目标最大生命,530.0
+Sion,亡灵战神,E,杀手怒吼,Roar of the Slayer,control,skillshot,magic,airborne|aoe|damage|shred|slow,12,8,35,800,65–205 + 55% AP,260.0
+Sion,亡灵战神,R,蛮横冲撞,Unstoppable Onslaught,control,skillshot,physical,airborne|aoe|damage|dash|recast|slow|stun|terrain,140,60,100,7500,400–1200 + 80% 额外AD,1264.0
+Sivir,战争女神,P,敏锐疾行,Fleet of Foot,utility,passive,none,empowered_attack,,,,,,
+Sivir,战争女神,Q,回旋之刃,Boomerang Blade,aoe_damage,skillshot,physical,aoe|damage,10,8,55,1200,120–320 + 200% 额外AD + 120% AP,600.0
+Sivir,战争女神,W,弹射,Ricochet,empowered_attack,instant,physical,damage|defensive|empowered_attack|stat_buff,12,12,60,20,70–87.5% AD,131.2
+Sivir,战争女神,E,法术护盾,Spell Shield,control,instant,none,charm_fear_taunt|defensive|heal|shield,24,18,0,20,,
+Sivir,战争女神,R,狩猎,On The Hunt,utility,instant,none,,120,80,100,1000,,
+Skarner,上古领主,P,战栗,Threads of Vibration,empowered_attack,passive,magic,damage|empowered_attack|stacks,,,,,,
+Skarner,上古领主,Q,撼地 / 擎天,Shattered Earth / Upheaval,empowered_attack,instant,physical,damage|dot|empowered_attack|recast|slow|stat_buff,8,3,30,400,30–150 + 240% 额外AD + 9% 额外生命,432.0
+Skarner,上古领主,W,震地壁垒,Seismic Bastion,aoe_damage,instant,mixed,aoe|damage|shield|slow,10,6,60,700,50–130 + 80% AP,210.0
+Skarner,上古领主,E,以绪塔尔冲击,Ixtal's Impact,control,skillshot,physical,damage|dash|delayed|recast|stun|terrain,22,18,50,1700,30–150 + 6% 最大生命,300.0
+Skarner,上古领主,R,毒刺贯体,Impale,control,skillshot,magic,aoe|damage|delayed|ms_buff|reveal|suppress,120,90,100,625,150–350 + 100% AP,450.0
+Smolder,炽炎雏龙,P,龙之研习,Dragon Practice,single_damage,passive,magic,damage|stacks,,,,,,
+Smolder,炽炎雏龙,Q,超级灼热龙息,Super Scorcher Breath,single_damage,point_click,mixed,damage|reset|stacks,5.5,3.5,25,550,139.75–268.75 + 279.5% 额外AD,492.4
+Smolder,炽炎雏龙,W,阿嚏！,Achooo!,aoe_damage,skillshot,physical,aoe|damage|slow,14,10,50,1500,70–210 + 125% 额外AD + 80% AP,390.0
+Smolder,炽炎雏龙,E,扑棱，扑棱，扑棱！,"Flap, Flap, Flap",single_damage,instant,physical,damage|dot|ms_buff,24,16,65,700,50–150 + 150% AD,375.0
+Smolder,炽炎雏龙,R,妈----！,MMOOOMMMM!,aoe_damage,skillshot,physical,aoe|damage|heal|slow,120,100,100,4200,200–400 + 110% 额外AD + 100% AP,588.0
+Sona,琴瑟仙女,P,能量和弦,Power Chord,single_damage,passive,magic,damage|heal|ms_buff|stacks,,,,,,
+Sona,琴瑟仙女,Q,英勇赞美诗,Hymn of Valor,aoe_damage,instant,magic,aoe|damage|stacks,8,8,50,825,50–190 + 40% AP,230.0
+Sona,琴瑟仙女,W,坚毅咏叹调,Aria of Perseverance,single_damage,instant,none,damage|heal|shield|stacks,10,10,80,1000,25–105,105.0
+Sona,琴瑟仙女,E,迅捷奏鸣曲,Song of Celerity,buff,instant,none,ms_buff|slow,14,14,65,430,,
+Sona,琴瑟仙女,R,狂舞终乐章,Crescendo,control,skillshot,magic,aoe|damage|stun,140,100,100,900,150–350 + 50% AP,400.0
+Soraka,众星之子,P,拯救,Salvation,buff,passive,none,ms_buff,,,,,,
+Soraka,众星之子,Q,流星坠落,Starcall,aoe_damage,ground,magic,aoe|damage|heal|slow,8,4,45,810,85–225 + 35% AP,260.0
+Soraka,众星之子,W,星之灌注,Astral Infusion,sustain,point_click,none,heal,6,2,40,550,,
+Soraka,众星之子,E,星体结界,Equinox,control,ground,magic,aoe|damage|root|silence_blind_etc,20,16,70,925,140–340 + 80% AP,420.0
+Soraka,众星之子,R,祈愿,Wish,sustain,instant,none,heal,150,120,100,25000,,
+Swain,诺克萨斯统领,P,狂食鸦群,Ravenous Flock,sustain,passive,none,heal,,,,,,
+Swain,诺克萨斯统领,Q,解脱之触,Death's Hand,aoe_damage,skillshot,magic,aoe|damage,7,3,40,750,120–360 + 90% AP,450.0
+Swain,诺克萨斯统领,W,帝国视界,Vision of Empire,aoe_damage,ground,magic,aoe|damage|reveal|slow|summon,20,16,60,5500,70–210 + 60% AP,270.0
+Swain,诺克萨斯统领,E,永不复行,Nevermove,control,skillshot,magic,airborne|aoe|damage|delayed|root,12,10,50,850,80–240 + 70% AP,310.0
+Swain,诺克萨斯统领,R,恶魔升华,Demonic Ascension,aoe_damage,instant,magic,aoe|damage|dot|slow,120,120,100,650,7.5–17.5 + 2.5% AP,20.0
+Sylas,解脱者,P,破敌禁法,Petricite Burst,single_damage,passive,magic,damage|stacks|stat_buff,,,,,,
+Sylas,解脱者,Q,锁链鞭击,Chain Lash,aoe_damage,ground,magic,aoe|damage|delayed|slow,10,6,55,775,100–400 + 120% AP,520.0
+Sylas,解脱者,W,弑君突刺,Kingslayer,mobility,point_click,magic,damage|dash|heal,12,6,50,400,75–215 + 60% AP,275.0
+Sylas,解脱者,E,潜掠/强掳,Abscond / Abduct,control,ground,none,airborne|dash|recast,13,9,65,400,,
+Sylas,解脱者,R,其人之道,Hijack,buff,point_click,none,ms_buff|recast|reveal|summon,80,30,75,950,,
+Syndra,暗黑元首,P,卓尔不凡,Transcendent,utility,passive,none,execute|slow,8.0,8.0,,,,
+Syndra,暗黑元首,Q,暗黑法球,Dark Sphere,aoe_damage,ground,magic,aoe|damage|delayed,7,7,40,800,75–215 + 60% AP,275.0
+Syndra,暗黑元首,W,驱使念力,Force of Will,aoe_damage,point_click,magic,aoe|damage|recast|slow,13,9,60,925,78.4–235.2 + 74.2–77% AP,312.2
+Syndra,暗黑元首,E,弱者退散,Scatter the Weak,control,skillshot,magic,airborne|aoe|damage|slow|stun,17,15,60,650,60–200 + 60% AP,260.0
+Syndra,暗黑元首,R,能量倾泻,Unleashed Power,single_damage,point_click,magic,damage|execute|ms_buff,120,80,100,675,630–1190 + 140% AP,1330.0
+TahmKench,河流之王,P,培养品味,An Acquired Taste,empowered_attack,passive,magic,damage|empowered_attack|stacks,,,,,,
+TahmKench,河流之王,Q,巨舌鞭笞,Tongue Lash,control,skillshot,magic,damage|heal|slow|stacks|stun,7,5,50,900,6–48 + 100% AP + 4% 额外生命,188.0
+TahmKench,河流之王,W,深渊潜航,Abyssal Dive,control,ground,magic,airborne|aoe|damage|reset,21,17,60,1000,100–240 + 150% AP,390.0
+TahmKench,河流之王,E,厚实表皮,Thick Skin,sustain,instant,none,heal|shield,3,3,0,2400,,
+TahmKench,河流之王,R,大快朵颐,Devour,sustain,point_click,none,recast|shield|silence_blind_etc|slow|stacks,0,0,100,25000,,
+Taliyah,岩雀,P,浮石冲,Rock Surfing,buff,passive,none,ms_buff,2.0,2.0,,,,
+Taliyah,岩雀,Q,石穿,Threaded Volley,control,skillshot,magic,damage|slow|stun,7,3,55,1000,145.6–338 + 130% AP,468.0
+Taliyah,岩雀,W,岩突,Seismic Shove,aoe_damage,vector,magic,aoe|damage|delayed,14,8,40,900,,
+Taliyah,岩雀,E,撒石阵,Unraveled Earth,control,skillshot,magic,aoe|damage|dash|delayed|slow|stun,14,14,90,950,62.5–262.5 + 75% AP,337.5
+Taliyah,岩雀,R,墙幔,Weaver's Wall,control,skillshot,none,airborne|recast|root|summon|terrain,180,120,100,2500,,
+Talon,刀锋之影,P,刀锋之末,Blade's End,single_damage,passive,physical,damage|stacks,,,,,,
+Talon,刀锋之影,Q,诺克萨斯式外交,Noxian Diplomacy,mobility,point_click,physical,damage|dash|heal|reset,8,6,40,575,97.5–217.5 + 150% 额外AD,337.5
+Talon,刀锋之影,W,斩草除根,Rake,aoe_damage,skillshot,physical,aoe|damage|slow,9,7,50,650,110–270 + 130% 额外AD,374.0
+Talon,刀锋之影,E,刺客之道,Assassin's Path,mobility,ground,none,dash,0,0,0,725,,
+Talon,刀锋之影,R,暗影突袭,Shadow Assault,aoe_damage,instant,physical,aoe|damage|stealth,100,60,100,550,180–360 + 200% 额外AD,520.0
+Taric,瓦洛兰之盾,P,正气凌人,Bravado,empowered_attack,passive,magic,damage|empowered_attack|stat_buff,,,,,,
+Taric,瓦洛兰之盾,Q,星光之触,Starlight's Touch,sustain,instant,none,empowered_attack|heal|stacks,3,3,60,325,,
+Taric,瓦洛兰之盾,W,坚毅壁垒,Bastion,sustain,point_click,none,shield|stat_buff,15,15,60,800,,
+Taric,瓦洛兰之盾,E,炫光,Dazzle,control,skillshot,magic,aoe|damage|delayed|stat_buff|stun,16,12,40,610,90–250 + 50% AP + 50% 护甲,340.0
+Taric,瓦洛兰之盾,R,宇宙之辉,Cosmic Radiance,defense,instant,none,defensive|delayed,180,120,100,400,,
+Teemo,迅捷斥候,P,游击队军备,Guerrilla Warfare,defense,passive,none,stealth,,,,,,
+Teemo,迅捷斥候,Q,致盲吹箭,Blinding Dart,single_damage,point_click,magic,damage|silence_blind_etc,7,7,70,680,80–260 + 70% AP,330.0
+Teemo,迅捷斥候,W,小莫快跑,Move Quick,buff,instant,none,ms_buff|summon,14,14,40,20,,
+Teemo,迅捷斥候,E,毒性射击,Toxic Shot,empowered_attack,passive,magic,damage|dot|empowered_attack,0,0,0,680,24–120 + 40% AP,160.0
+Teemo,迅捷斥候,R,种蘑菇,Noxious Trap,aoe_damage,ground,magic,aoe|damage|delayed|dot|reveal|slow|stealth|summon,0.25,0.25,75,600,200–450 + 50% AP,500.0
+Thresh,魂锁典狱长,P,地狱诅咒,Damnation,utility,passive,none,,,,,,,
+Thresh,魂锁典狱长,Q,死亡判决,Death Sentence,control,skillshot,magic,airborne|damage|recast|reveal|stun,19,9,70,1075,100–300 + 90% AP,390.0
+Thresh,魂锁典狱长,W,魂引之灯,Dark Passage,mobility,ground,none,dash|shield,21,17,50,950,,
+Thresh,魂锁典狱长,E,厄运钟摆,Flay,single_damage,skillshot,magic,damage|delayed|slow,13,10,60,500,75–255 + 70% AP,325.0
+Thresh,魂锁典狱长,R,幽冥监牢,The Box,aoe_damage,instant,magic,aoe|damage|slow|terrain,120,80,100,450,250–550 + 100% AP,650.0
+Tristana,麦林炮手,P,瞄准,Draw a Bead,buff,passive,none,stat_buff,,,,,,
+Tristana,麦林炮手,Q,急速射击,Rapid Fire,buff,instant,none,stat_buff,20,16,15,20,,
+Tristana,麦林炮手,W,火箭跳跃,Rocket Jump,mobility,ground,magic,aoe|damage|dash|delayed|slow|stacks,22,14,30,900,70–210 + 100% 额外AD + 50% AP,340.0
+Tristana,麦林炮手,E,爆炸火花,Explosive Charge,aoe_damage,point_click,physical,aoe|damage|stacks|summon,16,14,50,550,120–200 + 200–280% 额外AD + 100% AP,524.0
+Tristana,麦林炮手,R,毁灭射击,Buster Shot,control,point_click,magic,airborne|damage|delayed|reveal|stun,100,100,100,550,225–325 + 70% 额外AD + 100% AP,481.0
+Trundle,巨魔之王,P,国王的贡品,King's Tribute,sustain,passive,none,heal,,,,,,
+Trundle,巨魔之王,Q,利齿撕咬,Chomp,empowered_attack,instant,physical,damage|empowered_attack|slow,3.5,3.5,20,300,10–90 + 15–55% AD,172.5
+Trundle,巨魔之王,W,冰封领域,Frozen Domain,sustain,ground,none,heal|ms_buff|stat_buff,18,14,40,750,,
+Trundle,巨魔之王,E,寒冰之柱,Pillar of Ice,control,ground,none,airborne|slow|terrain,21,15,75,1000,,
+Trundle,巨魔之王,R,强权至上,Subjugate,single_damage,point_click,magic,damage|dot|heal|pct_health_damage,120,80,100,650,20–30% 目标最大生命,750.0
+Tryndamere,蛮族之王,P,战斗狂怒,Battle Fury,utility,passive,none,,,,,,,
+Tryndamere,蛮族之王,Q,嗜血杀戮,Bloodlust,sustain,instant,none,heal|stat_buff,12,12,0,400,,
+Tryndamere,蛮族之王,W,蔑视,Mocking Shout,utility,proximity,none,slow,14,14,0,850,,
+Tryndamere,蛮族之王,E,旋风斩,Spinning Slash,mobility,ground,physical,aoe|damage|dash,12,8,0,650,75–195 + 130% 额外AD + 80% AP,379.0
+Tryndamere,蛮族之王,R,无尽怒火,Undying Rage,utility,instant,none,,120,80,0,400,,
+TwistedFate,卡牌大师,P,灌铅骰子,Loaded Dice,utility,passive,none,,,,,,,
+TwistedFate,卡牌大师,Q,万能牌,Wild Cards,aoe_damage,skillshot,magic,aoe|damage,6,5,60,10000,60–240 + 50% 额外AD + 85% AP,365.0
+TwistedFate,卡牌大师,W,选牌,Pick a Card,control,instant,magic,damage|recast|slow|stun,6,6,50,200,40–120 + 100% AD + 100% AP,370.0
+TwistedFate,卡牌大师,E,卡牌骗术,Stacked Deck,empowered_attack,passive,magic,damage|empowered_attack|stacks|stat_buff,0,0,0,,65–165 + 20% 额外AD + 40% AP,221.0
+TwistedFate,卡牌大师,R,命运,Destiny,mobility,instant,none,blink|recast|reveal,170,110,100,5500,,
+Twitch,瘟疫之源,P,死亡毒液,Deadly Venom,empowered_attack,passive,true,damage|empowered_attack|stacks|true_damage,,,,,,
+Twitch,瘟疫之源,Q,埋伏,Ambush,defense,instant,none,ms_buff|reset|stealth,16,16,40,20,,
+Twitch,瘟疫之源,W,剧毒之桶,Venom Cask,utility,ground,none,slow|stacks,13,9,70,950,,
+Twitch,瘟疫之源,E,毒性爆发,Contaminate,aoe_damage,proximity,physical,aoe|damage|stacks,12,8,50,1200,110–270 + 210% 额外AD + 210% AP,648.0
+Twitch,瘟疫之源,R,火力全开,Spray and Pray,empowered_attack,instant,physical,damage|empowered_attack|stat_buff,90,90,100,1200,,
+Udyr,兽灵行者,P,众灵纽带,Bridge Between,utility,passive,none,empowered_attack|global|recast,,,,,,
+Udyr,兽灵行者,Q,狂暴爪击,Wilding Claw,empowered_attack,instant,mixed,damage|empowered_attack|pct_health_damage|recast|stat_buff,6,6,20,600,6–16% 目标最大生命,400.0
+Udyr,兽灵行者,W,坚铁甲胄,Iron Mantle,sustain,instant,none,empowered_attack|heal|recast|shield,6,6,40,,,
+Udyr,兽灵行者,E,踏火蛮冲,Blazing Stampede,control,instant,none,dash|ms_buff|recast|root|stun,6,6,40,600,,
+Udyr,兽灵行者,R,极凌飓风,Wingborne Storm,empowered_attack,instant,magic,aoe|damage|dot|empowered_attack|recast|slow|summon,6,6,40,370,80–400 + 140% AP,540.0
+Urgot,无畏战车,P,回响烈焰,Echoing Flames,aoe_damage,passive,physical,aoe|damage,,,,,,
+Urgot,无畏战车,Q,腐蚀电荷,Corrosive Charge,aoe_damage,ground,physical,aoe|damage|delayed|slow,10,8,70,800,25–205 + 70% AD,310.0
+Urgot,无畏战车,W,净除,Purge,single_damage,instant,physical,damage|slow,12,0,40,490,12 + 20–34% AD,63.0
+Urgot,无畏战车,E,鄙弃,Disdain,control,skillshot,physical,airborne|aoe|damage|dash|shield|stun,16,14,60,475,90–210 + 100% 额外AD,290.0
+Urgot,无畏战车,R,超越死亡的恐惧,Fear Beyond Death,control,skillshot,mixed,charm_fear_taunt|damage|execute|recast|slow|suppress,100,70,100,2500,100–350 + 50% 额外AD,390.0
+Varus,惩戒之箭,P,复仇之欲,Living Vengeance,buff,passive,none,stat_buff,,,,,,
+Varus,惩戒之箭,Q,穿刺之箭,Piercing Arrow,aoe_damage,instant,physical,aoe|damage|delayed|reset|slow,16,12,50,925,90–370 + 130–170% 额外AD,506.0
+Varus,惩戒之箭,W,枯萎箭袋,Blighted Quiver,empowered_attack,instant,magic,damage|delayed|empowered_attack|pct_health_damage|stacks,40,40,0,750,13.5–22.5% 目标最大生命,562.5
+Varus,惩戒之箭,E,恶灵箭雨,Hail of Arrows,aoe_damage,ground,magic,aoe|damage|heal|slow,18,10,90,925,60–220 + 100% 额外AD,300.0
+Varus,惩戒之箭,R,腐败锁链,Chain of Corruption,control,skillshot,magic,airborne|aoe|damage|reveal|root|stacks,100,60,100,1300,150–350 + 100% AP,450.0
+Vayne,暗夜猎手,P,暗夜猎手,Night Hunter,buff,passive,none,ms_buff,,,,,,
+Vayne,暗夜猎手,Q,闪避突袭,Tumble,mobility,skillshot,physical,damage|dash|empowered_attack,6,2,30,300,75–115% AD + 50% AP,222.5
+Vayne,暗夜猎手,W,圣银弩箭,Silver Bolts,empowered_attack,passive,true,damage|empowered_attack|pct_health_damage|stacks|true_damage,0,0,0,750,6–10% 目标最大生命,250.0
+Vayne,暗夜猎手,E,恶魔审判,Condemn,control,point_click,physical,airborne|damage|stun,20,12,90,550,125–475 + 125% 额外AD,575.0
+Vayne,暗夜猎手,R,终极时刻,Final Hour,defense,instant,none,stealth,100,70,80,1,,
+Veigar,邪恶小法师,P,超凡邪力,Phenomenal Evil Power,utility,passive,none,stacks,,,,,,
+Veigar,邪恶小法师,Q,黑暗祭祀,Baleful Strike,aoe_damage,skillshot,magic,aoe|damage|stacks,6,4,30,1000,80–240 + 50–70% AP,310.0
+Veigar,邪恶小法师,W,黑暗物质,Dark Matter,aoe_damage,ground,magic,aoe|damage|delayed|stacks|summon,0,0,60,950,85–305 + 60–100% AP,405.0
+Veigar,邪恶小法师,E,扭曲空间,Event Horizon,control,ground,none,airborne|delayed|stun,20,14,70,725,,
+Veigar,邪恶小法师,R,能量爆裂,Primordial Burst,single_damage,point_click,magic,damage,120,60,100,650,350–650 + 130–150% AP,800.0
+Velkoz,虚空之眼,P,有机体解构,Organic Deconstruction,single_damage,passive,true,damage|stacks|true_damage,,,,,,
+Velkoz,虚空之眼,Q,等离子裂变,Plasma Fission,aoe_damage,skillshot,magic,aoe|damage|recast|slow,7,7,40,1050,80–240 + 90% AP,330.0
+Velkoz,虚空之眼,W,虚空裂隙,Void Rift,aoe_damage,skillshot,magic,aoe|damage|delayed,1.5,1.5,50,1050,75–275 + 45% AP,320.0
+Velkoz,虚空之眼,E,构造分解,Tectonic Disruption,control,ground,magic,airborne|aoe|damage|stun,12,10,50,810,70–190 + 30% AP,220.0
+Velkoz,虚空之眼,R,生命形态瓦解射线,Life Form Disintegration Ray,aoe_damage,skillshot,mixed,aoe|channel|damage|dot|slow|stacks,100,80,100,1575,450–800 + 125% AP,925.0
+Vex,愁云使者,P,终焉暮气,Doom 'n Gloom,control,passive,magic,airborne|charm_fear_taunt|damage|dash,25.0,16.0,,,,
+Vex,愁云使者,Q,寒心波云,Mistral Bolt,aoe_damage,skillshot,magic,aoe|damage|delayed,8,4,45,1200,70–250 + 70% AP,320.0
+Vex,愁云使者,W,生人勿近,Personal Space,aoe_damage,instant,magic,aoe|damage|shield,16,12,75,475,80–240 + 30% AP,270.0
+Vex,愁云使者,E,溟濛渐染,Looming Darkness,aoe_damage,ground,magic,aoe|damage|slow|summon,12,12,70,800,50–130 + 40–60% AP,190.0
+Vex,愁云使者,R,愁煞,Shadow Surge,mobility,skillshot,magic,damage|dash|recast|reset|reveal,140,100,100,2000,225–525 + 70% AP,595.0
+Vi,皮城执法官,P,爆裂护盾,Blast Shield,sustain,passive,none,shield,16.0,12.0,,,,
+Vi,皮城执法官,Q,强能冲拳,Vault Breaker,control,instant,physical,airborne|aoe|damage|dash|slow|stacks,12,6,50,250,100–300 + 150% 额外AD,420.0
+Vi,皮城执法官,W,爆弹重拳,Denting Blows,mobility,passive,physical,damage|dash|empowered_attack|pct_health_damage|shield|stacks,0,0,0,750,4–8% 目标最大生命,200.0
+Vi,皮城执法官,E,透体之劲,Relentless Force,empowered_attack,instant,physical,damage|empowered_attack|stat_buff,1,1,26,400,10–90 + 110% AD + 100% AP,355.0
+Vi,皮城执法官,R,天霸横空烈轰,Cease and Desist,control,point_click,physical,airborne|damage|dash|reveal|stun,140,90,100,800,150–350 + 90% 额外AD,422.0
+Viego,破败之王,P,君命已决,Sovereign's Domination,mobility,passive,none,blink|defensive|heal|summon,,,,,,
+Viego,破败之王,Q,破败王剑,Blade of the Ruined King,empowered_attack,skillshot,physical,damage|empowered_attack|heal,5,3,0,600,30–150 + 140% AD,360.0
+Viego,破败之王,W,千载幽咽,Spectral Maw,control,instant,magic,damage|dash|slow|stun,8,8,0,400,80–300 + 100% AP,400.0
+Viego,破败之王,E,茫茫焦土,Harrowed Path,defense,skillshot,none,stealth,14,6,0,750,,
+Viego,破败之王,R,痛贯天灵,Heartbreaker,control,ground,physical,airborne|blink|damage|empowered_attack|execute|pct_health_damage|slow,120,80,0,500,12–20% 目标已损生命,250.0
+Viktor,奥术先驱,P,光荣进化,Glorious Evolution,utility,passive,none,,,,,,,
+Viktor,奥术先驱,Q,虹吸能量,Siphon Power,empowered_attack,point_click,magic,damage|empowered_attack|shield,9,5,45,600,80–240 + 100% AD + 90% AP,480.0
+Viktor,奥术先驱,W,重力场,Gravity Field,control,ground,none,delayed|slow|stacks|stun,17,13,65,800,,
+Viktor,奥术先驱,E,海克斯射线,Hextech Ray,aoe_damage,vector,magic,aoe|damage,12,8,60,525,90–370 + 130% AP,500.0
+Viktor,奥术先驱,R,奥术风暴,Arcane Storm,aoe_damage,ground,magic,aoe|channel|damage|dot|recast,120,80,100,700,490–1120 + 260% AP,1380.0
+Vladimir,猩红收割者,P,血色契约,Crimson Pact,utility,passive,none,stacks,,,,,,
+Vladimir,猩红收割者,Q,鲜血转换,Transfusion,single_damage,point_click,magic,damage|heal,9,4.6,0,600,80–160 + 60% AP,220.0
+Vladimir,猩红收割者,W,血红之池,Sanguine Pool,aoe_damage,instant,magic,aoe|damage|defensive|dot|heal|ms_buff|slow,28,16,0,350,80–300 + 15% 额外生命,450.0
+Vladimir,猩红收割者,E,血之潮汐,Tides of Blood,aoe_damage,instant,magic,aoe|damage|defensive|slow,13,5,0,600,60–180 + 6% 最大生命 + 80% AP,410.0
+Vladimir,猩红收割者,R,血之瘟疫,Hemoplague,aoe_damage,ground,magic,aoe|damage|heal,120,120,0,625,150–350 + 70% AP,420.0
+Volibear,不灭狂雷,P,狂雷渐起,The Relentless Storm,single_damage,passive,magic,damage|dot|stacks,,,,,,
+Volibear,不灭狂雷,Q,擂首一击,Thundering Smash,control,instant,physical,damage|ms_buff|root|stun,12,10,50,300,10–90 + 120% 额外AD,186.0
+Volibear,不灭狂雷,W,暴怒撕咬,Frenzied Maul,empowered_attack,point_click,physical,damage|empowered_attack|heal,5,5,20,325,5–105 + 100% AD + 6% 额外生命,315.0
+Volibear,不灭狂雷,E,霹天雳地,Sky Splitter,aoe_damage,ground,magic,aoe|damage|pct_health_damage|shield|slow|summon,16,16,50,1200,80–200 + 80% AP + 11–15% 目标最大生命,655.0
+Volibear,不灭狂雷,R,天声震落,Stormbringer,mobility,ground,physical,aoe|damage|dash|slow,160,110,100,550,300–700 + 250% 额外AD + 125% AP,1025.0
+Warwick,祖安怒兽,P,血之饥渴,Eternal Hunger,empowered_attack,passive,magic,damage|empowered_attack|heal,,,,,,
+Warwick,祖安怒兽,Q,野兽之口,Jaws of the Beast,mobility,point_click,magic,damage|dash|heal|pct_health_damage,8,6,80,365,6–10% 目标最大生命 + 120% AD + 100% AP,530.0
+Warwick,祖安怒兽,W,鲜血追猎,Blood Hunt,buff,instant,none,ms_buff,80,40,55,4000,,
+Warwick,祖安怒兽,E,远祖嗥叫,Primal Howl,control,instant,none,charm_fear_taunt|defensive|recast,15,11,40,375,,
+Warwick,祖安怒兽,R,无尽束缚,Infinite Duress,control,skillshot,magic,channel|damage|dash|heal|suppress,110,70,100,25000,175–525 + 167% 额外AD,658.6
+Xayah,逆羽,P,锐切,Clean Cuts,empowered_attack,passive,physical,damage|empowered_attack,,,,,,
+Xayah,逆羽,Q,双刃,Double Daggers,aoe_damage,skillshot,physical,aoe|damage|dot,10,8,35,400,90–210 + 100% 额外AD,290.0
+Xayah,逆羽,W,致死羽衣,Deadly Plumage,empowered_attack,instant,physical,damage|defensive|dot|empowered_attack|stat_buff,18,14,60,1000,,
+Xayah,逆羽,E,倒钩,Bladecaller,control,instant,physical,aoe|damage|root,12,8,20,2000,55–95 + 60% 额外AD,143.0
+Xayah,逆羽,R,暴风羽刃,Featherstorm,mobility,skillshot,physical,aoe|damage|dash|defensive,140,100,100,450,200–400 + 100% 额外AD,480.0
+Xerath,远古巫灵,P,法力澎湃,Mana Surge,utility,passive,none,empowered_attack,16.0,16.0,,,,
+Xerath,远古巫灵,Q,奥能脉冲,Arcanopulse,aoe_damage,instant,magic,aoe|damage|slow,9,5,80,750,75–235 + 90% AP,325.0
+Xerath,远古巫灵,W,毁灭之眼,Eye of Destruction,aoe_damage,ground,magic,aoe|damage|delayed|slow,14,10,80,1000,50–190 + 65% AP,255.0
+Xerath,远古巫灵,E,冲击法球,Shocking Orb,control,skillshot,magic,damage|stun,13,11,60,1050,70–190 + 45% AP,235.0
+Xerath,远古巫灵,R,奥术仪式,Rite of the Arcane,control,instant,magic,aoe|channel|damage|recast|root,130,100,100,5000,680–1620 + 180–270% AP,1890.0
+XinZhao,德邦总管,P,果决,Determination,empowered_attack,passive,physical,damage|empowered_attack|heal|stacks,,,,,,
+XinZhao,德邦总管,Q,三重爪击,Three Talon Strike,control,instant,physical,airborne|damage|empowered_attack,7,5,30,375,60–240 + 120% 额外AD,336.0
+XinZhao,德邦总管,W,风斩电刺,Wind Becomes Lightning,aoe_damage,skillshot,physical,aoe|damage|heal|reveal|slow|stealth,12,8,60,1000,80–260 + 120% AD + 65% AP,505.0
+XinZhao,德邦总管,E,无畏冲锋,Audacious Charge,mobility,point_click,magic,aoe|damage|dash|slow|stat_buff,11,11,60,650,50–150 + 60% AP,210.0
+XinZhao,德邦总管,R,新月护卫,Crescent Guard,control,instant,physical,airborne|aoe|damage|pct_health_damage,120,100,100,500,75–275 + 100% 额外AD + 110% AP + 15% 目标当前生命,652.5
+Yasuo,疾风剑豪,P,浪客之道,Way of the Wanderer,sustain,passive,none,shield,,,,,,
+Yasuo,疾风剑豪,Q,斩钢闪,Steel Tempest,control,skillshot,physical,airborne|damage|dash|empowered_attack|stacks,4,4,0,475,20–120 + 105% AD,277.5
+Yasuo,疾风剑豪,W,风之障壁,Wind Wall,defense,skillshot,none,defensive|terrain,25,17,0,400,,
+Yasuo,疾风剑豪,E,踏前斩,Sweeping Blade,mobility,point_click,magic,damage|dash|stacks,0.5,0.1,0,475,140–260 + 40% 额外AD + 120% AP,412.0
+Yasuo,疾风剑豪,R,狂风绝息斩,Last Breath,control,point_click,physical,airborne|blink|damage|reveal|shred|stacks|stat_buff,70,30,0,1400,200–500 + 150% 额外AD,620.0
+Yone,封魔剑魂,P,狩人之道,Way of the Hunter,single_damage,passive,mixed,damage|defensive,,,,,,
+Yone,封魔剑魂,Q,错玉切,Mortal Steel,control,skillshot,physical,airborne|damage|dash|empowered_attack|stacks,4,4,0,450,20–120 + 105% AD,277.5
+Yone,封魔剑魂,W,凛神斩,Spirit Cleave,aoe_damage,skillshot,mixed,aoe|damage|pct_health_damage|shield,14,14,0,700,10–50 + 8–12% 目标最大生命,350.0
+Yone,封魔剑魂,E,破障之锋,Soul Unbound,mobility,skillshot,true,aoe|damage|dash|recast|true_damage,22,10,0,25000,,
+Yone,封魔剑魂,R,封尘绝念斩,Fate Sealed,control,skillshot,mixed,airborne|aoe|blink|damage|stun,120,80,0,1000,200–600 + 80% 额外AD,664.0
+Yorick,牧魂人,P,牧魂人,Shepherd of Souls,summon,passive,none,summon,,,,,,
+Yorick,牧魂人,Q,临终仪式,Last Rites,empowered_attack,instant,physical,damage|empowered_attack|heal|recast|stat_buff,6,4,20,,30–110 + 50% AD,185.0
+Yorick,牧魂人,W,暗灵缠身,Dark Procession,control,ground,none,airborne|defensive|summon|terrain,20,12,70,600,,
+Yorick,牧魂人,E,哀伤之雾,Mourning Mist,mobility,ground,magic,aoe|damage|dash|pct_health_damage|shred|slow|summon,12,8,50,700,6–8% 目标最大生命,200.0
+Yorick,牧魂人,R,海屿悼词,Eulogy of the Isles,summon,ground,none,delayed|recast|summon,160,100,100,600,,
+Yunara,不破之誓,P,初生之誓,Vow of the First Lands,single_damage,passive,magic,damage,,,,,,
+Yunara,不破之誓,Q,灵蕴拳,Cultivation of Spirit,empowered_attack,instant,mixed,damage|empowered_attack|stacks,0,0,30,,10–50 + 40% AP,90.0
+Yunara,不破之誓,W,善恶轮 | 寂灭掌,Arc of Judgment | Arc of Ruin,single_damage,skillshot,magic,damage|dot|slow,10,10,60,1150,5–105 + 85% AD + 50% AP,282.5
+Yunara,不破之誓,E,明踪步 | 夜影翻,Kanmei's Steps | Untouchable Shadow,mobility,instant,none,dash,9,9,40,,,
+Yunara,不破之誓,R,定圣诀,Transcend One's Self,mobility,instant,none,damage|dash,100,80,100,,50–350,350.0
+Yuumi,魔法猫咪,P,猫的博爱,Feline Friendship,sustain,passive,none,empowered_attack|heal,20.0,8.0,,,,
+Yuumi,魔法猫咪,Q,摸鱼飞弹,Prowling Projectile,empowered_attack,skillshot,magic,damage|empowered_attack|slow|summon,6.5,6.5,50,25000,60–235 + 20% AP,255.0
+Yuumi,魔法猫咪,W,悠米出动！,You and Me!,control,point_click,none,dash|defensive|empowered_attack|heal|root|shield|summon,0,0,0,25000,,
+Yuumi,魔法猫咪,E,旺盛精力,Zoomies,sustain,instant,none,defensive|ms_buff|shield|stat_buff,10,10,80,500,,
+Yuumi,魔法猫咪,R,魔典终章,Final Chapter,aoe_damage,skillshot,magic,aoe|channel|damage|dot|heal|shield|slow,120,100,100,1100,150–350 + 50% AP,400.0
+Zaahen,不落魔锋,P,不落之志,Cultivation of War,buff,passive,none,stacks|stat_buff,,,,,,
+Zaahen,不落魔锋,Q,暗裔长刀,The Darkin Glaive,control,other,physical,airborne|damage|heal|recast,8,6,25,25000,,
+Zaahen,不落魔锋,W,厄影回锋,Dreaded Return,control,other,physical,airborne|aoe|damage,14,12,50,850,,
+Zaahen,不落魔锋,E,赤金突袭,Aureate Rush,mobility,other,magic,aoe|damage|dash,10,8,40,25000,,
+Zaahen,不落魔锋,R,大赦,Grim Deliverance,aoe_damage,other,physical,aoe|damage|defensive|heal|shred,110,80,100,600,,
+Zac,生化魔人,P,细胞分裂,Cell Division,sustain,passive,none,heal,300.0,300.0,,,,
+Zac,生化魔人,Q,延伸打击,Stretching Strikes,control,skillshot,magic,airborne|damage|slow,14,8,0,800,80–200 + 60% AP + 6% 最大生命,410.0
+Zac,生化魔人,W,不稳定物质,Unstable Matter,aoe_damage,instant,magic,aoe|damage,5,5,0,350,40–80,80.0
+Zac,生化魔人,E,橡筋弹弓,Elastic Slingshot,control,skillshot,magic,airborne|aoe|damage|dash|summon,21,9,0,300,60–240 + 80% AP,320.0
+Zac,生化魔人,R,动感弹球,Let's Bounce!,control,instant,magic,airborne|aoe|damage|slow,120,90,0,300,350–700 + 100% AP,800.0
+Zed,影流之主,P,影忍法！灭魂劫,Contempt for the Weak,empowered_attack,passive,magic,damage|empowered_attack,,,,,,
+Zed,影流之主,Q,影奥义！诸刃,Razor Shuriken,aoe_damage,skillshot,physical,aoe|damage,6,6,75,900,80–240 + 100% 额外AD,320.0
+Zed,影流之主,W,影奥义！分身,Living Shadow,mobility,ground,none,dash|recast,20,16,40,650,,
+Zed,影流之主,E,影奥义！鬼斩,Shadow Slash,aoe_damage,instant,physical,aoe|damage|slow,5,3,40,290,70–170 + 80% 额外AD,234.0
+Zed,影流之主,R,禁奥义！瞬狱影杀阵,Death Mark,mobility,point_click,physical,damage|dash|defensive|delayed|recast,120,100,0,625,100% AD,150.0
+Zeri,祖安花火,P,内能迁转,Living Battery,empowered_attack,point_click,magic,damage|empowered_attack,,,,,,
+Zeri,祖安花火,Q,电火迸射,Burst Fire,empowered_attack,skillshot,physical,damage|dot|empowered_attack,0,0,0,700,15–23 + 104–120% AD,203.0
+Zeri,祖安花火,W,强穿激光,Ultrashock Laser,single_damage,skillshot,magic,damage|slow|terrain,12,8,50,1150,30–190 + 130% AD + 25% AP,410.0
+Zeri,祖安花火,E,灿丽花火,Spark Surge,mobility,skillshot,none,damage|dash|empowered_attack,24,18,90,25000,20–28 + 12% 额外AD + 20% AP,57.6
+Zeri,祖安花火,R,超限爆闪,Lightning Crash,single_damage,instant,mixed,damage|stacks,80,70,100,800,200–400 + 100% 额外AD + 110% AP,590.0
+Ziggs,爆破鬼才,P,一触即发,Short Fuse,empowered_attack,passive,magic,damage|empowered_attack,12.0,12.0,,,,
+Ziggs,爆破鬼才,Q,弹跳炸弹,Bouncing Bomb,aoe_damage,ground,magic,aoe|damage,6,4,50,850,80–280 + 60–80% AP,360.0
+Ziggs,爆破鬼才,W,定点爆破,Satchel Charge,control,ground,magic,airborne|damage|delayed|recast|summon,20,12,80,1000,70–210 + 50% AP,260.0
+Ziggs,爆破鬼才,E,海克斯爆破雷区,Hexplosive Minefield,aoe_damage,ground,magic,aoe|damage|defensive|delayed|slow,16,16,70,900,150–950 + 125–225% AP,1175.0
+Ziggs,爆破鬼才,R,科学的地狱火炮,Mega Inferno Bomb,aoe_damage,ground,magic,aoe|damage,120,70,100,5000,300–700 + 100% AP,800.0
+Zilean,时光守护者,P,瓶中时光,Time In A Bottle,utility,point_click,none,,120.0,120.0,,,,
+Zilean,时光守护者,Q,定时炸弹,Time Bomb,control,ground,magic,aoe|damage|delayed|reveal|stun,10,8,60,900,75–300 + 90% AP,390.0
+Zilean,时光守护者,W,穿梭未来,Rewind,utility,instant,none,,14,6,35,600,,
+Zilean,时光守护者,E,时光发条,Time Warp,utility,point_click,none,slow,15,15,50,550,,
+Zilean,时光守护者,R,时光倒流,Chronoshift,mobility,point_click,none,blink|defensive|heal|summon,120,60,125,900,,
+Zoe,暮光星灵,P,烟火四射！,More Sparkles!,empowered_attack,passive,magic,damage|empowered_attack,,,,,,
+Zoe,暮光星灵,Q,飞星乱入！,Paddle Star!,aoe_damage,skillshot,magic,aoe|damage|recast,8.5,6.5,40,800,125–425 + 150% AP,575.0
+Zoe,暮光星灵,W,窃法巧手,Spell Thief,single_damage,instant,magic,damage|dot|summon,0.25,0.25,0,3000,60–180 + 45% AP,225.0
+Zoe,暮光星灵,E,催眠气泡,Sleepy Trouble Bubble,control,skillshot,magic,damage|delayed|sleep_poly|summon,18,14,80,800,140–460 + 90% AP,550.0
+Zoe,暮光星灵,R,折返跃迁,Portal Jump,mobility,skillshot,none,blink,11,5,40,575,,
+Zyra,荆棘之兴,P,荆棘花园,Garden of Thorns,control,passive,none,root|summon,13.6,9.05,,,,
+Zyra,荆棘之兴,Q,致命棘刺,Deadly Spines,aoe_damage,ground,magic,aoe|damage,7,5,55,800,60–220 + 65% AP,285.0
+Zyra,荆棘之兴,W,狂野生长,Rampant Growth,control,ground,none,reveal|root,0,0,0,850,,
+Zyra,荆棘之兴,E,缠绕之根,Grasping Roots,control,skillshot,magic,aoe|damage|root|slow|stacks,11,11,70,1100,60–200 + 60% AP,260.0
+Zyra,荆棘之兴,R,绞杀之藤,Stranglethorns,control,ground,magic,airborne|aoe|damage|delayed|summon,110,90,100,700,180–350 + 70% AP,420.0

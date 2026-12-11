@@ -1,0 +1,95 @@
+{
+ "champion": "Corki",
+ "state": {
+  "blaze_patch": {"kind": "entity", "duration": 2.5, "desc": "W 沿途留下的燃烧地带（最多 3 块）"},
+  "gatling": {"kind": "buff", "on": "self", "duration": 4, "desc": "E 加特林机枪扫射中"},
+  "gatling_shred": {"kind": "stack", "on": "target", "max": 4, "duration": 2, "desc": "E 的削甲层数，每次命中刷新"},
+  "missile_count": {"kind": "stack", "on": "self", "max": 3, "duration": null, "desc": "R 已发射导弹的循环计数，数到 3 的那一发是“大家伙”，死亡不清零"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Hextech Munitions", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "0.2 * AD"}
+    ]}
+   ],
+   "assumptions": ["这部分真实伤害受暴击加成，未建模", "真实伤害在普攻的物理伤害之前结算（资料备注）"]
+  },
+  "Q": {
+   "name": "Phosphorus Bomb", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 825, "radius": 275, "speed": 1100, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[9, 8.5, 8, 7.5, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.477, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 115, 160, 205, 250] + 1.3 * bAD + 1.0 * AP"},
+      {"type": "vision", "duration": 6},
+      {"type": "status", "kind": "revealed", "to": "被命中的敌方英雄", "duration": 6}
+    ]}
+   ],
+   "assumptions": ["命中时间 = 0.25 秒施法 + 最短飞行时间 0.227 秒（资料备注）= 0.477 秒，距离远时更久"]
+  },
+  "W": {
+   "name": "Valkyrie", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 600, "radius": 200, "speed": "650 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 85, 90, 95, 100]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"},
+      {"type": "spawn", "entity": "blaze_patch", "at": "冲刺路径上，按飞行距离最多 3 块"},
+      {"type": "state", "op": "set", "name": "blaze_patch"}
+    ]},
+    {"when": "tick", "state": "blaze_patch", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[40, 55, 70, 85, 100] + 0.4 * bAD + 0.3 * AP"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "2.5 秒内每 0.5 秒一跳，共 5 跳：5 × (40/55/70/85/100 + 40% 额外AD + 30% AP)"},
+   "assumptions": ["资料范围栏写 300 / 600，没说明各自含义，施法距离取 600", "燃烧效果在敌人离开地带后还会残留 1 秒（“lingering for 1 second”），未建模", "燃烧地带是冲刺途中陆续落下的，这里简化成施放时一起出现", "冲刺途中可以施放 E，未建模"]
+  },
+  "E": {
+   "name": "Gatling Gun", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "auto", "radius": 690, "angle": 35, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "gatling"}
+    ]},
+    {"when": "tick", "state": "gatling", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[5, 8.125, 11.25, 14.375, 17.5] + 0.15 * bAD"},
+      {"type": "state", "op": "add", "name": "gatling_shred", "amount": "1"},
+      {"type": "buff", "stat": "armor", "to": "enemies_in_cone", "amount": "-[3, 3.5, 4, 4.5, 5] * gatling_shred", "duration": 2},
+      {"type": "buff", "stat": "MR", "to": "enemies_in_cone", "amount": "-[3, 3.5, 4, 4.5, 5] * gatling_shred", "duration": 2}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "4 秒内每 0.25 秒一跳，共 16 跳：16 × (5/8.125/11.25/14.375/17.5 + 15% 额外AD) = 80/130/180/230/280 + 240% 额外AD",
+    "Total Resistances Reduction": "叠满 4 层：4 × 3/3.5/4/4.5/5 = 12/14/16/18/20"
+   },
+   "assumptions": ["扇形朝向跟随库奇当前的面向", "削减的是固定数值的护甲和魔抗，不是百分比"]
+  },
+  "R": {
+   "name": "Missile Barrage", "kind": "active", "max_rank": 3,
+   "inputs": {"target_is_champion": "普攻目标是英雄（1/0）"},
+   "cast": {"targeting": "direction", "range": 1300, "radius": 150, "width": 80, "speed": 2000, "cast_time": 0.175,
+            "cost": {"resource": "mana", "amount": "[35, 35, 35]"}, "cooldown": "[2, 2, 2]",
+            "charges": {"max": 4, "recharge": "[20, 20, 20]"}},
+   "events": [
+    {"when": "attack_hit", "if": "target_is_champion", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "R（充能时间）", "amount": "2 + 2 * crit"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "missile_count", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.175, "if": "missile_count < 3", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[90, 170, 250] + 0.85 * bAD"}
+    ]},
+    {"when": "hit", "t": 0.175, "if": "missile_count >= 3", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "2 * ([90, 170, 250] + 0.85 * bAD)"},
+      {"type": "state", "op": "clear", "name": "missile_count"}
+    ]}
+   ],
+   "derived": {"Big One Physical Damage": "普通导弹伤害 × 2（+100%）：180/340/500 + 170% 额外AD"},
+   "assumptions": ["命中时间只算了 0.175 秒施法前摇，没算飞行时间（速度 2000）", "导弹撞到第一个敌人时爆炸，对爆炸范围内的敌人造成伤害", "“大家伙”的射程 1500、爆炸半径 300（普通 1300 / 150），按资料栏里两个数字的先后顺序理解", "充能时间缩减 2→4 秒按暴击率线性计算（100% 暴击率时 4 秒）", "学习技能时获得 2 层充能、复活时充满，未建模"]
+  }
+ }
+}

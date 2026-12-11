@@ -1,0 +1,117 @@
+{
+ "champion": "Zyra",
+ "state": {
+  "seed_timer": {"kind": "timer", "on": "self", "duration": null, "desc": "被动长出种子的间隔，随等级从 13.6 秒降到 9.05 秒（lerp_level(13.6, 9.05)）"},
+  "seeds": {"kind": "stack", "on": "self", "max": 8, "duration": null, "desc": "场上的种子数，最多 8 颗（被动的种子存在 30 秒，W 的种子存在 60 秒）"},
+  "thorn_spitter": {"kind": "entity", "duration": 8, "desc": "Q 催生的荆棘喷射者"},
+  "vine_lasher": {"kind": "entity", "duration": 8, "desc": "E 催生的藤蔓鞭挞者"},
+  "root_time": {"kind": "timer", "on": "target", "duration": null, "desc": "E 的禁锢秒数（随技能等级），数值 = 秒数"},
+  "thicket": {"kind": "entity", "duration": 2, "desc": "R 的荆棘丛，2 秒后向上弹起"},
+  "enraged": {"kind": "buff", "on": "plants", "duration": 10, "desc": "被 R 激怒的植物"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Garden of Thorns", "kind": "passive",
+   "inputs": {"n_seeds": "这一次长出的种子数（1 或 2）"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "state", "op": "set", "name": "seed_timer"}
+    ]},
+    {"when": "expire", "state": "seed_timer", "do": [
+      {"type": "spawn", "entity": "种子（存在 30 秒）", "at": "婕拉附近"},
+      {"type": "state", "op": "add", "name": "seeds", "amount": "n_seeds"},
+      {"type": "vision", "duration": 1},
+      {"type": "state", "op": "set", "name": "seed_timer"}
+    ]},
+    {"when": "custom", "desc": "敌方英雄踩到一颗已经存在 1 秒以上的种子", "do": [
+      {"type": "state", "op": "add", "name": "seeds", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": ["间隔 13.6→9.05 秒按百科给的每级数值（线性）", "一次长 1 颗还是 2 颗的规律资料标注为待测试，用输入表示", "总数到 8 颗时优先保留 W 的种子", "植物（喷射者、鞭挞者）的攻击伤害在资料的 Pets 部分，这份资料里没有，未建模", "种子各自的存在时间没有逐颗跟踪"]
+  },
+  "Q": {
+   "name": "Deadly Spines", "kind": "active", "max_rank": 5,
+   "inputs": {"seeds_hit": "被这次技能打中的种子数"},
+   "cast": {"targeting": "location", "range": 800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[55, 55, 55, 55, 55]"}, "cooldown": "[7, 6.5, 6, 5.5, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.625, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 100, 140, 180, 220] + 0.65 * AP"}
+    ]},
+    {"when": "hit", "t": 0.625, "if": "seeds_hit >= 1", "do": [
+      {"type": "spawn", "entity": "thorn_spitter", "at": "每颗被打中的种子"},
+      {"type": "state", "op": "set", "name": "thorn_spitter", "amount": "seeds_hit"},
+      {"type": "state", "op": "add", "name": "seeds", "amount": "-seeds_hit"}
+    ]}
+   ],
+   "assumptions": ["0.625 秒按从施法开始算起，资料没说明是否包含 0.25 秒施法前摇", "尖刺区域的长宽资料没给"]
+  },
+  "W": {
+   "name": "Rampant Growth", "kind": "active", "max_rank": 5,
+   "inputs": {"big_kill": "击杀的是否是大型单位，或是否参与击杀敌方英雄（1/0）"},
+   "cast": {"targeting": "location", "range": 850, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[0, 0, 0, 0, 0]",
+            "charges": {"max": 2, "recharge": "[18, 16, 14, 12, 10]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "种子（存在 60 秒）", "at": "target_location"},
+      {"type": "state", "op": "add", "name": "seeds", "amount": "1"},
+      {"type": "vision", "duration": 60}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W 的充能", "amount": "1.0 if big_kill else 0.35"}
+    ]},
+    {"when": "custom", "desc": "敌方英雄踩到一颗已经存在 1.5 秒以上的 W 种子", "do": [
+      {"type": "state", "op": "add", "name": "seeds", "amount": "-1"},
+      {"type": "status", "kind": "revealed", "to": "踩种子的敌方英雄", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["这是充能技能：最多 2 层，充能时间 18/16/14/12/10 秒；每次施放消耗 1 层（百科的消耗“1”），冷却和法力消耗按当前版本数据写 0", "击杀敌人获得 35% 充能进度（大型单位或英雄击杀/助攻为 100%），写成按比例减少充能时间", "种子的视野范围在 1 秒后缩小，未建模", "首次学习时直接获得 2 层"]
+  },
+  "E": {
+   "name": "Grasping Roots", "kind": "active", "max_rank": 5,
+   "inputs": {"seeds_hit": "被这次技能打中的种子数"},
+   "cast": {"targeting": "direction", "range": 1100, "width": 140, "speed": 1150, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[11, 11, 11, 11, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["all"], "duration": 0.4}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 95, 130, 165, 200] + 0.6 * AP"},
+      {"type": "state", "op": "set", "name": "root_time", "amount": "[1, 1.25, 1.5, 1.75, 2]"},
+      {"type": "cc", "kind": "root", "to": "enemies_hit", "duration": "root_time"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "seeds_hit >= 1", "do": [
+      {"type": "spawn", "entity": "vine_lasher", "at": "每颗被打中的种子"},
+      {"type": "state", "op": "set", "name": "vine_lasher", "amount": "seeds_hit"},
+      {"type": "state", "op": "add", "name": "seeds", "amount": "-seeds_hit"}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 11 秒，百科写的是 12 秒", "资料给的射程 1100/1200、宽度 140/560 没说明区别，这里取 1100 和 140", "施放后不能行动：0.25 秒前摇加上备注里的 0.15 秒，共 0.4 秒", "命中时间只算了施法前摇 0.25 秒，没算飞行时间", "禁锢秒数用状态 root_time 的数值表示"]
+  },
+  "R": {
+   "name": "Stranglethorns", "kind": "active", "max_rank": 3,
+   "inputs": {"plants_in_area": "范围内的植物数量", "plant_cur_hp": "植物当前生命", "plant_max_hp": "植物最大生命"},
+   "cast": {"targeting": "location", "range": 700, "radius": 560, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 100, 90]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "desc": "荆棘丛向外扩张时", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[180, 265, 350] + 0.7 * AP"},
+      {"type": "spawn", "entity": "thicket", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "thicket"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "plants_in_area >= 1", "do": [
+      {"type": "state", "op": "set", "name": "enraged"},
+      {"type": "heal", "to": "范围内的植物", "amount": "0.5 * plant_cur_hp"},
+      {"type": "buff", "stat": "HP", "to": "范围内的植物", "amount": "0.5 * plant_max_hp", "duration": 10},
+      {"type": "special", "desc": "被激怒的植物体型 +25%、存在时间刷新，并且每次攻击连射两发，每发造成 75% 伤害（合计 150%）"}
+    ]},
+    {"when": "expire", "state": "thicket", "do": [
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["2 秒按从造成伤害（施法前摇结束）时算起，资料没有明确", "击飞前 2 秒内新长出的植物也会被激怒，未建模", "激怒效果持续 10 秒，但植物通常 8 秒就自然消失", "植物的连射没法用现有词汇表达，写成 special"]
+  }
+ }
+}

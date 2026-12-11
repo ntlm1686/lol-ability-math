@@ -1,0 +1,143 @@
+{
+ "champion": "Nautilus",
+ "state": {
+  "stagger_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "被动对同一目标的内置冷却，资料只写“几秒”"},
+  "titans_wrath": {"kind": "buff", "on": "self", "duration": 6, "desc": "W 护盾存在中，普攻附带 Pain of Wrath"},
+  "pain": {"kind": "mark", "on": "target", "duration": 1.25, "desc": "Pain of Wrath：后一半伤害在 1.25 秒后结算，重新施加会顶掉上一次"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Staggering Blow", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "not stagger_cd", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(14, 116)"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": "lerp_level(0.75, 1.5)"},
+      {"type": "state", "op": "set", "name": "stagger_cd"}
+    ]}
+   ],
+   "assumptions": [
+    "14→116 伤害和 0.75→1.5 秒禁锢按 1–18 级线性插值，资料没给曲线",
+    "同一目标的内置冷却资料只写“几秒”，没有数值",
+    "对建筑不触发、致盲时不触发，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Dredge Line", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_terrain": "船锚打中的是地形而不是敌人（1/0）"},
+   "cast": {"targeting": "direction", "width": 180, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack"], "duration": "船锚飞行期间"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not hit_terrain", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[85, 130, 175, 220, 265] + 0.9 * AP"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 1.15},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 1},
+      {"type": "move", "kind": "pull", "who": "first_hit", "to": "self", "duration": 0.9},
+      {"type": "move", "kind": "dash", "who": "self", "to": "first_hit", "duration": 0.9}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hit_terrain", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "terrain_hit_location"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.5"},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "0.5 * 60"}
+    ]}
+   ],
+   "assumptions": [
+    "射程资料没给；宽度 180 / 0 理解为打英雄的外判定 180、撞地形的内判定 0",
+    "命中时间只算施法前摇 0.25 秒，没算船锚飞行时间",
+    "双方在 0.9 秒内相向移动，各自移动多远资料没给；冲刺期间可以施放其他技能"
+   ]
+  },
+  "W": {
+   "name": "Titan's Wrath", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "radius": 250, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "self", "amount": "[50, 60, 70, 80, 90] + [0.08, 0.09, 0.10, 0.11, 0.12] * HP", "duration": 6},
+      {"type": "state", "op": "set", "name": "titans_wrath"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "titans_wrath", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.5 * ([30, 40, 50, 60, 70] + 0.4 * AP)"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_around_target", "amount": "0.5 * ([30, 40, 50, 60, 70] + 0.4 * AP)"},
+      {"type": "state", "op": "set", "name": "pain"}
+    ]},
+    {"when": "expire", "state": "pain", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.5 * ([30, 40, 50, 60, 70] + 0.4 * AP)", "no_proc": true},
+      {"type": "damage", "dtype": "magic", "to": "enemies_around_target", "amount": "0.5 * ([30, 40, 50, 60, 70] + 0.4 * AP)", "no_proc": true}
+    ]},
+    {"when": "custom", "desc": "护盾被打破", "if": "titans_wrath", "do": [
+      {"type": "state", "op": "clear", "name": "titans_wrath"}
+    ]}
+   ],
+   "assumptions": [
+    "强化普攻只在护盾还在时生效（最长 6 秒）；半径 250 是 Pain of Wrath 波及目标周围敌人的范围",
+    "魔法伤害一半立即结算，另一半 1.25 秒后结算；对同一目标重新施加会取消上一次未结算的后半段（重新 set pain 即刷新计时）",
+    "后半段是持续伤害标签，按不触发伤害特效处理；对建筑无效"
+   ]
+  },
+  "E": {
+   "name": "Riptide", "kind": "active", "max_rank": 5,
+   "inputs": {"waves_hit": "三圈爆炸里打中目标的圈数（1–3）", "is_monster": "目标是野怪（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 590, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[7, 6.5, 6, 5.5, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([55, 90, 125, 160, 195] + 0.5 * AP) * (1.5 if is_monster else 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 1.5, "decay": true}
+    ]},
+    {"when": "after", "t": 0.547, "if": "waves_hit >= 2", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "0.5 * ([55, 90, 125, 160, 195] + 0.5 * AP) * (1.5 if is_monster else 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 1.5, "decay": true}
+    ]},
+    {"when": "after", "t": 0.811, "if": "waves_hit >= 3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "0.5 * ([55, 90, 125, 160, 195] + 0.5 * AP) * (1.5 if is_monster else 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 1.5, "decay": true}
+    ]}
+   ],
+   "derived": {
+    "Reduced Damage": "魔法伤害 × 50%：27.5/45/62.5/80/97.5 + 25% AP",
+    "Maximum Total Damage": "第一圈全额 + 后两圈各 50% = × 2：110/180/250/320/390 + 100% AP",
+    "Monster Damage": "魔法伤害 × 150%：82.5/135/187.5/240/292.5 + 75% AP",
+    "Reduced Monster Damage": "对野怪伤害 × 50%",
+    "Maximum Total Monster Damage": "对野怪伤害 × 2"
+   },
+   "assumptions": [
+    "三圈爆炸的时间按 notes 的实测值：前摇结束后 0、0.297、0.561 秒，即施放后 0.25、0.547、0.811 秒",
+    "三圈半径分别是 0–350、215–465、350–590，这里 cast.radius 只写最外圈 590；事件假设目标先被第一圈打中，只被后面某一圈打中的目标受到的是全额伤害",
+    "减速在 1.5 秒内衰减，每圈命中都重新施加"
+   ]
+  },
+  "R": {
+   "name": "Depth Charge", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 825, "radius": 225, "speed": "275 + 466.67 每秒", "cast_time": 0.46,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "after", "t": 0.46, "do": [
+      {"type": "special", "desc": "深海冲击追踪目标英雄并不断加速，沿途每 0.264 秒在身后产生一次喷发并短暂提供视野；目标死亡或不可选中也不会停止追踪"}
+    ]},
+    {"when": "custom", "desc": "沿途的喷发打中其他敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_path", "amount": "[125, 175, 225] + 0.4 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_path", "duration": 1},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_path", "duration": "[1, 1.5, 2]"}
+    ]},
+    {"when": "hit", "t": 0.46, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[150, 275, 400] + 0.8 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": "[1, 1.5, 2]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[1, 1.5, 2]"}
+    ]}
+   ],
+   "derived": {
+    "Stun Duration": "不是推导值：1/1.5/2 秒已原样写在 stun 效果的 duration 表达式里（检查器不扫描 duration）",
+    "Knock Up Duration": "不是推导值：1/1.5/2 秒已原样写在主目标 airborne 效果的 duration 表达式里（检查器不扫描 duration）"
+   },
+   "assumptions": [
+    "命中时间只算施法前摇 0.46 秒，实际要等冲击波追上目标（初速 275，每秒加速 466.67）",
+    "击飞和眩晕同时开始；资料的三个半径 225 / 300 / 750 没说明用途，取 225",
+    "距离喷发较远的敌人改为被击退、目标离开 3000 距离时提前引爆（notes），未建模"
+   ]
+  }
+ }
+}

@@ -1,0 +1,172 @@
+{
+ "champion": "Naafiri",
+ "state": {
+  "packmates": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "当前存活的常规 Packmate 数量，上限随等级 2/3/4/5"},
+  "pack_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动召唤下一只 Packmate 的冷却，随等级 30/20/10 秒"},
+  "bleed": {"kind": "mark", "on": "target", "duration": 5, "desc": "Q 的流血"},
+  "q_recast": {"kind": "timer", "on": "self", "duration": 4, "desc": "Q 可再次施放的窗口"},
+  "hunt": {"kind": "buff", "on": "self", "duration": 5, "desc": "W 的狩猎状态"},
+  "extra_packmates": {"kind": "stack", "on": "self", "max": 2, "duration": 3.75, "desc": "W 额外召唤的 2 只 Packmate，持续到狩猎结束"},
+  "pursuit_window": {"kind": "timer", "on": "self", "duration": 7, "desc": "R 施放后 7 秒内参与击杀可触发脉冲"},
+  "r_recast": {"kind": "timer", "on": "self", "duration": 12, "desc": "R 触发脉冲后可免费再次施放的窗口"}
+ },
+ "abilities": {
+  "P": {
+   "name": "We Are More", "kind": "passive",
+   "inputs": {"hit_big_target": "技能命中了英雄或大型野怪（1/0）"},
+   "events": [
+    {"when": "expire", "state": "pack_cd", "if": "packmates < by_level([[1, 2], [6, 3], [11, 4], [16, 5]])", "do": [
+      {"type": "spawn", "entity": "packmates", "at": "self"},
+      {"type": "state", "op": "add", "name": "packmates", "amount": "1"},
+      {"type": "state", "op": "set", "name": "pack_cd"},
+      {"type": "cooldown", "op": "set", "ability": "P", "amount": "by_level([[1, 30], [7, 20], [13, 10]])"}
+    ]},
+    {"when": "ability_hit", "if": "hit_big_target", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "游戏开始或重生时", "do": [
+      {"type": "state", "op": "set", "name": "packmates", "amount": "by_level([[1, 2], [6, 3], [11, 4], [16, 5]])"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却 30/20/10 和数量上限 2/3/4/5 都只写“随等级”，分界点资料没给：冷却暂按 1/7/13 级、上限暂按 1/6/11/16 级填写",
+    "Packmate 自身的攻击、生命值等数据在资料里指向 Pets 页面，没有数值，未建模",
+    "Q 只有首次命中算技能命中（流血不算），E 的两段都算；Packmate 的攻击不算"
+   ]
+  },
+  "Q": {
+   "name": "Darkin Daggers", "kind": "active", "max_rank": 5,
+   "inputs": {"target_bleeding": "匕首命中时目标已经带有流血（1/0）", "bleed_ticks_left": "命中时目标身上流血还剩几跳（0–10）", "is_big_target": "目标是英雄或大型野怪（1/0）"},
+   "cast": {"targeting": "direction", "range": 900, "width": 50, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[9, 8.5, 8, 7.5, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "q_recast"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not target_bleeding", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[35, 40, 45, 50, 55] + 0.2 * bAD"},
+      {"type": "state", "op": "set", "name": "bleed"}
+    ]},
+    {"when": "tick", "state": "bleed", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[3.5, 6, 8.5, 11, 13.5] + 0.08 * bAD"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_bleeding", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "bleed_ticks_left * ([3.5, 6, 8.5, 11, 13.5] + 0.08 * bAD) + [30, 45, 60, 75, 90] * (1 + 1.0 * (1 - t_hp_pct)) + 0.4 * bAD * (1 + 2.5 * (1 - t_hp_pct))"},
+      {"type": "state", "op": "clear", "name": "bleed"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_bleeding and is_big_target", "do": [
+      {"type": "heal", "to": "self", "amount": "[45, 60, 75, 90, 105] + 0.4 * bAD"}
+    ]},
+    {"when": "recast", "if": "q_recast", "window": [0.5, 4], "limit": "once_per_cast", "do": [
+      {"type": "state", "op": "clear", "name": "q_recast"},
+      {"type": "special", "desc": "免费再掷一把匕首，效果与首次施放完全相同（同样走上面的 hit 事件，0.25 秒前摇）"}
+    ]}
+   ],
+   "derived": {
+    "Total Bleed Physical Damage": "每跳流血 × 10 跳（5 秒 ÷ 0.5 秒）：35/60/85/110/135 + 80% 额外AD",
+    "Total Physical Damage": "首段伤害 + 全部流血：70/100/130/160/190 + 100% 额外AD",
+    "Maximum Bonus Physical Damage": "目标已损失生命值 100% 时：基础部分 × 2、加成部分 × 3.5，即 60/90/120/150/180 + 140% 额外AD",
+    "Minimum Total Physical Damage": "首段 + 全部流血 + 最低额外伤害：100/145/190/235/280 + 140% 额外AD",
+    "Maximum Total Physical Damage": "首段 + 全部流血 + 最高额外伤害：130/190/250/310/370 + 240% 额外AD"
+   },
+   "assumptions": [
+    "消耗用当前版本的 50/60/70/80/90，百科是 55/60/65/70/75",
+    "命中已流血的目标时不再造成首段伤害，而是结算剩余流血 + 额外伤害，之后流血被消耗（资料用“instead”，流血是否清除没明说）",
+    "额外伤害随目标已损失生命值线性提高：基础部分 +0%→100%，额外AD 部分 +0%→250%，按结算剩余流血之前的生命值计算",
+    "流血对小兵和非史诗野怪的斩杀线 30→70（按等级）未建模；命中时间没算飞行时间"
+   ]
+  },
+  "W": {
+   "name": "The Call of the Pack", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0.75,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[26, 24, 22, 20, 18]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "hunt"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 1},
+      {"type": "special", "desc": "现有 Packmate 在最初 0.9 秒内消失，随后重新出现在纳亚菲利身边"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.2 * AD", "duration": 5},
+      {"type": "buff", "stat": "MS_pct", "to": "self_and_packmates", "amount": "[0.20, 0.225, 0.25, 0.275, 0.30]", "duration": 5}
+    ]},
+    {"when": "after", "t": 1.25, "do": [
+      {"type": "spawn", "entity": "extra_packmates", "at": "self"},
+      {"type": "state", "op": "set", "name": "extra_packmates", "amount": "2"}
+    ]}
+   ],
+   "assumptions": [
+    "狩猎的 5 秒从开始施放算起（施法前摇 0.75 秒内可以移动），资料没明确起点",
+    "20% AD 的额外攻击力按施放时的总 AD 计算一次",
+    "额外的 2 只 Packmate 可以超过被动上限（notes：狩猎期间上限变为 4/5/6/7）；施放 R 会把狩猎延长 1.75 秒（不超过原始 5 秒），写在 R 里",
+    "MS_pct 表示百分比移速"
+   ]
+  },
+  "E": {
+   "name": "Eviscerate", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 450, "radius": 230, "speed": 900, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "speed": 900},
+      {"type": "special", "desc": "Packmate 在冲刺期间消失，到达后重新出现在纳亚菲利身边并回满生命值（处于 R 效果中的 Packmate 除外）"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[15, 25, 35, 45, 55] + 0.4 * bAD"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[60, 85, 110, 135, 160] + 0.8 * bAD"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "冲刺伤害 + 到达后的刀刃伤害：75/110/145/180/215 + 120% 额外AD"},
+   "assumptions": [
+    "消耗用当前版本的 40，百科是 35",
+    "资料的射程写作 250 : 450 / 650，没说明含义，这里取 450",
+    "两段伤害的时间取决于冲刺距离（距离 ÷ 900），t 都记 0：第一段是穿过的敌人，第二段是到达后 230 范围内的敌人"
+   ]
+  },
+  "R": {
+   "name": "Hounds' Pursuit", "kind": "active", "max_rank": 3,
+   "inputs": {"champion_takedown": "这次击杀/助攻的是敌方英雄（1/0）"},
+   "cast": {"targeting": "unit", "range": 900, "speed": 1800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 95, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E"], "duration": 0.75},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 0.75},
+      {"type": "status", "kind": "untargetable", "to": "packmates", "duration": "引导和冲刺期间"},
+      {"type": "state", "op": "set", "name": "pursuit_window"}
+    ]},
+    {"when": "cast", "if": "hunt", "do": [
+      {"type": "special", "desc": "把 W 狩猎的剩余时间延长 1.75 秒，但不超过原始的 5 秒"}
+    ]},
+    {"when": "after", "t": 0.75, "do": [
+      {"type": "move", "kind": "dash", "who": "self_and_packmates", "to": "target", "speed": 1800}
+    ]},
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[150, 250, 350] + 1.2 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.99", "duration": 0.25},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(packmates + extra_packmates) * 0.1 * ([150, 250, 350] + 1.2 * bAD)"}
+    ]},
+    {"when": "kill", "if": "champion_takedown and pursuit_window", "window": [0, 7], "limit": "once_per_cast", "do": [
+      {"type": "vision", "duration": 1},
+      {"type": "status", "kind": "revealed", "to": "enemy_champions_in_area", "duration": 4},
+      {"type": "state", "op": "set", "name": "r_recast"}
+    ]},
+    {"when": "recast", "if": "r_recast", "limit": "once_per_cast", "do": [
+      {"type": "shield", "to": "self", "amount": "[100, 150, 200] + 1.5 * bAD", "duration": 3},
+      {"type": "state", "op": "clear", "name": "r_recast"},
+      {"type": "special", "desc": "免费重复首次施放的全部效果（引导 0.75 秒后冲向新目标并造成伤害和减速）"}
+    ]}
+   ],
+   "derived": {"Physical Damage per Packmate": "本体伤害 × 10%：15/25/35 + 12% 额外AD"},
+   "assumptions": [
+    "资料写的是 0.75 秒引导（castTime 为 none），所以 cast_time 记 0、用 lock 表示引导",
+    "命中时间只算引导 0.75 秒，没算冲刺时间（距离 ÷ 1800）",
+    "资料的半径 2100 没说明用途（可能是脉冲范围或追击上限），未写入",
+    "每只 Packmate 都造成本体 10% 的伤害，包括 W 额外召唤的"
+   ]
+  }
+ }
+}

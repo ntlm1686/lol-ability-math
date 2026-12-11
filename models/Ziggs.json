@@ -1,0 +1,108 @@
+{
+ "champion": "Ziggs",
+ "state": {
+  "short_fuse_cd": {"kind": "timer", "on": "self", "duration": 12, "desc": "被动的冷却（百科写 12 秒），冷却期间普攻没有额外伤害"},
+  "satchel": {"kind": "entity", "duration": 4, "desc": "W 的炸药包，落地后存在 4 秒，到时自动引爆"},
+  "mines": {"kind": "entity", "duration": 10, "desc": "E 的 11 颗地雷，布设 0.5 秒后生效，最多存在 10 秒"},
+  "mine_hit": {"kind": "mark", "on": "target", "duration": 10, "desc": "该敌人已经被这次 E 的地雷炸过，后续地雷只造成 40% 伤害"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Short Fuse", "kind": "passive",
+   "inputs": {"target_is_structure": "普攻目标是否是建筑（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "not short_fuse_cd", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(20, 160) + 0.5 * AP) * (1.75 if target_is_structure else 1)"},
+      {"type": "state", "op": "set", "name": "short_fuse_cd"}
+    ]}
+   ],
+   "assumptions": ["20→160 按 1–18 级线性插值，资料没给具体曲线", "对建筑 +75%，即 35→280 + 87.5% AP", "每次施放技能减少被动冷却 4/5/6 秒（随等级），写在 Q、W、E、R 各自的施放事件里", "对守卫不触发，未建模"]
+  },
+  "Q": {
+   "name": "Bouncing Bomb", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 850, "radius": 240, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[6, 5.5, 5, 4.5, 4]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4 if level < 7 else (5 if level < 13 else 6)"}
+    ]},
+    {"when": "hit", "t": 0.25, "desc": "炸弹落在敌人附近、落进地形里，或最后一次弹跳落地时爆炸", "do": [
+      {"type": "special", "desc": "炸弹没炸的话会向前弹跳，最多弹 2 次，每次弹跳的距离取决于最初扔出的距离"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 130, 180, 230, 280] + [0.60, 0.65, 0.70, 0.75, 0.80] * AP"}
+    ]}
+   ],
+   "assumptions": ["被动减冷却的 4/5/6 秒随等级变化，1/7/13 级这三个分界点是我补的", "命中时间只算了施法前摇 0.25 秒，没算飞行和弹跳时间", "弹跳没法用现有词汇表达，写成 special"]
+  },
+  "W": {
+   "name": "Satchel Charge", "kind": "active", "max_rank": 5,
+   "inputs": {"hits_self": "爆炸是否波及吉格斯自己（1/0）", "target_is_turret": "范围内的目标是否是敌方防御塔（1/0）"},
+   "cast": {"targeting": "location", "range": 1000, "radius": 325, "speed": 1750, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4 if level < 7 else (5 if level < 13 else 6)"},
+      {"type": "spawn", "entity": "satchel", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "satchel"},
+      {"type": "vision", "duration": 4}
+    ]},
+    {"when": "recast", "if": "satchel", "desc": "手动引爆；飞行途中再次施放则落地立即爆炸", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 105, 140, 175, 210] + 0.5 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "to": "远离爆炸中心", "distance": 500, "duration": 0.5},
+      {"type": "move", "kind": "dash", "who": "self", "to": "远离爆炸中心", "distance": "825 * hits_self"},
+      {"type": "state", "op": "clear", "name": "satchel"}
+    ]},
+    {"when": "expire", "state": "satchel", "desc": "4 秒到时自动引爆", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 105, 140, 175, 210] + 0.5 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "to": "远离爆炸中心", "distance": 500, "duration": 0.5},
+      {"type": "move", "kind": "dash", "who": "self", "to": "远离爆炸中心", "distance": "825 * hits_self"}
+    ]},
+    {"when": "recast", "if": "satchel and target_is_turret and t_hp_pct < [0.25, 0.275, 0.30, 0.325, 0.35]", "desc": "爆炸直接摧毁生命低于阈值的敌方防御塔（自动引爆时同样生效）", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "t_cur_hp", "no_proc": true}
+    ]}
+   ],
+   "assumptions": ["被动减冷却的 4/5/6 秒随等级变化，1/7/13 级这三个分界点是我补的", "资料给了两个半径 325/400，没说明区别，这里取 325", "击退最多 500 码、吉格斯自己最多 825 码，离爆炸中心越近飞得越远，这里都按最大值写；击退不会穿墙", "吉格斯被定身或缚地时不会被弹开", "摧毁防御塔写成一次等于防御塔当前生命的真实伤害"]
+  },
+  "E": {
+   "name": "Hexplosive Minefield", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 900, "radius": 335, "mine_radius": 135, "speed": 1550, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100, 110]"}, "cooldown": "[16, 16, 16, 16, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4 if level < 7 else (5 if level < 13 else 6)"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "mines", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "mines"},
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "custom", "desc": "敌人碰到一颗已经布设满 0.5 秒的地雷（地雷碰到地形也会爆炸）", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([30, 70, 110, 150, 190] + [0.25, 0.30, 0.35, 0.40, 0.45] * AP) * (0.4 if mine_hit else 1)"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.10, 0.20, 0.30, 0.40, 0.50]", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "mine_hit"},
+      {"type": "vision", "duration": 2}
+    ]}
+   ],
+   "derived": {"Reduced Damage per Mine": "每颗地雷伤害 × 40%（已被炸过的敌人），即 12/28/44/60/76 + 10/12/14/16/18% AP", "Maximum Total Magic Damage": "11 颗全中：第一颗全额 + 后 10 颗各 40% = 每颗伤害 × 5，即 150/350/550/750/950 + 125/150/175/200/225% AP"},
+   "assumptions": ["被动减冷却的 4/5/6 秒随等级变化，1/7/13 级这三个分界点是我补的", "一共 11 颗地雷（内圈 3 颗、外圈 8 颗），每颗的引爆半径是 135，整片雷区最远能炸到距中心 335 码", "命中时间只算了施法前摇 0.25 秒，没算飞行时间", "敌人碰雷是随走位发生的，现有触发词汇里没有，只能用 custom"]
+  },
+  "R": {
+   "name": "Mega Inferno Bomb", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 5000, "radius": 525, "speed": 2250, "cast_time": 0.375,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 95, 70]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4 if level < 7 else (5 if level < 13 else 6)"}
+    ]},
+    {"when": "after", "t": 0.375, "do": [
+      {"type": "vision", "duration": 4, "radius": 600}
+    ]},
+    {"when": "hit", "t": 1.617, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_inner", "amount": "[300, 500, 700] + 1.0 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_ring", "amount": "0.65 * ([300, 500, 700] + 1.0 * AP)"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "中心伤害 × 65%（中心以外的敌人），即 195/325/455 + 65% AP"},
+   "assumptions": ["被动减冷却的 4/5/6 秒随等级变化，1/7/13 级这三个分界点是我补的", "落地时间取备注里的 1.617 秒（2700 码以内施放时从施法开始算的固定时间）；更远时等于距离 ÷ 2250，最远 2.64 秒", "中心区域的半径资料没给，所以没写 inner_radius"]
+  }
+ }
+}

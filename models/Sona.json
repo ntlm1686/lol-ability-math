@@ -1,0 +1,130 @@
+{
+ "champion": "Sona",
+ "state": {
+  "accelerando": {"kind": "stack", "on": "self", "max": 120, "duration": null, "desc": "渐快层数，永久保留"},
+  "power_chord": {"kind": "stack", "on": "self", "max": 3, "duration": null, "desc": "能量和弦层数，3 层时下一次普攻被强化"},
+  "last_song": {"kind": "flag", "on": "self", "duration": null, "desc": "最后施放的基础技能：1=Q，2=W，3=E"},
+  "q_melody": {"kind": "flag", "on": "self", "duration": 5, "desc": "Q 旋律加成：5 秒内下一次普攻附带魔法伤害"},
+  "celerity": {"kind": "buff", "on": "self", "duration": 7, "desc": "E 给娑娜自己的加速"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Power Chord", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "basic_ability_haste", "to": "self", "amount": "0.5 * accelerando"}
+    ]},
+    {"when": "state_max", "state": "power_chord", "do": [
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "power_chord >= 3 and last_song == 2", "do": [
+      {"type": "buff", "stat": "damage_dealt_pct", "to": "target", "amount": "-(0.25 + 0.04 * AP / 100)", "duration": 3},
+      {"type": "buff", "stat": "size", "to": "target", "amount": "-0.08", "duration": 3}
+    ]},
+    {"when": "attack_hit", "if": "power_chord >= 3 and last_song == 3", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "min(0.5 + 0.04 * AP / 100, 0.99)", "duration": 2}
+    ]},
+    {"when": "attack_hit", "if": "power_chord >= 3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(30, 360) + 0.3 * AP) if last_song == 1 else (lerp_level(20, 240) + 0.2 * AP)"},
+      {"type": "state", "op": "clear", "name": "power_chord"}
+    ]}
+   ],
+   "assumptions": [
+    "额外伤害 20→240（Q 后为 30→360）按 1–18 级线性插值，资料没给曲线",
+    "每层渐快给 0.5 基础技能急速，120 层共 60；获得层数和满层后改为减少 R 冷却 1.5 秒写在 Q 和 W 里",
+    "每次施放基础技能：能量和弦 +1 层、记录 last_song、其他基础技能进入 0.5 秒公共冷却、产生 3 秒旋律光环，这些写在 Q/W/E 各自的 cast 事件里",
+    "强化普攻前摇不可取消未建模；对守卫和植物会触发但不消耗未建模"
+   ]
+  },
+  "Q": {
+   "name": "Hymn of Valor", "kind": "active", "max_rank": 5,
+   "inputs": {"champions_hit": "音波命中的敌方英雄数（0–2）"},
+   "cast": {"targeting": "auto", "radius": 825, "speed": 1300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "power_chord", "amount": "1"},
+      {"type": "state", "op": "set", "name": "last_song", "amount": "1"},
+      {"type": "lock", "what": ["W", "E"], "duration": 0.5},
+      {"type": "state", "op": "set", "name": "q_melody"},
+      {"type": "vision", "duration": 1}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[50, 85, 120, 155, 190] + 0.4 * AP"},
+      {"type": "cooldown", "op": "reduce", "ability": "R", "amount": "1.5 * champions_hit if accelerando >= 120 else 0"},
+      {"type": "state", "op": "add", "name": "accelerando", "amount": "champions_hit"}
+    ]},
+    {"when": "attack_hit", "if": "q_melody", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 15, 20, 25, 30] + 0.1 * AP"},
+      {"type": "state", "op": "clear", "name": "q_melody"}
+    ]}
+   ],
+   "assumptions": [
+    "音波打向最近的两个可见敌人（优先英雄），enemies_hit 指这两个目标；飞行时间未算",
+    "旋律光环持续 3 秒（半径 400），被光环碰到的友方英雄也获得同样的下一次普攻加成，这里只写了娑娜自己",
+    "满 120 层渐快后每次命中英雄改为减少 R 当前冷却 1.5 秒"
+   ]
+  },
+  "W": {
+   "name": "Aria of Perseverance", "kind": "active", "max_rank": 5,
+   "inputs": {"healed_wounded_ally": "是否治疗了一名受伤的友军（1/0）", "shield_mitigated": "护盾为某个友军挡下的伤害量"},
+   "cast": {"targeting": "auto", "radius": 1000, "speed": 1300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 85, 90, 95, 100]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "power_chord", "amount": "1"},
+      {"type": "state", "op": "set", "name": "last_song", "amount": "2"},
+      {"type": "lock", "what": ["Q", "E"], "duration": 0.5},
+      {"type": "heal", "to": "self", "amount": "[30, 45, 60, 75, 90] + 0.3 * AP"},
+      {"type": "heal", "to": "ally", "amount": "[30, 45, 60, 75, 90] + 0.3 * AP"},
+      {"type": "shield", "to": "self", "amount": "[25, 45, 65, 85, 105] + 0.25 * AP", "duration": 1.5},
+      {"type": "shield", "to": "allies_in_area", "amount": "[25, 45, 65, 85, 105] + 0.25 * AP", "duration": 1.5}
+    ]},
+    {"when": "cast", "if": "healed_wounded_ally", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "R", "amount": "1.5 if accelerando >= 120 else 0"},
+      {"type": "state", "op": "add", "name": "accelerando", "amount": "1"}
+    ]},
+    {"when": "after", "t": 1.5, "if": "shield_mitigated >= [25, 45, 65, 85, 105]", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "R", "amount": "1.5 if accelerando >= 120 else 0"},
+      {"type": "state", "op": "add", "name": "accelerando", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "ally 指附近受伤最重的友方英雄（都没受伤时为最近的友军）；音波飞行时间未算",
+    "护盾给娑娜自己和旋律光环（半径 400，持续 3 秒）碰到的友方英雄",
+    "护盾挡下的伤害达到门槛才给渐快层数，这里放在护盾 1.5 秒结束时判断；每个友军各算一次未细分"
+   ]
+  },
+  "E": {
+   "name": "Song of Celerity", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "auto", "radius": 400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[65, 65, 65, 65, 65]"}, "cooldown": "[14, 14, 14, 14, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "power_chord", "amount": "1"},
+      {"type": "state", "op": "set", "name": "last_song", "amount": "3"},
+      {"type": "lock", "what": ["Q", "W"], "duration": 0.5},
+      {"type": "state", "op": "set", "name": "celerity"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.2 + 0.02 * AP / 100", "duration": 7},
+      {"type": "buff", "stat": "MS", "to": "allies_in_area", "amount": "[0.10, 0.12, 0.14, 0.16, 0.18] + 0.02 * AP / 100", "duration": 3}
+    ]},
+    {"when": "damage_taken", "if": "celerity", "do": [
+      {"type": "special", "desc": "娑娜受到伤害后，自己的加速在施放满 3 秒时结束；如果已经超过 3 秒则立即结束"}
+    ]}
+   ],
+   "assumptions": ["友军的加速来自 3 秒的旋律光环，只给被光环碰到的友方英雄"]
+  },
+  "R": {
+   "name": "Crescendo", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 280, "speed": 2400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 120, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[150, 250, 350] + 0.5 * AP"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了施法前摇 0.25 秒，没算飞行时间；射程资料未给"]
+  }
+ }
+}

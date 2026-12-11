@@ -1,0 +1,173 @@
+{
+ "champion": "Taliyah",
+ "state": {
+  "surf_lockout": {"kind": "timer", "on": "self", "duration": 2, "desc": "施放技能或进入英雄战斗后，岩石冲浪暂时无法触发"},
+  "worked_ground": {"kind": "entity", "duration": 30, "desc": "Q 在施放位置留下的加工地面，半径 400"},
+  "stone_field": {"kind": "entity", "duration": 4, "desc": "E 铺在地上的 22 块石头"},
+  "wall": {"kind": "entity", "duration": 4, "desc": "R 的岩墙，成形后存在 4 秒，然后从起点开始逐渐崩解"},
+  "wall_channel": {"kind": "timer", "on": "self", "duration": 1, "desc": "R 施放后的 1 秒引导，期间可再次施放以登上岩墙"},
+  "surfing": {"kind": "flag", "on": "self", "duration": null, "desc": "正在岩墙上冲浪"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Rock Surfing", "kind": "passive",
+   "inputs": {"near_terrain": "塔莉垭在地形附近"},
+   "events": [
+    {"when": "always", "if": "near_terrain and not surf_lockout", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "by_level([[1, 0.10], [9, 0.15], [12, 0.25], [15, 0.40]])", "ramp_delay": 0.4, "ramp_time": 1, "decay_delay": 3, "decay_time": 1}
+    ]},
+    {"when": "custom", "desc": "塔莉垭施放技能，或进入与英雄的战斗", "do": [
+      {"type": "state", "op": "set", "name": "surf_lockout"}
+    ]}
+   ],
+   "assumptions": [
+    "资料只写 10%/15%/25%/40% 随等级变化，1/9/12/15 级这四个分界点是我补的",
+    "资料写“几秒内”不能再次触发，这里取被动冷却栏的 2 秒",
+    "移速在靠近地形 0.4 秒后用 1 秒线性涨满，离开 3 秒后以同样速度衰减；这些时间记在效果的附加字段里",
+    "默认伤害/触发型伤害不会让被动进入冷却，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Threaded Volley", "kind": "active", "max_rank": 5,
+   "inputs": {"on_worked_ground": "施放时站在加工地面上（施放强化版）", "shards_hit": "同一目标被本次 5 块石片中的几块命中（0–5）"},
+   "cast": {"targeting": "direction", "width": 200, "radius": 175, "speed": 3600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75]"}, "cooldown": "[7, 6, 5, 4, 3]"},
+   "events": [
+    {"when": "cast", "if": "not on_worked_ground", "do": [
+      {"type": "spawn", "entity": "worked_ground", "at": "cast_position", "radius": 400},
+      {"type": "state", "op": "set", "name": "worked_ground"},
+      {"type": "lock", "what": ["attack"], "duration": 1.25}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not on_worked_ground and shards_hit >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[56, 74.5, 93, 111.5, 130] + 0.5 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 0.5}
+    ]},
+    {"when": "hit", "t": 0.75, "if": "not on_worked_ground and shards_hit >= 2", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[22.4, 29.8, 37.2, 44.6, 52] + 0.2 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 0.5}
+    ]},
+    {"when": "hit", "t": 1.25, "if": "not on_worked_ground and shards_hit >= 3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[22.4, 29.8, 37.2, 44.6, 52] + 0.2 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 0.5}
+    ]},
+    {"when": "hit", "t": 1.5, "if": "not on_worked_ground and shards_hit >= 4", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[22.4, 29.8, 37.2, 44.6, 52] + 0.2 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 0.5}
+    ]},
+    {"when": "hit", "t": 1.75, "if": "not on_worked_ground and shards_hit >= 5", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[22.4, 29.8, 37.2, 44.6, 52] + 0.2 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 0.5}
+    ]},
+    {"when": "cast", "if": "on_worked_ground", "do": [
+      {"type": "state", "op": "clear", "name": "worked_ground"},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[55, 60, 65, 70, 75] - 20"},
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "max(0.5 * [7, 6, 5, 4, 3], 0.75)"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "on_worked_ground", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[100.8, 134.1, 167.4, 200.7, 234] + 0.9 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "[56, 74.5, 93, 111.5, 130] + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 0.5}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "5 块石片全中同一目标：首块全额 + 4 块 40% = 2.6 倍，即 145.6–338 + 130% 法强"
+   },
+   "assumptions": [
+    "费用用当前版本的 55/60/65/70/75，百科数据是 65–85",
+    "石片发射时刻是我按备注推的：第 1 块在施法前摇结束时（0.25 秒），第 2、3 块在随后 1 秒内（0.75、1.25 秒），第 4、5 块在再之后 0.5 秒内（1.5、1.75 秒）；没算飞行时间",
+    "“发射第三块石片前不能普攻”据此写成 1.25 秒",
+    "资料说石片在 1.5 秒内发射完，与上面的推算一致（0.25→1.75）",
+    "强化版费用 20 用“返还（原费用 − 20）”表示；冷却减半但不低于 0.75 秒",
+    "强化版消耗加工地面，且假设不再生成新的加工地面，资料没明说",
+    "资料给了两个半径 175/225 和两组速度（3600–1800 / 2000），没说明各自对应哪种，这里记 175 和 3600",
+    "对野怪的额外伤害（每块石片 10、巨石 18）和 3 秒眩晕未建模"
+   ]
+  },
+  "W": {
+   "name": "Seismic Shove", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "vector", "range": 900, "radius": 225, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 30, 20, 10, 0]"}, "cooldown": "[14, 12.5, 11, 9.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.792, "do": [
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 400, "duration": 1, "to": "所选方向"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1}
+    ]}
+   ],
+   "assumptions": [
+    "0.792 秒延迟从施法开始算起（含 0.25 秒前摇），依据资料备注",
+    "数据栏标了魔法伤害，但正文没有任何伤害数值，所以没有伤害效果",
+    "击飞状态按位移的 1 秒计"
+   ]
+  },
+  "E": {
+   "name": "Unraveled Earth", "kind": "active", "max_rank": 5,
+   "inputs": {"stones_detonated": "该敌人冲刺或被击退时经过并引爆的石头数（最多 4）"},
+   "cast": {"targeting": "direction", "radius": 800, "angle": 80, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[90, 90, 90, 90, 90]"}, "cooldown": "[14, 14, 14, 14, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[60, 105, 150, 195, 240] + 0.6 * AP"},
+      {"type": "spawn", "entity": "stone_field", "at": "cone", "count": 22},
+      {"type": "state", "op": "set", "name": "stone_field"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.2", "duration": 4}
+    ]},
+    {"when": "custom", "desc": "石头存在期间，敌人冲刺或被击退经过石头（位移结束时结算）", "if": "stone_field and stones_detonated >= 1", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([25, 45, 65, 85, 105] + 0.3 * AP) * (min(stones_detonated, 4) - 0.125 * min(stones_detonated, 4) * (min(stones_detonated, 4) - 1))"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.75}
+    ]}
+   ],
+   "derived": {
+    "Total Maximum Detonation Damage": "引爆 4 块：100% + 75% + 50% + 25% = 2.5 倍引爆伤害，即 62.5–262.5 + 75% 法强"
+   },
+   "assumptions": [
+    "费用用当前版本的 90，百科数据是 90–110",
+    "资料只写引爆伤害按已引爆数量衰减 0%→75%，每多一块少 25% 是我由“最大总伤害 = 2.5 倍”反推的",
+    "减速 20% 只在敌人处于石阵范围内时生效，最长 4 秒",
+    "石头分 6 排、每 0.17 秒依次出现，这里统一按 0.25 秒前摇结束时结算",
+    "每个目标每次施放只受一次引爆效果（眩晕只有一次）",
+    "对野怪 175% 伤害和 2 秒眩晕未建模；闪现到石头上不会引爆"
+   ]
+  },
+  "R": {
+   "name": "Weaver's Wall", "kind": "active", "max_rank": 3,
+   "inputs": {"from_champion_or_turret": "伤害来自英雄或防御塔"},
+   "cast": {"targeting": "direction", "range": "[2500, 4500, 6500]", "jump_range": 900, "speed": 1500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[180, 150, 120]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "wall", "at": "沿施放方向延伸"},
+      {"type": "state", "op": "set", "name": "wall"},
+      {"type": "state", "op": "set", "name": "wall_channel"},
+      {"type": "move", "kind": "knockback", "who": "champions_hit", "to": "被推到岩墙一侧"},
+      {"type": "status", "kind": "revealed", "to": "self", "duration": 1}
+    ]},
+    {"when": "recast", "if": "wall_channel", "window": [0, 1], "do": [
+      {"type": "state", "op": "set", "name": "surfing"}
+    ]},
+    {"when": "expire", "state": "wall_channel", "if": "surfing", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "沿岩墙前进", "speed": 1500},
+      {"type": "status", "kind": "revealed", "to": "self", "duration": null},
+      {"type": "lock", "what": ["jump_off"], "duration": 0.75}
+    ]},
+    {"when": "custom", "desc": "冲浪 0.75 秒后输入移动指令；或被定身/沉默、到达最大距离时自动触发", "if": "surfing", "do": [
+      {"type": "state", "op": "clear", "name": "surfing"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "distance": 900}
+    ]},
+    {"when": "recast", "if": "wall and not wall_channel and not surfing", "do": [
+      {"type": "state", "op": "clear", "name": "wall"}
+    ]},
+    {"when": "damage_taken", "if": "from_champion_or_turret", "do": [
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "3", "desc": "3 秒静态冷却（若当前剩余冷却更长则不变）"}
+    ]}
+   ],
+   "assumptions": [
+    "数据栏的距离写了 5 个值 2500/3500/4500/5500/6500，而技能只有 3 级，这里取第 1/3/5 个作为各级距离；900 当作跳下岩墙的距离，两组速度 1500/1200 只用了 1500",
+    "wall 的 4 秒从岩墙完全成形后算起，成形所需时间未建模；之后是逐渐崩解而不是瞬间消失",
+    "英雄被“推到一旁”的距离和击飞时间资料没给",
+    "岩墙成形后可再次施放立即摧毁岩墙（没冲浪或正在崩解时也可以）",
+    "跳下岩墙没有专门的触发器，用 custom 表示"
+   ]
+  }
+ }
+}

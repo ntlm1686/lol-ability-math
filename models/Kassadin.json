@@ -1,0 +1,101 @@
+{
+ "champion": "Kassadin",
+ "state": {
+  "nether_blade": {"kind": "flag", "on": "self", "duration": 5, "desc": "W 强化的下一次普攻"},
+  "riftwalk": {"kind": "stack", "on": "self", "max": 4, "duration": 15, "desc": "R 的层数，每层增加伤害和法力消耗"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Void Stone", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "status", "kind": "ghost", "to": "self"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "0.1", "applies_to": "magic"}
+    ]}
+   ],
+   "assumptions": ["10% 减伤只对魔法伤害生效"]
+  },
+  "Q": {
+   "name": "Null Sphere", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 650, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[9, 8.5, 8, 7.5, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "self", "amount": "[80, 110, 140, 170, 200] + 0.3 * AP", "duration": 1.5, "absorbs": "magic"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[65, 95, 125, 155, 185] + 0.6 * AP"},
+      {"type": "special", "desc": "打断目标正在进行的引导（游戏里包装成 0.25 秒的“沉默”状态，但并不真的沉默）"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 9/8.5/8/7.5/7，百科数据是 10/9.5/9/8.5/8",
+    "护盾只吸收魔法伤害，在施法开始时获得",
+    "命中时间只算施法前摇 0.25 秒，没算飞行时间"
+   ]
+  },
+  "W": {
+   "name": "Nether Blade", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "普攻目标是英雄（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[1, 1, 1, 1, 1]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "attack_hit", "if": "not nether_blade", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "20 + 0.1 * AP"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "nether_blade"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 5}
+    ]},
+    {"when": "attack_hit", "if": "nether_blade", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 75, 100, 125, 150] + 0.8 * AP"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[0.04, 0.045, 0.05, 0.055, 0.06] * (max_mana - mana) * (5 if target_is_champion else 1)"},
+      {"type": "state", "op": "clear", "name": "nether_blade"}
+    ]}
+   ],
+   "derived": {"Mana Restored Against Champions": "对英雄回蓝量是 5 倍：4–6% × 5 = 20–30% 已损法力"},
+   "assumptions": [
+    "强化普攻的“提高后的额外魔法伤害”取代被动的 20 + 10% AP，而不是叠加，这是按字面理解",
+    "强化普攻的前摇不可取消；对建筑不会消耗强化，未建模"
+   ]
+  },
+  "E": {
+   "name": "Force Pulse", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "radius": 600, "angle": 78, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[21, 20, 19, 18, 17]"},
+   "events": [
+    {"when": "custom", "desc": "卡萨丁或附近的英雄施放一次技能（开关类和变身类技能不算）", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "0.75"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[70, 100, 130, 160, 190] + 0.65 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_cone", "strength": "[0.50, 0.60, 0.70, 0.80, 0.90]", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["资料给了两个半径 600 / 1800：600 是锥形长度，1800 按理解是“附近英雄”的判定范围，资料没有说明"]
+  },
+  "R": {
+   "name": "Riftwalk", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 500, "radius": 270, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40] * (1 if riftwalk < 1 else 2 if riftwalk < 2 else 4 if riftwalk < 3 else 8 if riftwalk < 4 else 16)"},
+            "cooldown": "[5, 3.5, 2]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 90, 110] + 0.5 * AP + 0.02 * max_mana + riftwalk * ([35, 45, 55] + 0.07 * AP + 0.01 * max_mana)"},
+      {"type": "state", "op": "add", "name": "riftwalk", "amount": "1"}
+    ]}
+   ],
+   "derived": {
+    "Bonus Damage Per Stack": "已直接写在伤害表达式里（每层 35/45/55 + 7% AP + 1% 最大法力）",
+    "Maximum Bonus Damage": "4 层 × 每层额外伤害",
+    "Maximum Magic Damage": "基础伤害 + 4 层额外伤害"
+   },
+   "assumptions": [
+    "法力消耗每层翻倍：40/80/160/320/640（0–4 层），资料只写了 40/160/640（按层数），中间值是我按翻倍补的",
+    "伤害按施放时已有的层数计算，之后再加 1 层"
+   ]
+  }
+ }
+}

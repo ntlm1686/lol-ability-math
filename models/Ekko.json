@@ -1,0 +1,120 @@
+{
+ "champion": "Ekko",
+ "state": {
+  "resonance": {"kind": "stack", "on": "target", "max": 3, "duration": 4, "desc": "共振层数，再次命中刷新时间"},
+  "resonance_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "同一目标再次被共振影响的内置冷却，资料只写“几秒”"},
+  "sickness_field": {"kind": "entity", "duration": 1.75, "desc": "Q 减速展开成的时间减速力场"},
+  "chronosphere": {"kind": "entity", "duration": 2, "desc": "W 的时间球，生成后 2 秒内艾克进入可引爆（可见 1.5 秒）"},
+  "phase_dive": {"kind": "flag", "on": "self", "duration": 3, "desc": "E 强化的下一次普攻"},
+  "afterimage": {"kind": "entity", "duration": null, "desc": "R 的残影，始终位于艾克 4 秒前的位置"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Z-Drive Resonance", "kind": "passive",
+   "inputs": {"target_is_champion": "目标是英雄"},
+   "events": [
+    {"when": "attack_hit", "if": "not resonance_cd", "do": [
+      {"type": "state", "op": "add", "name": "resonance", "amount": "1"}
+    ]},
+    {"when": "ability_hit", "if": "not resonance_cd", "do": [
+      {"type": "state", "op": "add", "name": "resonance", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "resonance", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(30, 140) + 0.9 * AP"},
+      {"type": "state", "op": "clear", "name": "resonance"},
+      {"type": "state", "op": "set", "name": "resonance_cd"}
+    ]},
+    {"when": "state_max", "state": "resonance", "if": "target_is_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "by_level([[1, 0.5], [6, 0.6], [11, 0.7], [16, 0.8]])", "duration": "by_level([[1, 2], [6, 2.5], [11, 3]])"}
+    ]}
+   ],
+   "assumptions": ["30→140 按 1–18 级线性插值", "移速 50/60/70/80% 的等级分界 1/6/11/16 和持续时间 2/2.5/3 秒的分界 1/6/11 是我补的，资料只写随等级变化", "对野怪 300% 伤害未建模", "普攻被闪避/格挡/未命中时不叠层也不消耗"]
+  },
+  "Q": {
+   "name": "Timewinder", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1100, "width": 120, "radius": "160–210（力场展开）", "speed": 1650, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 50, 60, 70, 80]"}, "cooldown": "[9, 8.5, 8, 7.5, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[80, 95, 110, 125, 140] + 0.3 * AP"}
+    ]},
+    {"when": "after", "t": 0.67, "desc": "手雷飞到 700 码或命中敌方英雄：减速并展开成力场，再缓慢前进 190 码", "do": [
+      {"type": "spawn", "entity": "sickness_field", "at": "手雷当前位置"},
+      {"type": "state", "op": "set", "name": "sickness_field"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 1.75}
+    ]},
+    {"when": "expire", "state": "sickness_field", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[40, 65, 90, 115, 140] + 0.6 * AP"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "去程伤害 + 回程伤害，即 120/160/200/240/280 + 90% AP"},
+   "assumptions": ["消耗用当前版本的 40/50/60/70/80，百科数据是 50/60/70/80/90", "减速只对站在力场里的敌人生效，这里把时长写成力场存在的 1.75 秒", "力场结束后手雷收缩并加速（2300）飞回艾克，回程飞行时间没算", "去程命中时间只算施法前摇", "力场出现时间按飞满 700 码算：0.25 + 700/1650 ≈ 0.67 秒；提前命中敌方英雄会更早"]
+  },
+  "W": {
+   "name": "Parallel Convergence", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 1600, "radius": 375, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[22, 20, 18, 16, 14]"},
+   "events": [
+    {"when": "attack_hit", "if": "t_hp_pct < 0.3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "max(15, (0.03 + 0.03 * AP / 100) * t_missing_hp)"}
+    ]},
+    {"when": "after", "t": 2, "do": [
+      {"type": "vision", "duration": 2.5}
+    ]},
+    {"when": "after", "t": 3.25, "do": [
+      {"type": "spawn", "entity": "chronosphere", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "chronosphere"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 1.5}
+    ]},
+    {"when": "custom", "desc": "艾克在时间球生成后 2 秒内进入球内", "if": "chronosphere", "window": [3.25, 5.25], "do": [
+      {"type": "shield", "to": "self", "amount": "[100, 120, 140, 160, 180] + 1.5 * AP", "duration": 2},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 2.25},
+      {"type": "state", "op": "clear", "name": "chronosphere"}
+    ]}
+   ],
+   "assumptions": ["时间轴：施放后 2 秒残影把装置打向目标点，再飞 1.25 秒展开，所以球在施放后 3.25 秒出现；这里从施法开始计时", "被动伤害对小兵和野怪上限 150 未建模", "球内减速按球可见的 1.5 秒写；引爆后减速仍继续", "敌人在施放 2 秒后才看得到指示圈"]
+  },
+  "E": {
+   "name": "Phase Dive", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 325, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[9, 8.5, 8, 7.5, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 325},
+      {"type": "attack_reset"},
+      {"type": "state", "op": "set", "name": "phase_dive"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "300", "duration": 3}
+    ]},
+    {"when": "attack_hit", "if": "phase_dive", "t": 0.25, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "目标身边 125 码内"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 75, 100, 125, 150] + 0.4 * AP"},
+      {"type": "state", "op": "clear", "name": "phase_dive"}
+    ]}
+   ],
+   "assumptions": ["穿墙时冲刺距离最多延长到 550", "强化普攻有 0.25 秒施法时间（事件上的 t），之后闪现到目标身边再造成伤害", "强化状态的 3 秒从冲刺开始算，资料写的是冲刺之后", "被禁锢或缚地时失去额外攻击距离，未建模"]
+  },
+  "R": {
+   "name": "Chronobreak", "kind": "active", "max_rank": 3,
+   "inputs": {"hp_lost_pct_4s": "过去 4 秒内损失的生命占最大生命的百分数（损失 20% 就填 20）"},
+   "cast": {"targeting": "self", "radius": 375, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 80, 50]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "spawn", "entity": "afterimage", "at": "艾克 4 秒前所在的位置"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "stasis", "to": "self", "duration": 1},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": 1}
+    ]},
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "heal", "to": "self", "amount": "([100, 150, 200] + 0.6 * AP) * (1 + 0.03 * hp_lost_pct_4s)"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "施放瞬间残影所在的位置", "duration": 0.5}
+    ]},
+    {"when": "hit", "t": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 350, 500] + 1.75 * AP"}
+    ]}
+   ],
+   "assumptions": ["治疗按“每损失 1% 生命，治疗量提高 3%”的乘法理解", "凝滞从施法开始持续到抵达：0.5 秒施法 + 0.5 秒冲刺 = 1 秒", "残影只在 R 冷却低于 4 秒（或刚学会）时显示", "冲刺被打断时残影位置仍会爆炸"]
+  }
+ }
+}

@@ -1,0 +1,114 @@
+{
+ "champion": "Lissandra",
+ "state": {
+  "thrall": {"kind": "entity", "duration": 4, "desc": "被动的冰封奴仆：追逐附近敌人 4 秒后碎裂；移速随存活时间从 33.48 升到 325"},
+  "frost_root": {"kind": "timer", "on": "target", "duration": null, "desc": "W 的禁锢计时，值 = 禁锢秒数（随技能等级）"},
+  "claw": {"kind": "entity", "duration": 1.25, "desc": "E 的冰爪（1.25 秒内逐渐减速前进）"},
+  "tomb_self": {"kind": "buff", "on": "self", "duration": 2.5, "desc": "R 对自己施放时的凝滞状态"},
+  "ice_field": {"kind": "entity", "duration": 3, "desc": "R 的冰面区域"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Iceborn Subjugation", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "附近有敌方英雄死亡（不要求是丽桑卓击杀）", "do": [
+      {"type": "spawn", "entity": "thrall", "at": "死亡英雄的尸体"},
+      {"type": "state", "op": "set", "name": "thrall"},
+      {"type": "cc", "kind": "slow", "to": "奴仆附近的敌人", "strength": "0.25", "duration": 4}
+    ]},
+    {"when": "expire", "state": "thrall", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "lerp_level(120, 520) + 0.5 * AP"}
+    ]}
+   ],
+   "assumptions": ["120–520 按等级 1–18 线性插值，资料没给曲线",
+                   "奴仆的减速是光环效果（在其附近时生效），这里写成最长 4 秒的减速",
+                   "资料给了两个半径 1350 / 450，没有说明；推测 1350 是触发范围、450 是奴仆的减速/爆炸范围，没有写进事件",
+                   "奴仆移速 33.48–325（随存活秒数）只记录在状态说明里；奴仆不可选中、无敌、对敌方可见；进入行尸状态的英雄要等状态结束后才生成奴仆，未建模"]
+  },
+  "Q": {
+   "name": "Ice Shard", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 700, "width": 150, "speed": 2200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75]"}, "cooldown": "[7, 6, 5, 4, 3]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[80, 115, 150, 185, 220] + 0.75 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.20, 0.24, 0.28, 0.32, 0.36]", "duration": 1.5},
+      {"type": "special", "desc": "冰晶打中第一个敌人后碎裂：宽度从 150 变为 180，并继续飞到距施放点 950 码处，穿透沿途敌人"}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 7/6/5/4/3，百科写的是 8/7/6/5/4",
+                   "射程 700（碎裂后到 950）取自资料备注；命中时间只算了 0.25 秒前摇，没算飞行时间"]
+  },
+  "W": {
+   "name": "Ring of Frost", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 275, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 105, 140, 175, 210] + 0.7 * AP"},
+      {"type": "cc", "kind": "root", "to": "enemies_in_area", "duration": "[1.25, 1.35, 1.45, 1.55, 1.65]"},
+      {"type": "state", "op": "set", "name": "frost_root", "amount": "[1.25, 1.35, 1.45, 1.55, 1.65]"}
+    ]}
+   ],
+   "assumptions": ["禁锢时间随等级变化；校验器不读取 duration 字段里的数值，所以另外用计时状态 frost_root 的 amount 再记录一次同样的秒数，两处是同一个量"]
+  },
+  "E": {
+   "name": "Glacial Path", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 250, "speed": "1200 / 640", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 85, 90, 95, 100]"}, "cooldown": "[24, 21, 18, 15, 12]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "claw", "at": "self"},
+      {"type": "state", "op": "set", "name": "claw"}
+    ]},
+    {"when": "hit", "t": 0.25, "window": [0.25, 1.5], "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 105, 140, 175, 210] + 0.6 * AP"}
+    ]},
+    {"when": "recast", "if": "claw", "window": [0.5, 1.5], "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "claw"},
+      {"type": "state", "op": "clear", "name": "claw"}
+    ]}
+   ],
+   "assumptions": ["冰爪在 0.25 秒前摇后出现，前进 1.25 秒（逐渐减速，速度两个值 1200 / 640 推测是起始和结束速度），沿途对经过的敌人各造成一次伤害；射程资料没给",
+                   "“0.5 秒后可再次施放”按从施放开始算；窗口终点 1.5 秒 = 0.25 + 1.25，备注说冰爪沉入地面后还有 0.2–0.3 秒可以再施放，未计入",
+                   "被缚地/禁锢时不能再次施放，未建模"]
+  },
+  "R": {
+   "name": "Frozen Tomb", "kind": "active", "max_rank": 3,
+   "inputs": {"self_cast": "对自己施放（1）还是对敌方英雄施放（0）",
+              "missing_pct_at_cast": "施放瞬间自己已损失生命的比例（0–1）"},
+   "cast": {"targeting": "unit", "range": 550, "radius": 550, "cast_time": "0.375（对敌人）/ 0（对自己）",
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.375, "if": "not self_cast", "do": [
+      {"type": "cc", "kind": "knockdown", "to": "target", "duration": null},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1.5},
+      {"type": "spawn", "entity": "ice_field", "at": "target"},
+      {"type": "state", "op": "set", "name": "ice_field"}
+    ]},
+    {"when": "cast", "if": "self_cast", "do": [
+      {"type": "status", "kind": "stasis", "to": "self", "duration": 2.5},
+      {"type": "state", "op": "set", "name": "tomb_self"},
+      {"type": "spawn", "entity": "ice_field", "at": "self"},
+      {"type": "state", "op": "set", "name": "ice_field"}
+    ]},
+    {"when": "tick", "state": "tomb_self", "every": 0.25, "do": [
+      {"type": "heal", "to": "self", "amount": "([10, 15, 20] + 0.055 * AP) * (1 + 1.0 * missing_pct_at_cast)"}
+    ]},
+    {"when": "tick", "state": "ice_field", "every": 0.25, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.75 * AP"}
+    ]},
+    {"when": "tick", "state": "ice_field", "every": 0.25, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.45, 0.60, 0.75]", "duration": 0.5}
+    ]}
+   ],
+   "derived": {"Maximum Heal per Tick": "已损失生命 100% 时治疗提高 100%，即每跳最小值 ×2：10×2=20 … 20×2=40，5.5%×2=11% AP",
+               "Minimum Total Heal": "2.5 秒 ÷ 0.25 秒 = 10 跳 × 每跳最小值：10×10=100 … 20×10=200，5.5%×10=55% AP",
+               "Maximum Total Heal": "10 跳 × 每跳最大值：20×10=200 … 40×10=400，11%×10=110% AP"},
+   "assumptions": ["治疗“按施放时已损失生命提高 0%–100%”按已损失生命比例线性处理",
+                   "冰面用 1.5 秒向外扩散并覆盖 3 秒；这里把区域持续时间写成 3 秒，扩散过程（1.5 秒）没有单独建模，两个时间是否叠加资料没写明",
+                   "冰面伤害对每个敌人只结算一次（备注：每 4 秒最多一次，正常情况下每次施放一次）；减速 0.5 秒，在区域内每 0.25 秒刷新",
+                   "击倒（knockdown）没有持续时间；对敌施放时前摇期间目标死亡/不可选中/过远则取消且不进冷却，未建模"]
+  }
+ }
+}

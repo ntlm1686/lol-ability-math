@@ -1,0 +1,128 @@
+{
+ "champion": "Kennen",
+ "state": {
+  "storm_mark": {"kind": "stack", "on": "target", "max": 3, "duration": 6, "desc": "风暴印记，第 3 层时全部消耗并眩晕目标"},
+  "storm_stun_recent": {"kind": "timer", "on": "target", "duration": 6, "desc": "目标最近 6 秒内被印记眩晕过，再次眩晕只有 0.5 秒"},
+  "surge_attacks": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "W 被动的普攻计数：前 4 次普攻各叠 1 层电涌，叠满 4 层后的下一次（第 5 次）普攻为强化普攻"},
+  "lightning_rush": {"kind": "buff", "on": "self", "duration": 2, "desc": "E 的闪电形态"},
+  "maelstrom": {"kind": "buff", "on": "self", "duration": 3, "desc": "R 的风暴"},
+  "maelstrom_hits": {"kind": "stack", "on": "target", "max": 6, "duration": null, "desc": "目标在本次 R 中已被雷击的次数"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Mark of the Storm", "kind": "passive",
+   "events": [
+    {"when": "state_max", "state": "storm_mark", "do": [
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "0.5 if storm_stun_recent else 1.25"},
+      {"type": "resource", "op": "restore", "resource": "energy", "amount": "25"},
+      {"type": "state", "op": "clear", "name": "storm_mark"},
+      {"type": "state", "op": "set", "name": "storm_stun_recent"}
+    ]}
+   ],
+   "assumptions": [
+    "“技能命中叠 1 层印记”分别写在 Q、W、E、R 各自的命中事件里，这里只写第 3 层触发的效果",
+    "R 对同一目标最多叠 3 层（见 R）"
+   ]
+  },
+  "Q": {
+   "name": "Thundering Shuriken", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1050, "width": 100, "speed": 1700, "cast_time": 0.175,
+            "cost": {"resource": "energy", "amount": "[60, 55, 50, 45, 40]"}, "cooldown": "[7, 6.25, 5.5, 4.75, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.175, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[75, 125, 175, 225, 275] + 0.75 * AP"},
+      {"type": "state", "op": "add", "name": "storm_mark", "amount": "1"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算施法前摇 0.175 秒，没算飞行时间"]
+  },
+  "W": {
+   "name": "Electrical Surge", "kind": "active", "max_rank": 5,
+   "inputs": {"in_maelstrom": "目标在 R 的风暴范围内（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 775, "cast_time": 0.25,
+            "cost": {"resource": "energy", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[13, 11.25, 9.5, 7.75, 6]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "surge_attacks", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "surge_attacks", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[35, 45, 55, 65, 75] + [0.80, 0.90, 1.00, 1.10, 1.20] * bAD + 0.35 * AP"},
+      {"type": "state", "op": "add", "name": "storm_mark", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "surge_attacks"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "storm_mark or in_maelstrom", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 95, 120, 145, 170] + 0.8 * AP"},
+      {"type": "state", "op": "add", "name": "storm_mark", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "被动：普攻出手时叠电涌层数，最多 4 层；4 层时下一次普攻强化并消耗所有层数。这里用普攻计数到 5 来表示“第 5 次普攻强化”，并假设强化普攻本身不再叠层",
+    "复活时直接获得满层电涌，未建模",
+    "主动只打 775 范围内带有风暴印记或处于 R 风暴中的敌人，至少要有一个这样的敌人才能施放"
+   ]
+  },
+  "E": {
+   "name": "Lightning Rush", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "被穿过的目标是英雄（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "lightning_rush"},
+      {"type": "lock", "what": ["attack"], "duration": 2},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 2},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "1.0", "duration": 2}
+    ]},
+    {"when": "hit", "if": "lightning_rush", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "([80, 120, 160, 200, 240] + 0.8 * AP) * (1 if target_is_champion else 0.65)"},
+      {"type": "state", "op": "add", "name": "storm_mark", "amount": "1"}
+    ]},
+    {"when": "hit", "if": "lightning_rush", "limit": "once_per_cast", "do": [
+      {"type": "resource", "op": "restore", "resource": "energy", "amount": "40"}
+    ]},
+    {"when": "recast", "if": "lightning_rush", "window": [0.5, 2], "do": [
+      {"type": "state", "op": "clear", "name": "lightning_rush"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.40, 0.50, 0.60, 0.70, 0.80]", "duration": 4},
+      {"type": "status", "kind": "attack_speed_cap_raised", "to": "self", "duration": 4}
+    ]},
+    {"when": "expire", "state": "lightning_rush", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.40, 0.50, 0.60, 0.70, 0.80]", "duration": 4},
+      {"type": "status", "kind": "attack_speed_cap_raised", "to": "self", "duration": 4}
+    ]}
+   ],
+   "derived": {"Non-Champion Damage": "对非英雄单位伤害为 65%，即 (80–240 + 80% AP) × 0.65"},
+   "assumptions": [
+    "hit 事件表示凯南在闪电形态下穿过敌人，时间取决于走位；每次施放每个敌人只受一次伤害，回复 40 能量每次施放只触发一次",
+    "0.5 秒后可以再次施放提前结束，2 秒到期时自动结束，两种情况都获得攻速",
+    "攻速上限提高的量等于获得的攻速加成"
+   ]
+  },
+  "R": {
+   "name": "Slicing Maelstrom", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 550, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 120, 120]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "maelstrom"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[20, 40, 60]", "duration": 3},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[20, 40, 60]", "duration": 3}
+    ]},
+    {"when": "tick", "state": "maelstrom", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([40, 75, 110] + 0.225 * AP) * (1 + 0.1 * min(maelstrom_hits, 5))"},
+      {"type": "state", "op": "add", "name": "storm_mark", "amount": "1 if maelstrom_hits < 3 else 0"},
+      {"type": "state", "op": "add", "name": "maelstrom_hits", "amount": "1"}
+    ]},
+    {"when": "expire", "state": "maelstrom", "do": [
+      {"type": "state", "op": "clear", "name": "maelstrom_hits"}
+    ]}
+   ],
+   "derived": {"Total Single-Target Damage": "3 秒 ÷ 0.5 秒 = 6 次雷击，倍率 100% + 110% + 120% + 130% + 140% + 150% = 750%，即单次伤害 × 7.5"},
+   "assumptions": [
+    "冷却用当前版本的 120/120/120，百科数据是 120/100/80",
+    "风暴从施法开始计 3 秒，每 0.5 秒一次雷击，共 6 次；施法时间 0.25 秒内可以移动",
+    "R 对同一目标最多叠 3 层印记：这里按本次风暴的前 3 次雷击叠层，资料里是叠满 3 层后 6 秒内免疫 R 的叠层（再次命中刷新）",
+    "每次雷击是否打到范围内所有敌人，资料只写“附近的敌人”，这里按全部"
+   ]
+  }
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "champion": "Diana",
+ "state": {
+  "moon_haste": {"kind": "buff", "on": "self", "duration": 5, "desc": "施放技能后 5 秒内被动攻速变为三倍"},
+  "moonsilver": {"kind": "stack", "on": "self", "max": 3, "duration": 5, "desc": "月银之刃计数。每次普攻 +1；数到 3 表示这一下就是强化普攻，随后清零。等价于资料说的“2 层后下一次普攻强化”"},
+  "moonlight": {"kind": "mark", "on": "target", "duration": 3, "desc": "Q 的月光标记，期间目标暴露"},
+  "orbs_detonated": {"kind": "stack", "on": "self", "max": 3, "duration": 5, "desc": "W 已经引爆的法球数"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Moonsilver Blade", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "lerp_level(0.15, 0.35) * (3 if moon_haste else 1)"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "moonsilver", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "moonsilver", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "lerp_level(20, 220) + 0.5 * AP"},
+      {"type": "state", "op": "clear", "name": "moonsilver"}
+    ]}
+   ],
+   "assumptions": ["15%→35% 和 20→220 随等级的变化按 1–18 级线性插值，资料没给曲线", "施放技能后攻速三倍（45%→105%）的 5 秒状态由 Q/W/E/R 各自的 cast 事件设置", "溅射半径取资料半径栏的 175", "对野怪 260% 伤害未建模"]
+  },
+  "Q": {
+   "name": "Crescent Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 900, "speed": 1900, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "moon_haste"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 105, 140, 175, 210] + 0.7 * AP"},
+      {"type": "state", "op": "set", "name": "moonlight"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 3},
+      {"type": "vision", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了 0.25 秒施法前摇，没算月光弹沿逆时针弧线飞行的时间（资料速度栏 1900 / 2100）", "弧线途中碰到的敌人和落点爆炸范围内的敌人都会受伤并被标记"]
+  },
+  "W": {
+   "name": "Pale Cascade", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "radius": 200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[15, 13.5, 12, 10.5, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "moon_haste"},
+      {"type": "state", "op": "clear", "name": "orbs_detonated"},
+      {"type": "shield", "to": "self", "amount": "[45, 60, 75, 90, 105] + 0.3 * AP + 0.09 * bHP", "duration": 5},
+      {"type": "spawn", "entity": "三个环绕黛安娜逆时针旋转的法球（持续 5 秒）", "at": "self"}
+    ]},
+    {"when": "custom", "desc": "一个法球碰到敌人并引爆", "if": "orbs_detonated < 3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 32, 44, 56, 68] + 0.18 * AP"},
+      {"type": "state", "op": "add", "name": "orbs_detonated", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "orbs_detonated", "do": [
+      {"type": "shield", "to": "self", "amount": "[45, 60, 75, 90, 105] + 0.3 * AP + 0.09 * bHP", "duration": 5}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "三个法球全部引爆：3 × (20/32/44/56/68 + 18% AP)",
+    "Maximum Shield Strength": "三个法球全部引爆后再获得一次同样的护盾并与原护盾叠加：2 × (45/60/75/90/105 + 30% AP + 9% 额外生命值)"
+   },
+   "assumptions": ["法球引爆没有对应的触发类型，用了 custom 事件", "第二次护盾会刷新持续时间并和第一次剩余的护盾叠加", "法球引爆的伤害半径资料没单独给，按半径栏的 200 理解"]
+  },
+  "E": {
+   "name": "Lunar Rush", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 825, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[22, 20, 18, 16, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "moon_haste"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target（目标在 400 范围内时会穿过目标）"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 70, 90, 110, 130] + 0.6 * AP"}
+    ]},
+    {"when": "hit", "t": 0, "if": "moonlight", "do": [
+      {"type": "cooldown", "op": "set", "ability": "E", "amount": "0.25"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "state", "op": "clear", "name": "moonlight"}
+    ]}
+   ],
+   "assumptions": ["资料没给冲刺速度，伤害按施放瞬间结算，实际在冲刺结束时结算", "冲刺结束时会消耗所有敌人身上的月光，但只有从目标身上消耗到才会把冷却变为 0.25 秒"]
+  },
+  "R": {
+   "name": "Moonfall", "kind": "active", "max_rank": 3,
+   "inputs": {"champions_pulled": "被拉过来的敌方英雄数量"},
+   "cast": {"targeting": "self_area", "radius": 475, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "moon_haste"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "pull", "who": "enemies_in_area", "to": "self"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": null},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.50, 0.60]", "duration": 2}
+    ]},
+    {"when": "after", "t": 1.25, "if": "champions_pulled >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 300, 400] + 0.6 * AP + ([35, 60, 85] + 0.15 * AP) * (champions_pulled - 1)"}
+    ]}
+   ],
+   "derived": {"Total Damage Vs. 5 Champions": "拉到 5 个英雄时：基础伤害 + 4 × 每英雄额外伤害 = 340/540/740 + 120% AP"},
+   "assumptions": ["资料半径栏写 475 / 225，没说明各自含义，推测 475 是拉扯范围、225 是月光落下的范围", "月光在拉扯之后 1 秒落下，即施放后 1.25 秒", "减速在拉扯结束后开始，拉扯最多约 0.5 秒（资料备注），没有计入", "暴露只在被拉扯期间，没有固定秒数", "额外伤害不封顶（资料备注），超过 5 个英雄也继续增加"]
+  }
+ }
+}

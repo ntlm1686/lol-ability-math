@@ -1,0 +1,184 @@
+{
+ "champion": "Nidalee",
+ "state": {
+  "cougar_form": {"kind": "flag", "on": "self", "duration": null, "desc": "处于美洲狮形态（未激活 = 人形态）"},
+  "hunted": {"kind": "mark", "on": "target", "duration": 4, "desc": "被狩猎标记：目标被揭示，并提供其周围 300 半径视野"},
+  "hunt_q_used": {"kind": "flag", "on": "target", "duration": null, "desc": "本次狩猎标记已经用过一次强化 Takedown"},
+  "hunt_w_used": {"kind": "flag", "on": "target", "duration": null, "desc": "本次狩猎标记已经用过一次强化 Pounce"},
+  "prowl_linger": {"kind": "timer", "on": "self", "duration": 2, "desc": "离开草丛后潜行加成延续的时间"},
+  "takedown_ready": {"kind": "flag", "on": "self", "duration": 10, "desc": "Takedown 强化的下一次普攻"},
+  "trap": {"kind": "entity", "duration": 120, "desc": "Bushwhack 陷阱：6 点生命，只能被英雄普攻打掉（远程 2 点、近战 3 点），同时存在上限随等级 4/6/8/10"},
+  "trap_burn": {"kind": "mark", "on": "target", "duration": 4, "desc": "踩中陷阱后的持续伤害"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Prowl", "kind": "passive",
+   "inputs": {"facing_champion": "是否面朝 1400 范围内可见的敌方英雄", "facing_hunted": "是否面朝被狩猎标记的目标",
+              "javelin_or_trap_hit": "这次命中的是标枪或陷阱，目标是英雄或野怪，并且 Nidalee 在目标附近"},
+   "events": [
+    {"when": "custom", "desc": "Nidalee 身处草丛中（离开草丛后由 prowl_linger 再延续 2 秒）", "do": [
+      {"type": "status", "kind": "ghost", "to": "self"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.3 if facing_champion else 0.1"}
+    ]},
+    {"when": "custom", "desc": "Nidalee 离开草丛", "do": [
+      {"type": "state", "op": "set", "name": "prowl_linger"}
+    ]},
+    {"when": "ability_hit", "if": "javelin_or_trap_hit", "do": [
+      {"type": "state", "op": "set", "name": "hunted"},
+      {"type": "state", "op": "clear", "name": "hunt_q_used"},
+      {"type": "state", "op": "clear", "name": "hunt_w_used"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 4},
+      {"type": "vision", "duration": 4, "radius": 300},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.3 if facing_hunted else 0.1", "duration": 4}
+    ]}
+   ],
+   "assumptions": ["潜行和狩猎的移速加成可以叠加但总和不超过 30%，这条上限没有写进表达式",
+                   "“Nidalee 在附近”的具体距离资料没说明（数据里只有 3000 / 5500 两个半径，没说各自含义）",
+                   "陷阱命中时即使 Nidalee 不在附近也会揭示目标并提供视野 4 秒，这里没有单独拆出来",
+                   "狩猎标记“对 Takedown 和 Pounce 各强化第一次施放”用 hunt_q_used / hunt_w_used 两个标志表示，是我的建模方式"]
+  },
+  "Q": {
+   "name": "Javelin Toss", "kind": "active", "max_rank": 5,
+   "inputs": {"distance_frac": "标枪飞行距离的比例：0 = 贴脸（无加成），1 = 达到最大加成的距离"},
+   "cast": {"targeting": "direction", "width": 80, "speed": 1300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "([70, 90, 110, 130, 150] + 0.5 * AP) * (1 + 2.25 * distance_frac)"}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "最小伤害 × (1 + 225%) = 最小伤害 × 3.25，即 227.5/292.5/357.5/422.5/487.5 + 162.5% AP"},
+   "assumptions": ["资料没给射程，也没给达到最大加成所需的距离，所以用 0–1 的比例输入，并假设加成随距离线性增长",
+                   "命中时间只算了施法前摇 0.25 秒，没算飞行时间",
+                   "命中英雄/野怪后施加狩猎标记的逻辑写在被动 P 里"]
+  },
+  "Q2": {
+   "name": "Takedown", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "auto", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0]"}, "cooldown": "[6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "takedown_ready"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75", "duration": 10}
+    ]},
+    {"when": "attack_hit", "if": "takedown_ready", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "replaces_attack": true,
+       "amount": "([5, 30, 55, 80] + 0.75 * AD + 0.4 * AP) * (1 + [0.01, 0.0125, 0.015, 0.0175] * 100 * (1 - t_hp_pct)) * (1.3 if hunted and not hunt_q_used else 1)"},
+      {"type": "state", "op": "set", "name": "hunt_q_used"},
+      {"type": "state", "op": "clear", "name": "takedown_ready"}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "目标损失 100% 生命时：最小伤害 × (1 + 100/125/150/175%)，例如 1 级 5×2 = 10、75% AD × 2 = 150% AD",
+               "Maximum Increased Damage": "每 1% 已损失生命的加成 1/1.25/1.5/1.75% × 100",
+               "Prowl-Enhanced Minimum Damage": "最小伤害 × 1.3（狩猎加成 30%）",
+               "Prowl-Enhanced Maximum Damage": "最大伤害 × 1.3（狩猎加成 30%）"},
+   "assumptions": ["这次普攻的伤害整体被替换成上面的魔法伤害（replaces_attack），不是在普攻之外再加一段",
+                   "这是美洲狮形态技能，等级跟随 R 的等级（4 级），无法力消耗；冷却 6 秒取自百科",
+                   "暴击时额外造成 (75% + 40%) AD 魔法伤害、对建筑不吃已损失生命加成，未建模",
+                   "切回人形态会立刻失去强化普攻，写在 R 的事件里"]
+  },
+  "W": {
+   "name": "Bushwhack", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 900, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "trap", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "trap"},
+      {"type": "vision", "duration": 120}
+    ]},
+    {"when": "after", "t": 1.75, "do": [
+      {"type": "status", "kind": "stealth", "to": "trap", "duration": 120}
+    ]},
+    {"when": "hit", "window": [0.25, 120.25], "desc": "敌人碰到陷阱时触发", "do": [
+      {"type": "state", "op": "set", "name": "trap_burn"},
+      {"type": "state", "op": "clear", "name": "trap"}
+    ]},
+    {"when": "tick", "state": "trap_burn", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 20, 30, 40, 50] + 0.05 * AP"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "每秒一跳，4 秒共 4 跳：每跳伤害 × 4"},
+   "assumptions": ["陷阱在施法前摇 0.25 秒后落地，再过 1.5 秒武装并隐形，这个先后顺序是我按文字理解的",
+                   "陷阱同时存在上限 4/6/8/10（随等级）没有给出具体等级分界点，只写在状态说明里",
+                   "陷阱的视野半径资料没给"]
+  },
+  "W2": {
+   "name": "Pounce", "kind": "active", "max_rank": 4,
+   "inputs": {"target_hunted": "光标附近是否有被狩猎标记的敌人可作为目标"},
+   "cast": {"targeting": "direction", "range": 375, "radius": 200, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0]"}, "cooldown": "[6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "if": "not (target_hunted and hunted and not hunt_w_used)", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": 375}
+    ]},
+    {"when": "cast", "if": "target_hunted and hunted and not hunt_w_used", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "front of hunted target", "range": 750},
+      {"type": "cooldown", "op": "set", "ability": "W2", "amount": "[3, 2.5, 2, 1.5]"},
+      {"type": "state", "op": "set", "name": "hunt_w_used"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[55, 100, 145, 190] + 0.5 * bAD + 0.3 * AP"}
+    ]},
+    {"when": "kill", "if": "cougar_form", "do": [
+      {"type": "cooldown", "op": "set", "ability": "W2", "amount": "[3, 2.5, 2, 1.5]"}
+    ]}
+   ],
+   "assumptions": ["范围 375 / 750 按普通施放 / 对被狩猎目标施放理解；半径 200 / 250 资料没说明区别，取 200",
+                   "跳跃耗时资料没给，所以 hit 事件没有写延迟",
+                   "“冷却缩短到最小值”建模为把当前冷却设为 3/2.5/2/1.5 秒（当前冷却更短时不变）",
+                   "对被狩猎目标施放会把标记剩余时间延长 1.5 秒（不超过原时长），未建模",
+                   "跳跃途中可施放 Takedown 和 R，未建模；美洲狮形态技能，等级跟随 R，冷却 6 秒取自百科"]
+  },
+  "E": {
+   "name": "Primal Surge", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 900, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "buff", "stat": "AS", "to": "target", "amount": "[0.30, 0.40, 0.50, 0.60, 0.70]", "duration": 7},
+      {"type": "heal", "to": "target", "amount": "([50, 75, 100, 125, 150] + 0.35 * AP) * (1 + 1.0 * (1 - t_hp_pct))"}
+    ]}
+   ],
+   "derived": {"Maximum Heal": "目标损失 100% 生命时：最小治疗 × 2，即 100/150/200/250/300 + 70% AP"},
+   "assumptions": ["目标是自己或友方英雄；表达式里的 t_hp_pct 指被治疗者的生命百分比",
+                   "治疗加成 0%→100% 按已损失生命比例线性增长"]
+  },
+  "E2": {
+   "name": "Swipe", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "radius": 310, "angle": 180, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0]"}, "cooldown": "[6, 6, 6, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[70, 130, 190, 250] + 0.7 * bAD + 0.55 * AP"}
+    ]}
+   ],
+   "assumptions": ["美洲狮形态技能，等级跟随 R（4 级），无消耗；冷却 6 秒取自百科"]
+  },
+  "R": {
+   "name": "Aspect of the Cougar", "kind": "toggle", "max_rank": 4,
+   "inputs": {"javelin_or_trap_hit": "这次命中的是标枪或陷阱，目标是英雄或野怪，并且 Nidalee 在目标附近（即施加了狩猎标记）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[0, 0, 0, 0]"}, "cooldown": "[3, 3, 3, 3]"},
+   "events": [
+    {"when": "cast", "desc": "人形态 → 美洲狮形态：近战，射程 125，Q/W/E 换成 Takedown/Pounce/Swipe", "do": [
+      {"type": "state", "op": "set", "name": "cougar_form"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "125 - 525"}
+    ]},
+    {"when": "recast", "if": "cougar_form", "desc": "美洲狮形态 → 人形态：远程，射程 525", "do": [
+      {"type": "state", "op": "clear", "name": "cougar_form"},
+      {"type": "state", "op": "clear", "name": "takedown_ready"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "0"}
+    ]},
+    {"when": "ability_hit", "if": "javelin_or_trap_hit and not cougar_form", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "R", "amount": "0"}
+    ]}
+   ],
+   "assumptions": ["R 开局就有 1 级，6/11/16 级可升级，共 4 级；美洲狮技能的数值按 R 等级取",
+                   "两个方向的切换用 cast（变狮）和 recast（变人）表示，两次切换共用 3 秒冷却",
+                   "变身不算技能施放（不触发咒刃等），未建模"]
+  }
+ }
+}

@@ -1,0 +1,104 @@
+{
+ "champion": "Zed",
+ "state": {
+  "shadow_w": {"kind": "entity", "duration": 5.25, "desc": "W 留下的影子"},
+  "shadow_r": {"kind": "entity", "duration": 9, "desc": "R 在施放位置留下的影子"},
+  "death_mark": {"kind": "mark", "on": "target", "duration": 3, "desc": "死亡印记"},
+  "stored": {"kind": "accumulator", "desc": "印记期间劫和影子对目标造成的减免前物理+魔法伤害"},
+  "contempt_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "被动对同一英雄的内置冷却，资料只写了“几秒”"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Contempt for the Weak", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "t_hp_pct < 0.5 and not contempt_cd", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "by_level([[1, 0.06], [7, 0.08], [17, 0.10]]) * t_max_hp", "no_proc": false},
+      {"type": "state", "op": "set", "name": "contempt_cd"}
+    ]}
+   ],
+   "assumptions": ["资料只写 6%/8%/10% 随等级变化，1/7/17 级这三个分界点是我补的", "对野怪 200% 伤害、上限 300 未建模"]
+  },
+  "Q": {
+   "name": "Razor Shuriken", "kind": "active", "max_rank": 5, "mimicked_by": ["shadow_w", "shadow_r"],
+   "cast": {"targeting": "direction", "range": 925, "width": 100, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "energy", "amount": "[75, 70, 65, 60, 55]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[80, 120, 160, 200, 240] + 1.0 * bAD"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "[48, 72, 96, 120, 144] + 0.6 * bAD"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了施法前摇 0.25 秒，没算飞行时间"]
+  },
+  "W": {
+   "name": "Living Shadow", "kind": "active", "max_rank": 5,
+   "inputs": {"sources_hit": "同一次技能里，劫本体和影子一共有几个打中了同一目标"},
+   "cast": {"targeting": "location", "range": 650, "speed": 2500, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[40, 35, 30, 25, 20]"}, "cooldown": "[20, 19, 18, 17, 16]"},
+   "events": [
+    {"when": "ability_hit", "if": "sources_hit >= 2", "limit": "once_per_cast", "do": [
+      {"type": "resource", "op": "restore", "resource": "energy", "amount": "[30, 35, 40, 45, 50]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "shadow_w", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "shadow_w"}
+    ]},
+    {"when": "recast", "if": "shadow_w", "do": [
+      {"type": "move", "kind": "swap", "who": "self", "with": "shadow_w"}
+    ]}
+   ]
+  },
+  "E": {
+   "name": "Shadow Slash", "kind": "active", "max_rank": 5, "mimicked_by": ["shadow_w", "shadow_r"],
+   "inputs": {"champions_hit": "劫本体这一斩打中的敌方英雄数", "shadow_slashes": "打中目标的影子斩击数", "slashes": "打中目标的斩击总数（本体+影子）"},
+   "cast": {"targeting": "self_area", "radius": 290, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[5, 4.5, 4, 3.5, 3]"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[70, 95, 120, 145, 170] + 0.8 * bAD"},
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "3 * champions_hit"}
+    ]},
+    {"when": "hit", "t": 0, "if": "shadow_slashes >= 1 and slashes < 2", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 0, "if": "slashes >= 2", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.30, 0.375, 0.45, 0.525, 0.60]", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["资料给了两个半径 315/290，没说明哪个是本体哪个是影子，这里取 290", "多道斩击打中同一目标只结算一次伤害"]
+  },
+  "R": {
+   "name": "Death Mark", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 625, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[0, 0, 0]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.95},
+      {"type": "spawn", "entity": "shadow_r", "at": "cast_position"},
+      {"type": "state", "op": "set", "name": "shadow_r"}
+    ]},
+    {"when": "after", "t": 0.6, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "125 units beyond target", "duration": 0.35}
+    ]},
+    {"when": "after", "t": 0.95, "do": [
+      {"type": "state", "op": "set", "name": "stored", "amount": "0"},
+      {"type": "state", "op": "set", "name": "death_mark"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 3}
+    ]},
+    {"when": "damage_dealt", "if": "death_mark and dmg_type != 'true'", "do": [
+      {"type": "state", "op": "accumulate", "name": "stored", "amount": "dmg"}
+    ]},
+    {"when": "expire", "state": "death_mark", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "1.0 * AD + [0.25, 0.40, 0.55] * stored", "no_proc": true}
+    ]},
+    {"when": "recast", "if": "shadow_r", "window": [1.45, 7.75], "do": [
+      {"type": "move", "kind": "swap", "who": "self", "with": "shadow_r"}
+    ]},
+    {"when": "cast", "if": "target_dead_or_far", "do": [
+      {"type": "special", "desc": "冲刺开始前目标死亡或距离 ≥1950：技能取消，冷却变为 0.5 秒，影子消失"}
+    ]}
+   ],
+   "inputs": {"target_dead_or_far": "冲刺开始前目标已死亡或距离 ≥1950"}
+  }
+ }
+}

@@ -1,0 +1,104 @@
+{
+ "champion": "Azir",
+ "state": {
+  "sand_soldier": {"kind": "entity", "duration": 10, "desc": "W 召唤的沙兵（不可被选中，提供视野）；数值=场上沙兵数"},
+  "sun_disc": {"kind": "entity", "duration": 45, "desc": "被动在防御塔废墟上建造的太阳圆盘，生命值在 45 秒内衰减完"},
+  "sun_disc_cd": {"kind": "timer", "on": "self", "duration": 90, "desc": "太阳圆盘的冷却"},
+  "phalanx_wall": {"kind": "entity", "duration": 5, "desc": "R 冲锋结束后留下的士兵墙，敌人无法通过，友军可通过"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Shurima's Legacy", "kind": "passive",
+   "inputs": {"ruin_selected": "阿兹尔选中了一个己方/敌方基地外被摧毁防御塔的废墟标记（距离 700 内，且自己能施放技能）"},
+   "events": [
+    {"when": "custom", "desc": "阿兹尔选中防御塔废墟标记，经过 0.5 秒施法后开始建造；再过 5 秒圆盘组装完成并激活", "if": "ruin_selected and not sun_disc_cd", "do": [
+      {"type": "spawn", "entity": "sun_disc", "at": "turret_ruins"},
+      {"type": "state", "op": "set", "name": "sun_disc"},
+      {"type": "state", "op": "set", "name": "sun_disc_cd"},
+      {"type": "special", "desc": "太阳圆盘等同于一座标准二塔，但造成魔法伤害，额外获得 40% AP 的攻击力，击杀归阿兹尔；阿兹尔死亡或离得太远时圆盘失去 100 护甲和 100 魔抗"}
+    ]}
+   ],
+   "assumptions": ["圆盘存在时间按“生命值在 45 秒内衰减完”取 45 秒，含不含 5 秒组装时间资料没说", "冷却 90 秒来自资料的 cd(wiki)，从何时开始计算资料没说，这里按建造时开始", "圆盘自身的攻击数值见资料的 Pets 页面，未建模"]
+  },
+  "Q": {
+   "name": "Conquering Sands", "kind": "active", "max_rank": 5,
+   "inputs": {"soldiers_hit": "这次有几个沙兵打中了同一个敌人"},
+   "cast": {"targeting": "location", "range": 740, "radius": 150, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100, 110]"}, "cooldown": "[14, 12, 10, 8, 6]"},
+   "events": [
+    {"when": "cast", "if": "sand_soldier >= 1", "do": [
+      {"type": "move", "kind": "dash", "who": "all_sand_soldiers", "to": "target_location（实际比目标点再远约 50）"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "sand_soldier >= 1 and soldiers_hit >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 80, 100, 120, 140] + 0.35 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.25 * soldiers_hit", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["必须场上有沙兵才能施放，用条件 sand_soldier >= 1 表示", "命中时间只算了 0.25 秒施法前摇，没算沙兵冲刺时间（资料没给冲刺速度）", "多个沙兵命中同一敌人只结算一次伤害，每多一个沙兵多 25% 减速；减速叠加没有写上限"]
+  },
+  "W": {
+   "name": "Arise!", "kind": "active", "max_rank": 5,
+   "inputs": {"in_soldier_range": "阿兹尔下令普攻的目标在某个沙兵的攻击范围内（1/0）", "extra_soldiers": "除第一个之外，还有几个沙兵也打中同一目标"},
+   "cast": {"targeting": "location", "range": 525, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 35, 30, 25, 20]"}, "cooldown": "[1.5, 1.5, 1.5, 1.5, 1.5]",
+            "charges": {"max": 2, "recharge": "[10, 9, 8, 7, 6]"}},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "sand_soldier", "at": "target_location"},
+      {"type": "state", "op": "add", "name": "sand_soldier", "amount": "1"},
+      {"type": "vision", "duration": 10}
+    ]},
+    {"when": "attack_hit", "if": "sand_soldier >= 1 and in_soldier_range", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(per_level([0, 2.6470588235294117, 5.294117647058823, 7.9411764705882355, 10.588235294117647, 13.235294117647058, 15.882352941176471, 18.52941176470588, 21.176470588235293, 23.823529411764707, 26.470588235294116, 29.11764705882353, 31.764705882352942, 34.411764705882355, 37.05882352941176, 39.705882352941174, 42.35294117647059, 45]) + [50, 65, 80, 95, 110] + [0.45, 0.50, 0.55, 0.60, 0.65] * AP) * (1 + 0.25 * extra_soldiers)"},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "per_level([0.25, 0.25, 0.25, 0.25, 0.25, 0.5, 0.5, 0.5, 0.5, 0.5, 0.75, 0.75, 0.75, 0.75, 0.75, 1, 1, 1]) * (per_level([0, 2.6470588235294117, 5.294117647058823, 7.9411764705882355, 10.588235294117647, 13.235294117647058, 15.882352941176471, 18.52941176470588, 21.176470588235293, 23.823529411764707, 26.470588235294116, 29.11764705882353, 31.764705882352942, 34.411764705882355, 37.05882352941176, 39.705882352941174, 42.35294117647059, 45]) + [50, 65, 80, 95, 110] + [0.45, 0.50, 0.55, 0.60, 0.65] * AP)"},
+      {"type": "special", "desc": "沙兵代替阿兹尔本人出手：本人这次普攻不造成伤害；对主目标施加攻击特效，其中攻击特效伤害只有 50%；“攻击时”效果只触发一次"}
+    ]}
+   ],
+   "assumptions": ["沙兵在 0.25 秒施法前摇结束时出现", "沙兵数用 sand_soldier 计数，每个沙兵各自 10 秒后消失；在敌方防御塔范围内消失速度翻倍、阿兹尔离得太远立即消失，未建模", "穿透目标的伤害比例 25%/50%/75%/100% 资料只说随等级，1/6/11/16 级这四个分界点是我补的", "同一目标被多个沙兵命中时后续每个只造成 25% 伤害，用 extra_soldiers 表示", "沙兵戳刺是直线范围伤害，others_hit 指直线上除最近目标外的敌人", "沙兵不能攻击建筑、守卫和陷阱，未建模"]
+  },
+  "E": {
+   "name": "Shifting Sands", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "冲刺途中撞到了敌方英雄（1/0）"},
+   "cast": {"targeting": "unit", "range": 1100, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[22, 20.5, 19, 17.5, 16]"},
+   "events": [
+    {"when": "cast", "if": "sand_soldier >= 1", "do": [
+      {"type": "shield", "to": "self", "amount": "[70, 110, 150, 190, 230] + 0.6 * AP", "duration": 1.5},
+      {"type": "move", "kind": "dash", "who": "self", "to": "离鼠标最近的沙兵（沙兵移动时会跟踪）"}
+    ]},
+    {"when": "hit", "t": 0, "if": "sand_soldier >= 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 100, 140, 180, 220] + 0.4 * AP"}
+    ]},
+    {"when": "hit", "t": 0, "if": "sand_soldier >= 1 and hit_champion", "do": [
+      {"type": "special", "desc": "撞到敌方英雄时冲刺立即停止"},
+      {"type": "resource", "op": "restore", "resource": "W 充能", "amount": "1"}
+    ]}
+   ],
+   "assumptions": ["必须场上有沙兵才能施放", "资料没给冲刺速度，伤害按施放瞬间结算，实际是冲刺途中碰到敌人时结算", "冲刺期间可以施放其他技能，未建模"]
+  },
+  "R": {
+   "name": "Emperor's Divide", "kind": "active", "max_rank": 3,
+   "inputs": {"lateral_offset": "敌人离冲锋中线的横向距离"},
+   "cast": {"targeting": "direction", "range": 400, "radius": 125, "speed": "1000 / 1400", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 105, 90]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "phalanx", "at": "阿兹尔身后 175 处", "amount": "[6, 7, 8]"},
+      {"type": "move", "kind": "dash", "who": "phalanx", "distance": 575, "to": "target_direction"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "lateral_offset <= [620, 720, 820] / 2", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[200, 400, 600] + 0.75 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "to": "阿兹尔前方 650 处的一条线", "duration": 1},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 1}
+    ]},
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "phalanx_wall"},
+      {"type": "vision", "duration": 5},
+      {"type": "special", "desc": "士兵墙对敌人是不可通过的地形（宽度 750/850/950），阿兹尔和友军可以穿过"}
+    ]}
+   ],
+   "derived": {"Width (impassable wall)": "由士兵数推出：每名士兵宽 100，再加 150，即 100 × [6,7,8] + 150 = 750/850/950"},
+   "assumptions": ["冲锋在施法开始后 0.25 秒启动（资料备注），命中时间只算到这里，没算士兵冲到敌人身上的时间", "士兵能带走阿兹尔身后最远 325 处的敌人", "士兵墙出现的时间资料没给，这里按 0.5 秒施法结束时算，实际要等冲锋 575 距离跑完", "冲锋宽度 620/720/820 写成横向距离条件：离中线不超过宽度的一半才会被击中", "资料给的两个速度 1000 / 1400 和范围 400 / -325 没说明各自对应什么，原样记录", "冲锋撞到风墙之类会提前结束，未建模"]
+  }
+ }
+}

@@ -1,0 +1,127 @@
+{
+ "champion": "Trundle",
+ "state": {
+  "chomp": {"kind": "flag", "on": "self", "duration": 7, "desc": "Q 强化的下一次普攻"},
+  "frozen_domain": {"kind": "entity", "duration": 8, "desc": "W 的冰霜领域"},
+  "pillar": {"kind": "entity", "duration": 6, "desc": "E 的冰柱，算作地形"},
+  "subjugate": {"kind": "mark", "on": "target", "duration": 4, "desc": "R 的持续吸取阶段"}
+ },
+ "abilities": {
+  "P": {
+   "name": "King's Tribute", "kind": "passive",
+   "cast": {"radius": 1400},
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "heal", "to": "self", "amount": "lerp_level(0.018, 0.055) * t_max_hp"}
+    ]}
+   ],
+   "assumptions": [
+    "kill 事件在这里指“附近（半径 1400）有敌方单位死亡”，不要求是特朗德尔击杀；建筑被毁不算",
+    "1.8%→5.5% 随等级按 1–18 级线性插值，资料没给曲线"
+   ]
+  },
+  "Q": {
+   "name": "Chomp", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[3.5, 3.5, 3.5, 3.5, 3.5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "chomp"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "duration": 7}
+    ]},
+    {"when": "attack_hit", "if": "chomp", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[10, 30, 50, 70, 90] + [0.15, 0.25, 0.35, 0.45, 0.55] * AD"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.75", "duration": 0.1},
+      {"type": "state", "op": "clear", "name": "chomp"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[20, 25, 30, 35, 40]", "duration": 5},
+      {"type": "buff", "stat": "AD", "to": "target", "amount": "0 - [10, 12.5, 15, 17.5, 20]", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "+25 攻击距离只对强化的那一次普攻有效，这里写成最长 7 秒的增益",
+    "强化普攻的前摇不可取消，未建模",
+    "对目标的削弱是减少其额外攻击力（数值为自身加成的一半）；即使普攻被闪避/格挡，自己的攻击力加成仍然生效"
+   ]
+  },
+  "W": {
+   "name": "Frozen Domain", "kind": "active", "max_rank": 5,
+   "inputs": {"in_domain": "特朗德尔站在冰霜领域内"},
+   "cast": {"targeting": "location", "range": 750, "radius": 775, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[18, 17, 16, 15, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "frozen_domain", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "frozen_domain"}
+    ]},
+    {"when": "always", "if": "frozen_domain and in_domain", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.30, 0.50, 0.70, 0.90, 1.10]"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.20, 0.28, 0.36, 0.44, 0.52]"},
+      {"type": "buff", "stat": "heal_received", "to": "self", "amount": "0.25"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 18/17/16/15/14，百科数据是 16/15/14/13/12",
+    "增益只在站在领域内时生效，离开后是否有残留时间资料没说，按立即消失"
+   ]
+  },
+  "E": {
+   "name": "Pillar of Ice", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 1000, "radius": 360, "inner_radius": 225, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[75, 75, 75, 75, 75]"}, "cooldown": "[21, 19.5, 18, 16.5, 15]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "pillar", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "pillar"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_inner", "to": "被推到距冰柱中心 225 处"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.34, 0.38, 0.42, 0.46, 0.50]", "duration": 6}
+    ]}
+   ],
+   "assumptions": [
+    "资料给了两个半径 360/225：225 是冰柱本体（击退到的距离），360 当作减速范围",
+    "减速在敌人处于冰柱附近期间持续，最长 6 秒",
+    "冰柱也会把友方单位挤开（不算击飞，但会打断引导），未建模",
+    "冰柱在 0.25 秒施法时间结束时出现"
+   ]
+  },
+  "R": {
+   "name": "Subjugate", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 650, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([0.10, 0.125, 0.15] + 0.01 * AP / 100) * t_max_hp"},
+      {"type": "heal", "to": "self", "amount": "([0.10, 0.125, 0.15] + 0.01 * AP / 100) * t_max_hp"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "0.4 / 2 * t_armor", "duration": 8},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "0.4 / 2 * t_MR", "duration": 8},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "0 - 0.4 / 2 * t_armor", "duration": 8},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "0 - 0.4 / 2 * t_MR", "duration": 8},
+      {"type": "state", "op": "set", "name": "subjugate"}
+    ]},
+    {"when": "tick", "state": "subjugate", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([0.025, 0.03125, 0.0375] + 0.0025 * AP / 100) * t_max_hp"},
+      {"type": "heal", "to": "self", "amount": "([0.025, 0.03125, 0.0375] + 0.0025 * AP / 100) * t_max_hp"},
+      {"type": "special", "desc": "每秒再偷取施放时目标护甲和魔抗的 5%（4 秒共 20%，加上立即的 20% 合计 40%），并逐步施加体型变化：自己 +18%、目标 −9.9%"}
+    ]},
+    {"when": "expire", "state": "subjugate", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "0.4 * t_armor", "duration": 4},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "0.4 * t_MR", "duration": 4},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "0 - 0.4 * t_armor", "duration": 4},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "0 - 0.4 * t_MR", "duration": 4},
+      {"type": "buff", "stat": "size", "to": "self", "amount": "0.18", "duration": 4},
+      {"type": "buff", "stat": "size", "to": "target", "amount": "0 - 0.099", "duration": 4}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "立即伤害 + 4 跳每秒伤害：10/12.5/15% + 4 × 2.5/3.125/3.75% = 20/25/30% 目标最大生命；法强部分 1% + 4 × 0.25% = 每 100 法强 2%"
+   },
+   "assumptions": [
+    "治疗量等于造成的伤害；这里用同一个减免前的表达式，实际应是实际造成的伤害",
+    "偷取的护甲/魔抗按施放时目标的当前值计算（t_armor / t_MR），之后不随目标属性变化",
+    "偷取的一半立即生效，另一半在 4 秒内每秒生效一次；逐秒累加的过程和体型变化用 special 说明，expire 事件给出吸取结束后保持 4 秒的完整数值",
+    "持续吸取在目标死亡后仍会继续",
+    "体型变化带来的攻击距离变化未建模"
+   ]
+  }
+ }
+}

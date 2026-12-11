@@ -1,0 +1,293 @@
+{
+ "champion": "Kled",
+ "state": {
+  "mounted": {"kind": "flag", "on": "self", "duration": null, "desc": "骑乘状态（开局为骑乘）"},
+  "skaarl_damage": {"kind": "accumulator", "desc": "骑乘期间斯嘎尔承受的伤害累计（达到其生命值时下马）"},
+  "courage": {"kind": "stack", "on": "self", "max": 100, "duration": null, "desc": "勇气值（下马时积攒，满 100 重新上马）"},
+  "frayed_nerves": {"kind": "timer", "on": "self", "duration": 30, "desc": "在基地外重新上马后，30 秒内无法在基地外获得勇气"},
+  "trap_tether": {"kind": "mark", "on": "target", "duration": 1.75, "desc": "Q 捕熊夹与目标之间的绳索"},
+  "violent_ready": {"kind": "flag", "on": "self", "duration": null, "desc": "W 已就绪，等待下一次普攻触发"},
+  "violent": {"kind": "buff", "on": "self", "duration": 4, "desc": "W 生效中：4 秒内的 4 次普攻获得攻速"},
+  "violent_hits": {"kind": "stack", "on": "self", "max": 4, "duration": 4, "desc": "W 期间已打出的普攻次数"},
+  "joust_mark": {"kind": "mark", "on": "target", "duration": 3, "desc": "E 冲撞到英雄/大型野怪后留下的标记"},
+  "charging": {"kind": "buff", "on": "self", "duration": 15, "desc": "R 冲锋中（最长 15 秒）"},
+  "draft": {"kind": "entity", "duration": 9, "desc": "R 冲锋身后留下的定向气流"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Skaarl the Cowardly Lizard", "kind": "passive",
+   "inputs": {"skaarl_hp_left": "斯嘎尔当前剩余生命"},
+   "events": [
+    {"when": "always", "if": "mounted", "do": [
+      {"type": "buff", "stat": "skaarl_max_hp", "to": "self", "amount": "lerp_level(400, 1400) + bHP"},
+      {"type": "special", "desc": "骑乘时所有伤害由斯嘎尔承受；治疗和生命回复先补斯嘎尔，斯嘎尔满血后才补克烈本体；按百分比生命计算的效果使用两者生命之和"}
+    ]},
+    {"when": "damage_taken", "if": "mounted", "do": [
+      {"type": "state", "op": "accumulate", "name": "skaarl_damage", "amount": "dmg"}
+    ]},
+    {"when": "damage_taken", "if": "mounted and dmg > skaarl_hp_left", "do": [
+      {"type": "special", "desc": "超出斯嘎尔剩余生命的那部分伤害被忽略；同一次攻击/技能后续的伤害段变为 0"},
+      {"type": "state", "op": "clear", "name": "mounted"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "朝己方水晶枢纽方向（不能穿墙）", "duration": 0.75},
+      {"type": "status", "kind": "cleanse_cc", "to": "self"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.5},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 0.5},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 0.5},
+      {"type": "cooldown", "op": "reset", "ability": "Q2", "amount": "0"},
+      {"type": "special", "desc": "口袋手枪（Q2）的两发弹药全部补满；Q 变为口袋手枪，E 和 R 不可用"}
+    ]}
+   ],
+   "assumptions": ["斯嘎尔基础生命 400–1400 按等级 1–18 线性插值，资料没给曲线；额外生命值全部加到斯嘎尔身上",
+                   "用累计器 skaarl_damage 和输入量 skaarl_hp_left 表示斯嘎尔的生命，格式里没有“第二条生命条”的概念",
+                   "下马时冲刺的距离资料没有给；血条显示取整、收集者等特殊交互未建模"]
+  },
+  "P2": {
+   "name": "Dismounted Skaarl the Cowardly Lizard", "kind": "passive",
+   "inputs": {"nearby_enemy_champions": "附近的敌方英雄数量",
+              "target_is_champion": "普攻目标是英雄（1/0）",
+              "target_is_structure_or_epic": "普攻目标是建筑或史诗野怪（1/0）",
+              "target_is_minion": "被击杀的是小兵（1/0）",
+              "in_base": "克烈位于己方泉水/基地内（1/0）"},
+   "events": [
+    {"when": "always", "if": "not mounted", "do": [
+      {"type": "buff", "stat": "kled_base_hp", "to": "self", "amount": "lerp_level(410, 1838)"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "min((4 + 0.01 * bHP) * (1 + 0.3 * nearby_enemy_champions), 10 + 0.025 * bHP)"},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "min((4 + 0.01 * bHP) * (1 + 0.3 * nearby_enemy_champions), 10 + 0.025 * bHP)"},
+      {"type": "special", "desc": "下马时只有克烈本体会死亡；本体基础生命不吃额外生命加成；基础移速降低、基础攻击距离提高（资料没给数值）；本体生命在多次下马之间保留"}
+    ]},
+    {"when": "custom", "desc": "下马状态下面向附近可见的敌方英雄时，或对英雄完成一次普攻后（效果保留 1.5 秒）", "if": "not mounted", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "lerp_level(70, 155)", "duration": 1.5}
+    ]},
+    {"when": "attack_hit", "if": "not mounted and target_is_champion", "do": [
+      {"type": "buff", "stat": "attack_damage_mult_vs_champions", "to": "self", "amount": "by_level([[1, 0.85], [6, 0.90], [11, 0.95], [16, 1.0]])"}
+    ]},
+    {"when": "attack_hit", "if": "not mounted and target_is_champion and (in_base or not frayed_nerves)", "do": [
+      {"type": "state", "op": "add", "name": "courage", "amount": "15"}
+    ]},
+    {"when": "attack_hit", "if": "not mounted and target_is_structure_or_epic and (in_base or not frayed_nerves)", "do": [
+      {"type": "state", "op": "add", "name": "courage", "amount": "5"}
+    ]},
+    {"when": "kill", "if": "not mounted and target_is_minion and (in_base or not frayed_nerves)", "do": [
+      {"type": "state", "op": "add", "name": "courage", "amount": "5"}
+    ]},
+    {"when": "custom", "desc": "位于己方泉水时每 0.25 秒", "if": "not mounted and in_base", "do": [
+      {"type": "state", "op": "add", "name": "courage", "amount": "25"}
+    ]},
+    {"when": "state_max", "state": "courage", "do": [
+      {"type": "heal", "to": "skaarl", "amount": "by_level([[1, 0.4], [6, 0.5], [11, 0.6], [16, 0.7]]) * (lerp_level(400, 1400) + bHP)"},
+      {"type": "state", "op": "clear", "name": "skaarl_damage"},
+      {"type": "special", "desc": "斯嘎尔用 0.25 秒与克烈会合，之后才算骑乘"},
+      {"type": "state", "op": "set", "name": "mounted"},
+      {"type": "lock", "what": ["attack", "abilities"], "duration": 0.25},
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"},
+      {"type": "cooldown", "op": "reset", "ability": "E", "amount": "0"},
+      {"type": "state", "op": "clear", "name": "courage"}
+    ]},
+    {"when": "state_max", "state": "courage", "if": "not in_base", "do": [
+      {"type": "state", "op": "set", "name": "frayed_nerves"}
+    ]}
+   ],
+   "assumptions": ["下马时对英雄的普攻只造成 85%/90%/95%/100% AD 的伤害，用一个伤害倍率 buff 表示；85%/90%/95%/100% 和 40%/50%/60%/70% 资料只说按等级变化，1/6/11/16 级这几个分界点是我补的",
+                   "70–155 移速、410–1838 基础生命按等级 1–18 线性插值",
+                   "抗性公式按“4 + 1% 额外生命，每个附近敌方英雄再 +30%，上限 10 + 2.5% 额外生命”理解",
+                   "斯嘎尔回复的“最大生命”按 斯嘎尔基础生命 + 额外生命 计算；回血后把伤害累计清零只是近似（实际是回复到 40%–70%）",
+                   "上马后 0.25 秒不能攻击/施法的锁定是从会合完成时算起；口袋手枪命中获得的勇气写在 Q2 里",
+                   "在基地内下马会移除 frayed_nerves、普攻被闪避/格挡时不获得勇气和移速，未建模"]
+  },
+  "Q": {
+   "name": "Bear Trap on a Rope", "kind": "active", "max_rank": 5,
+   "inputs": {"tether_broken": "绳索在 1.75 秒内被拉断（目标跑出绳索范围，1/0）",
+              "hit_champion_or_large": "捕熊夹打中了英雄、大型宠物或大型野怪（1/0）"},
+   "cast": {"targeting": "direction", "width": 90, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[30, 55, 80, 105, 130] + 0.6 * bAD"},
+      {"type": "damage", "dtype": "physical", "to": "minions_and_small_monsters_hit", "amount": "(1.5 - 1) * ([30, 55, 80, 105, 130] + 0.6 * bAD)"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hit_champion_or_large", "do": [
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 2.5},
+      {"type": "state", "op": "set", "name": "trap_tether"}
+    ]},
+    {"when": "expire", "state": "trap_tether", "if": "not tether_broken", "do": [
+      {"type": "move", "kind": "pull", "who": "target", "to": "self", "distance": 150},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[60, 110, 160, 210, 260] + 1.2 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 2.5}
+    ]}
+   ],
+   "derived": {"Minion and Small Monster Damage": "第一段伤害 × 150%（模型里写成对小兵/小野怪额外追加 50%）：30×1.5=45 … 130×1.5=195，60%×1.5=90% 额外AD",
+               "Total Physical Damage": "第一段 + 第二段：30+60=90 … 130+260=390，60%+120%=180% 额外AD"},
+   "assumptions": ["射程资料没有给数值；命中时间只算了 0.25 秒前摇，没算飞行时间",
+                   "捕熊夹穿过小兵，在第一个英雄/大型宠物/大型野怪处停下",
+                   "绳索范围随时间缩小、具体拉断距离资料没给，用输入量 tether_broken 表示",
+                   "只在骑乘时可用（下马时 Q 变成 Q2）；E 冲刺期间可以施放"]
+  },
+  "Q2": {
+   "name": "Pocket Pistol", "kind": "active", "max_rank": 5,
+   "inputs": {"pellets_hit": "打中同一目标的弹丸数（1–5）",
+              "target_is_champion": "目标是英雄（1/0）",
+              "target_is_epic": "目标是史诗野怪（1/0）"},
+   "cast": {"targeting": "direction", "width": 80, "angle": 20, "speed": "3000 / 1025", "cast_time": 0.25,
+            "cost": {"resource": "charge", "amount": "1"}, "cooldown": "[3, 3, 3, 3, 3]",
+            "charges": {"max": 2, "recharge": "[18, 16, 14, 12, 10]"}},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "施法方向的反方向", "distance": 300},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([35, 50, 65, 80, 95] + 0.65 * bAD) * (1 + 0.2 * (pellets_hit - 1))"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_champion", "do": [
+      {"type": "resource", "op": "restore", "resource": "courage", "amount": "min(5 * pellets_hit, 25)"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_epic", "do": [
+      {"type": "resource", "op": "restore", "resource": "courage", "amount": "min(2.5 * pellets_hit, 12.5)"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "第一发之后每发弹丸造成 20%：35×0.2=7 … 95×0.2=19，65%×0.2=13% 额外AD",
+               "Maximum Damage": "5 发全中 = 基础 ×(1 + 0.2×4) = ×1.8：35×1.8=63 … 95×1.8=171，65%×1.8=117% 额外AD"},
+   "assumptions": ["只在下马时可用；冷却 3 秒和充能时间 18–10 秒取自百科（这个形态没有单独的版本数据）",
+                   "弹丸在第一个敌方英雄处停下；速度资料给了两个值 3000 / 1025，没说明分别是什么",
+                   "被定身/缚地时仍可施放但不会后跳，未建模；后坐冲刺的时间点按前摇结束处理",
+                   "勇气在模型里是状态 courage，这里用 resource restore 表示回复勇气"]
+  },
+  "W": {
+   "name": "Violent Tendencies", "kind": "passive", "max_rank": 5,
+   "inputs": {"target_is_champion": "普攻目标是英雄（1/0）", "target_is_structure": "普攻目标是建筑（1/0）"},
+   "cast": {"targeting": "auto", "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "custom", "desc": "W 冷却结束（被动技能，冷却好了自动就绪）", "do": [
+      {"type": "state", "op": "set", "name": "violent_ready"}
+    ]},
+    {"when": "attack_hit", "if": "violent_ready", "do": [
+      {"type": "state", "op": "clear", "name": "violent_ready"},
+      {"type": "state", "op": "set", "name": "violent"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "1.5", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "violent", "do": [
+      {"type": "state", "op": "add", "name": "violent_hits", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "violent_hits", "if": "not target_is_structure", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[20, 30, 40, 50, 60] + ([0.045, 0.05, 0.055, 0.06, 0.065] + 0.02 * bAD / 100 + 0.004 * bHP / 100) * t_max_hp"}
+    ]},
+    {"when": "state_max", "state": "violent_hits", "if": "target_is_structure", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "per_level([62, 63.75, 65.5, 67.25, 69, 70.75, 72.5, 74.25, 76, 77.75, 79.5, 81.25, 83, 84.75, 86.5, 88.25, 90, 91.75]) + [0, 15, 30, 45, 60]"}
+    ]},
+    {"when": "state_max", "state": "violent_hits", "do": [
+      {"type": "state", "op": "clear", "name": "violent"},
+      {"type": "state", "op": "clear", "name": "violent_hits"}
+    ]},
+    {"when": "expire", "state": "violent", "do": [
+      {"type": "state", "op": "clear", "name": "violent_hits"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "1.5 if target_is_champion else 0.5"}
+    ]}
+   ],
+   "assumptions": ["这是带冷却的被动技能，没有施放动作；cast 字段只用来记录冷却，“冷却结束自动就绪”用 custom 事件表示",
+                   "冷却从 W 效果开始消退（第一次普攻）时算起还是结束时算起，资料没有写明",
+                   "第四击的额外伤害是独立的一段伤害；对野怪按生命值计算的部分上限 200 未建模",
+                   "对建筑的伤害 = 按英雄等级的 62–91.75 + 按技能等级的 0/15/30/45/60",
+                   "攻击植物/守卫不触发但会消耗次数，未建模"]
+  },
+  "E": {
+   "name": "Jousting", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion_or_large": "冲刺撞到了敌方英雄或大型野怪（1/0）",
+              "mark_lost": "双方距离过远（765）或克烈下马，标记提前消失（1/0）"},
+   "cast": {"targeting": "direction", "range": 550, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "施法方向（不能穿墙）", "distance": 550}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[35, 60, 85, 110, 135] + 0.55 * bAD"},
+      {"type": "move", "kind": "pull", "who": "minions_pets_small_monsters_hit", "to": "self"}
+    ]},
+    {"when": "hit", "t": 0, "if": "hit_champion_or_large", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "穿过目标", "distance": 200},
+      {"type": "state", "op": "set", "name": "joust_mark"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 3},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.5", "duration": 1}
+    ]},
+    {"when": "recast", "if": "joust_mark and not mark_lost", "window": [0.5, 3], "do": [
+      {"type": "state", "op": "clear", "name": "joust_mark"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "穿过被标记的目标（可以穿墙）"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[35, 60, 85, 110, 135] + 0.55 * bAD"},
+      {"type": "move", "kind": "pull", "who": "minions_pets_small_monsters_hit", "to": "self"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.5", "duration": 1}
+    ]},
+    {"when": "custom", "desc": "双方距离超过 765 或克烈下马：标记提前消失", "if": "mark_lost", "do": [
+      {"type": "state", "op": "clear", "name": "joust_mark"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "两段冲刺都命中同一目标：35×2=70 … 135×2=270，55%×2=110% 额外AD"},
+   "assumptions": ["冲刺时间资料没给，命中按施放瞬间（t=0）处理；50% 移速是冲刺结束后获得",
+                   "再次施放的窗口 [0.5, 3] 是相对第一段冲刺结束的时间，不是相对施放",
+                   "技能在第一段冲刺结束时进入冷却；标记在目标死亡后仍然保留；冲刺期间可以施放 Q 和 R",
+                   "资料给的两个距离 550 / 765：550 是冲刺距离，765 是标记断开的距离"]
+  },
+  "E2": {
+   "name": "Unmounted Jousting", "kind": "active", "max_rank": 5,
+   "events": [
+    {"when": "always", "if": "not mounted", "do": [
+      {"type": "lock", "what": ["E"], "duration": null}
+    ]}
+   ],
+   "assumptions": ["下马时该技能不可用，资料没有其他内容"]
+  },
+  "R": {
+   "name": "Chaaaaaaaarge!!!", "kind": "active", "max_rank": 3,
+   "inputs": {"charge_time": "已冲锋的秒数",
+              "start_ms": "开始冲锋时的移动速度",
+              "charge_bonus": "撞击伤害的蓄力进度（0–1）：资料只写伤害按冲锋时间提高 0%–200%，没给达到上限所需的时间",
+              "in_champion_combat": "跟随气流的友军处于与英雄的战斗中（1/0）"},
+   "cast": {"targeting": "location", "range": "3500 / 3750 / 4000 / 4250 / 4500", "speed": "1000 / 600", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[140, 125, 110]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "charging"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 15},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 15},
+      {"type": "status", "kind": "revealed", "to": "self", "duration": 15, "radius": 1250},
+      {"type": "spawn", "entity": "draft", "at": "冲锋经过的路径"},
+      {"type": "state", "op": "set", "name": "draft"}
+    ]},
+    {"when": "tick", "state": "charging", "every": 0.25, "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "(950 - start_ms) * min(charge_time / 3, 1)"},
+      {"type": "shield", "to": "self", "amount": "([200, 300, 400] + 3.0 * bAD) * min(0.1 + 0.9 * charge_time / 2.25, 1)", "duration": 2}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "范围内第一个可见的敌方英雄"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "([0.04, 0.06, 0.08] + 0.03 * bAD / 100) * t_max_hp * (1 + 2 * charge_bonus)"},
+      {"type": "move", "kind": "knockback", "who": "first_hit", "distance": 150},
+      {"type": "state", "op": "clear", "name": "charging"}
+    ]},
+    {"when": "custom", "state": "draft", "desc": "友方单位（兵线小兵和虚空虫除外）沿气流方向跟随时获得“克烈先生的狂野之旅”", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "allies_following_draft", "amount": "0.4 * in_champion_combat", "duration": 0.528},
+      {"type": "special", "desc": "脱离与英雄的战斗 3 秒后：若克烈仍在冲锋，移速提高到最多等于克烈当前移速；否则提高到最多 650 总移速"}
+    ]},
+    {"when": "expire", "state": "charging", "do": [
+      {"type": "special", "desc": "15 秒内没有完成冲锋则提前结束；克烈在冲锋中下马也会立即中断"}
+    ]}
+   ],
+   "derived": {"Minimum Shield": "最大护盾 × 10%（冲锋刚开始时）：200×0.1=20 … 400×0.1=40，300%×0.1=30% 额外AD",
+               "Maximum Magic Damage": "最小伤害 × (1 + 200%) = ×3：4%×3=12% … 8%×3=24%，每 100 额外AD 3%×3=9%"},
+   "assumptions": ["施法距离资料给了 5 个值 3500–4500，而大招只有 3 级，原样记录，没有对应到等级",
+                   "速度资料给了两个值 1000 / 600，没说明分别是什么",
+                   "移速：每 0.25 秒增加一次，3 秒内升到 950 总移速，按线性处理（资料备注的公式是 (950 − 起始移速) ÷ 12 × 次数）",
+                   "护盾：每 0.25 秒增加一次，2.25 秒内从最大值的 10% 升到 100%，按线性处理；护盾在冲锋结束后持续 2 秒",
+                   "撞击伤害加成 0%–200% 与冲锋时间的对应关系资料没给，用输入量 charge_bonus 表示",
+                   "撞击事件没有固定时间点（取决于路程），所以 hit 没有写 t；冲向目标时目标被显形到冲刺结束",
+                   "气流的移速在离开气流或转向后保留 0.528 秒（资料备注）；移速软上限相关的备注未建模"]
+  },
+  "R2": {
+   "name": "Unmounted Chaaaaaaaarge!!!", "kind": "active", "max_rank": 3,
+   "events": [
+    {"when": "always", "if": "not mounted", "do": [
+      {"type": "lock", "what": ["R"], "duration": null}
+    ]}
+   ],
+   "assumptions": ["下马时该技能不可用，资料没有其他内容"]
+  }
+ }
+}

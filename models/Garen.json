@@ -1,0 +1,107 @@
+{
+ "champion": "Garen",
+ "state": {
+  "perseverance_off": {"kind": "timer", "on": "self", "duration": 8, "desc": "被动回血被打断的 8 秒，再次受伤会刷新"},
+  "decisive": {"kind": "flag", "on": "self", "duration": 4.5, "desc": "Q 强化的下一次普攻"},
+  "decisive_speed": {"kind": "timer", "on": "self", "duration": null, "desc": "Q 的移速加成；数值=持续秒数，随技能等级"},
+  "courage": {"kind": "stack", "on": "self", "max": 150, "duration": null, "desc": "W 被动击杀叠的层数"},
+  "judgment": {"kind": "buff", "on": "self", "duration": 3, "desc": "E 旋转中"},
+  "judgment_hits": {"kind": "stack", "on": "target", "max": 6, "duration": null, "desc": "本次 E 对同一敌方英雄命中的次数"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Perseverance", "kind": "passive",
+   "inputs": {"from_champion_epic_turret": "伤害来自英雄、史诗野怪或防御塔（或被敌方技能、召唤师技能命中）"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "hp_regen_per_5s", "to": "self", "amount": "0 if perseverance_off else lerp_level(0.015, 0.101) * HP"}
+    ]},
+    {"when": "damage_taken", "if": "from_champion_epic_turret", "do": [
+      {"type": "state", "op": "set", "name": "perseverance_off"}
+    ]}
+   ],
+   "assumptions": ["回血 1.5%→10.1% 最大生命/5 秒按 1–18 级线性插值", "被护盾或无敌完全挡掉的伤害不会打断，未建模"]
+  },
+  "Q": {
+   "name": "Decisive Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "cleanse_slows", "to": "self", "desc": "清除身上所有减速"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.35", "duration": "[1, 1.65, 2.3, 2.95, 3.6]"},
+      {"type": "state", "op": "set", "name": "decisive_speed", "amount": "[1, 1.65, 2.3, 2.95, 3.6]"},
+      {"type": "state", "op": "set", "name": "decisive"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "decisive", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "desc": "向目标突进一小步"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[30, 60, 90, 120, 150] + 0.5 * AD"},
+      {"type": "cc", "kind": "silence", "to": "target", "duration": 1.5},
+      {"type": "state", "op": "clear", "name": "decisive"}
+    ]}
+   ],
+   "assumptions": ["移速持续时间随技能等级变化，除了写在 buff 的 duration 里，也写进计时器 decisive_speed 的 amount（数值=秒数）", "强化普攻前摇不可取消，未写入事件", "清除减速后仍可被新的减速影响"]
+  },
+  "W": {
+   "name": "Courage", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[22, 19.5, 17, 14.5, 12]"},
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "state", "op": "add", "name": "courage", "amount": "1"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "0.2 * courage"},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "0.2 * courage"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.25, 0.29, 0.33, 0.37, 0.41]", "duration": 4},
+      {"type": "shield", "to": "self", "amount": "[65, 85, 105, 125, 145] + 0.18 * bHP", "duration": 0.75},
+      {"type": "buff", "stat": "tenacity", "to": "self", "amount": "0.6", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": ["击杀任何敌方单位（小兵、野怪、英雄、召唤物）都叠 1 层，助攻不算；150 层时护甲和魔抗各 +30", "抗性加成随层数实时变化"]
+  },
+  "E": {
+   "name": "Judgment", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 325, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[9, 8.25, 7.5, 6.75, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "judgment"},
+      {"type": "state", "op": "clear", "name": "judgment_hits"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 3},
+      {"type": "lock", "what": ["attack"], "duration": 3}
+    ]},
+    {"when": "tick", "state": "judgment", "every": "3 / (7 + floor(b_AS / 0.25))", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[4, 7, 10, 13, 16] + [0.36, 0.39, 0.42, 0.45, 0.48] * AD"},
+      {"type": "damage", "dtype": "physical", "to": "nearest_enemy", "amount": "0.25 * ([4, 7, 10, 13, 16] + [0.36, 0.39, 0.42, 0.45, 0.48] * AD)", "desc": "离得最近的敌人额外多受 25%"},
+      {"type": "state", "op": "add", "name": "judgment_hits", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "judgment_hits", "do": [
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-0.25 * t_armor", "duration": 6}
+    ]},
+    {"when": "recast", "if": "judgment", "window": [1, 3], "do": [
+      {"type": "state", "op": "clear", "name": "judgment"}
+    ]}
+   ],
+   "derived": {"Increased Damage Per Spin": "每转伤害 × 125%（对最近的敌人），即 5/8.75/12.5/16.25/20 + 45/48.75/52.5/56.25/60% AD"},
+   "assumptions": ["3 秒内转 7 圈，每 25% 额外攻速多转 1 圈；每圈间隔写成 3 ÷ 圈数的表达式，b_AS 按小数理解（0.25 = 25%）", "破甲只对敌方英雄生效：命中 6 次时施加 6 秒 -25% 护甲，第 7 次和之后每 6 次刷新持续时间，刷新没写进事件", "可以暴击，暴击总伤害 80%（按 140% + 32% 的另一种写法），未建模", "旋转期间攻击距离视作 100、结束时取消移动指令等细节未建模"]
+  },
+  "R": {
+   "name": "Demacian Justice", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 400, "cast_time": 0.435,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 1}
+    ]},
+    {"when": "hit", "t": 0.435, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[150, 250, 350] + [0.25, 0.30, 0.35] * t_missing_hp"}
+    ]}
+   ],
+   "assumptions": ["只能对敌方英雄施放", "施法期间目标不可选中/死亡/超距会取消且不进冷却"]
+  }
+ }
+}

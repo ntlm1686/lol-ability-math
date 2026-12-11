@@ -1,0 +1,99 @@
+{
+ "champion": "Brand",
+ "state": {
+  "ablaze": {"kind": "stack", "on": "target", "max": 3, "duration": 4, "desc": "炽焰层数，每次施加刷新所有层的持续时间"},
+  "blaze_ring": {"kind": "timer", "on": "target", "duration": 2, "desc": "叠满 3 层后出现的火环，2 秒后爆炸"},
+  "ring_lockout": {"kind": "timer", "on": "target", "duration": 4, "desc": "火环爆炸后的 4 秒内，该目标最多只能再叠 1 层炽焰"},
+  "pyroclasm_bounces": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "R 火球已经弹跳的次数"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Blaze", "kind": "passive",
+   "inputs": {"big_target": "目标是敌方英雄或大型野怪（1/0）"},
+   "events": [
+    {"when": "ability_hit", "if": "not (ring_lockout and ablaze >= 1)", "do": [
+      {"type": "state", "op": "add", "name": "ablaze", "amount": "1"}
+    ]},
+    {"when": "tick", "state": "ablaze", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "ablaze * 0.00167 * t_max_hp", "no_proc": true}
+    ]},
+    {"when": "state_max", "state": "ablaze", "if": "big_target", "do": [
+      {"type": "state", "op": "set", "name": "blaze_ring"},
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "expire", "state": "blaze_ring", "do": [
+      {"type": "state", "op": "clear", "name": "ablaze"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "(lerp_level(0.08, 0.12) + 0.02 * AP / 100) * t_max_hp"},
+      {"type": "state", "op": "add", "name": "ablaze", "amount": "1"},
+      {"type": "state", "op": "set", "name": "ring_lockout"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "lerp_level(20, 40)"}
+    ]}
+   ],
+   "assumptions": ["资料对持续伤害给了两种写法：4 秒共 2% 最大生命值，或每 0.25 秒 0.167%；两者对不上（16 跳 × 0.167% ≈ 2.67%），这里按每跳 0.167% 写", "每层炽焰各自按施加的时刻跳伤害，这里简化成所有层一起每 0.25 秒跳一次", "爆炸半径取资料的 475；爆炸会给范围内所有敌人各加一层炽焰", "8%→12% 和回蓝 20→40 随等级的变化按 1–18 级线性插值，资料没给曲线", "回蓝条件是“击杀带炽焰的敌人，或用技能击杀任何敌人”，这里统一写成击杀", "对野怪 240% 伤害及各种上限未建模", "即使目标被叠第三层的技能打死，火环也会形成并爆炸"]
+  },
+  "Q": {
+   "name": "Sear", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 120, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[70, 100, 130, 160, 190] + 0.65 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "ablaze >= 1", "do": [
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["资料没给射程", "命中时间只算了 0.25 秒施法前摇，没算飞行时间", "炽焰加成看的是命中前目标身上是否已有炽焰，这次命中自己加的那层不算"]
+  },
+  "W": {
+   "name": "Pillar of Flame", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 900, "radius": 260, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.877, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([75, 120, 165, 210, 255] + 0.6 * AP) * (1.25 if ablaze >= 1 else 1)"}
+    ]}
+   ],
+   "derived": {"Increased Damage": "基础伤害 × 125%：93.75/150/206.25/262.5/318.75 + 75% AP"},
+   "assumptions": ["命中时间 = 0.25 秒施法 + 0.627 秒延迟 = 0.877 秒；资料备注说合计 0.891 秒，两个数对不上，这里用相加的结果", "炽焰加成看的是命中前目标身上是否已有炽焰"]
+  },
+  "E": {
+   "name": "Conflagration", "kind": "active", "max_rank": 5,
+   "inputs": {"dist_to_target": "其他敌人在施放时离主目标的距离"},
+   "cast": {"targeting": "unit", "range": 675, "radius": 300, "speed": 900, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[90, 90, 90, 90, 90]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[55, 80, 105, 130, 155] + 0.6 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "dist_to_target <= (600 if ablaze >= 1 else 300)", "do": [
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "[55, 80, 105, 130, 155] + 0.6 * AP"}
+    ]}
+   ],
+   "assumptions": ["法力消耗用当前版本的 90，百科是 70/75/80/85/90", "扩散半径 300，主目标带炽焰时翻倍为 600；写成距离条件", "扩散的火焰以 900 速度的追踪飞弹飞向其他敌人，命中时间没算这段飞行", "施法期间目标死亡、不可选中或离开视野则取消，不进冷却也不耗蓝，未建模"]
+  },
+  "R": {
+   "name": "Pyroclasm", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 750, "radius": 600, "speed": "750 - 3000", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "clear", "name": "pyroclasm_bounces"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 175, 250] + 0.25 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "ablaze >= 1", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.30, 0.45, 0.60]", "duration": 0.25}
+    ]},
+    {"when": "custom", "desc": "火球命中后等 0.15 秒，再弹向 600 范围内的下一个目标（优先带炽焰的敌方英雄，其次其他敌方英雄，再次任意可弹目标，最后是布兰德自己）；弹到敌人身上时造成伤害", "if": "pyroclasm_bounces < 4", "do": [
+      {"type": "state", "op": "add", "name": "pyroclasm_bounces", "amount": "1"},
+      {"type": "damage", "dtype": "magic", "to": "bounce_target", "amount": "[100, 175, 250] + 0.25 * AP"},
+      {"type": "cc", "kind": "slow", "to": "bounce_target（仅当其带有炽焰）", "strength": "[0.30, 0.45, 0.60]", "duration": 0.25}
+    ]}
+   ],
+   "derived": {"Total Single-Target Damage": "只有一个敌人时火球在他和布兰德之间来回弹，4 次弹跳里敌人共被打中 3 次：3 × (100/175/250 + 25% AP)"},
+   "assumptions": ["冷却用当前版本的 100/90/80，百科是 110/100/90", "命中时间只算了 0.25 秒施法前摇，没算火球飞行时间", "弹跳没有对应的触发类型，用了 custom 事件；每次弹跳的时间 = 0.15 秒延迟 + 飞行时间", "弹到布兰德自己身上不造成任何效果，只是继续弹"]
+  }
+ }
+}

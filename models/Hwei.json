@@ -1,0 +1,335 @@
+{
+ "champion": "Hwei",
+ "state": {
+  "signature": {"kind": "mark", "on": "target", "duration": 4, "desc": "被动印记：下一个伤害技能会消耗它并引发爆炸"},
+  "signature_blast": {"kind": "timer", "on": "target", "duration": 0.85, "desc": "印记被消耗后到爆炸的 0.85 秒延迟（爆炸位置固定在被命中时的位置，半径 285）"},
+  "mood_disaster": {"kind": "flag", "on": "self", "duration": null, "desc": "灾厄画境（按下 Q 后），可用 QQ/QW/QE 或 R 退出"},
+  "mood_serenity": {"kind": "flag", "on": "self", "duration": null, "desc": "宁静画境（按下 W 后），可用 WQ/WW/WE 或 R 退出"},
+  "mood_torment": {"kind": "flag", "on": "self", "duration": null, "desc": "苦痛画境（按下 E 后），可用 EQ/EW/EE 或 R 退出"},
+  "fissure": {"kind": "entity", "duration": 2.5, "desc": "QE 每次爆炸留下的熔岩裂隙"},
+  "current": {"kind": "entity", "duration": null, "desc": "WQ 的水流路径；数值 = 路径持续秒数 4/4.5/5/5.5/6"},
+  "pool": {"kind": "entity", "duration": 3, "desc": "WW 的水池保护区"},
+  "lights": {"kind": "stack", "on": "self", "max": 3, "duration": 9, "desc": "WE 剩余的强化次数（普攻或技能命中各消耗 1 次）"},
+  "visage_time": {"kind": "timer", "on": "target", "duration": null, "desc": "EQ 的控制时长；数值 = 秒数 1/1.125/1.25/1.375/1.5"},
+  "gaze": {"kind": "entity", "duration": 3, "desc": "EW 落地后的深渊之眼"},
+  "gaze_root_time": {"kind": "timer", "on": "target", "duration": null, "desc": "EW 的禁锢时长；数值 = 秒数 1.2/1.4/1.6/1.8/2"},
+  "despair_aura": {"kind": "mark", "on": "target", "duration": 3, "desc": "R 附在被命中英雄身上、3 秒内逐渐扩大的光环"},
+  "despair": {"kind": "stack", "on": "target", "max": 12, "duration": 0.25, "desc": "光环内敌人的 Despair 层数，每层减速 10%"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Signature of the Visionary", "kind": "passive",
+   "inputs": {"consumed_this_cast": "这次施法是否刚刚消耗了目标身上的印记（消耗印记的那次施法不能再上印记）"},
+   "events": [
+    {"when": "ability_hit", "if": "signature", "do": [
+      {"type": "state", "op": "clear", "name": "signature"},
+      {"type": "state", "op": "set", "name": "signature_blast"}
+    ]},
+    {"when": "ability_hit", "if": "not signature and not consumed_this_cast", "do": [
+      {"type": "state", "op": "set", "name": "signature"}
+    ]},
+    {"when": "expire", "state": "signature_blast", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "lerp_level(35, 230) + 0.3 * AP"}
+    ]}
+   ],
+   "assumptions": ["35→230 随等级的变化按 1–18 级线性插值，资料没给具体曲线", "只有造成伤害的技能才会上印记和消耗印记；同一次施法的多段伤害不能消耗自己刚上的印记，这里用输入 consumed_this_cast 和事件顺序近似", "爆炸范围半径 285 取自资料的 radius 字段"]
+  },
+  "Q": {
+   "name": "Subject: Disaster", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110, 120]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "mood_disaster"}
+    ]}
+   ],
+   "assumptions": ["进入画境本身不结算消耗和冷却：消耗和冷却在施放 QQ/QW/QE 时才结算（用 R 退出则都不结算）；这里按格式要求把当前版本的数值写在 Q 上", "处于画境时不能升级该技能，未建模"]
+  },
+  "Q2": {
+   "name": "Devastating Fire", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "radius": 175, "width": 140, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110, 120]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "if": "mood_disaster", "do": [
+      {"type": "state", "op": "clear", "name": "mood_disaster"}
+    ]},
+    {"when": "hit", "t": 0.25, "desc": "火球撞到第一个敌人或飞到最远距离时爆炸", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 80, 110, 140, 170] + 0.7 * AP + [0.03, 0.04, 0.05, 0.06, 0.07] * t_max_hp"}
+    ]}
+   ],
+   "assumptions": ["QQ：需要先按 Q 进入灾厄画境；消耗和冷却就是 Q 的那一份，不重复结算", "命中时间只算了施法前摇 0.25 秒，没算火球飞行时间；射程资料没给", "对野怪的生命值比例伤害上限 250，未建模"]
+  },
+  "Q3": {
+   "name": "Severing Bolt", "kind": "active", "max_rank": 5,
+   "inputs": {"isolated_or_immobilized": "是否只打中一个敌人，或打中的是被定身的敌人"},
+   "cast": {"targeting": "location", "range": 1900, "radius": 225, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110, 120]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "if": "mood_disaster", "do": [
+      {"type": "state", "op": "clear", "name": "mood_disaster"}
+    ]},
+    {"when": "hit", "t": 1, "if": "not isolated_or_immobilized", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 85, 110, 135, 160] + 0.25 * AP"}
+    ]},
+    {"when": "hit", "t": 1, "if": "isolated_or_immobilized", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([60, 85, 110, 135, 160] + 0.25 * AP) * (1 + ([2, 2.375, 2.75, 3.125, 3.5] - 1) * (1 - t_hp_pct))"}
+    ]}
+   ],
+   "derived": {"Maximum Damage": "基础伤害 × 最大倍率 200/237.5/275/312.5/350%，即 120/201.875/302.5/421.875/560 + 50/59.375/68.75/78.125/87.5% AP"},
+   "assumptions": [
+    "QW：需要先按 Q 进入灾厄画境；消耗和冷却就是 Q 的那一份",
+    "资料写闪电在 1 秒后落下，这里假设这 1 秒从施放开始算（包含 0.5 秒施法时间）",
+    "倍率随目标已损失生命值线性增长、在生命值接近 0 时达到最大，是我补的；资料只给了 100% 到最大倍率的范围",
+    "对小兵和非史诗野怪 50% 伤害、对野怪额外伤害上限 300，未建模"
+   ]
+  },
+  "Q4": {
+   "name": "Molten Fissure", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "radius": 225, "width": 225, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110, 120]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "if": "mood_disaster", "do": [
+      {"type": "state", "op": "clear", "name": "mood_disaster"}
+    ]},
+    {"when": "hit", "t": 0.6, "limit": "once_per_target", "desc": "路径从施法点开始每 0.2 秒爆炸一次；冲击波对每个敌人只命中一次", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 40, 60, 80, 100] + 0.3 * AP"},
+      {"type": "spawn", "entity": "fissure", "at": "explosion_location"},
+      {"type": "state", "op": "set", "name": "fissure"}
+    ]},
+    {"when": "tick", "state": "fissure", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[5, 10, 15, 20, 25] + 0.05 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 0.25}
+    ]}
+   ],
+   "derived": {
+    "Total Fissure Magic Damage": "裂隙持续 2.5 秒、每 0.25 秒一跳，共 10 跳 × 每跳伤害",
+    "Total Magic Damage": "爆炸伤害 + 一条裂隙的 10 跳 = 70/140/210/280/350 + 80% AP"
+   },
+   "assumptions": [
+    "QE：需要先按 Q 进入灾厄画境；消耗和冷却就是 Q 的那一份",
+    "资料写 0.6 秒后开始爆炸，这里假设从施放开始算；爆炸总次数和路径长度资料没给，这里只写了第一次爆炸的时间",
+    "站在多条裂隙里会各自受到持续伤害，这里只建了一条裂隙",
+    "裂隙的减速只在站在里面时有效，单次持续按 0.25 秒处理",
+    "对小兵 60%、对野怪 135% 伤害，未建模"
+   ]
+  },
+  "W": {
+   "name": "Subject: Serenity", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[90, 95, 100, 105, 110]"}, "cooldown": "[18, 17.5, 17, 16.5, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "mood_serenity"}
+    ]}
+   ],
+   "assumptions": ["进入画境本身不结算消耗和冷却：消耗和冷却在施放 WQ/WW/WE 时才结算（用 R 退出则都不结算）；这里按格式要求把当前版本的数值写在 W 上"]
+  },
+  "W2": {
+   "name": "Fleeting Current", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 225, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[90, 95, 100, 105, 110]"}, "cooldown": "[18, 17.5, 17, 16.5, 16]"},
+   "events": [
+    {"when": "cast", "if": "mood_serenity", "do": [
+      {"type": "state", "op": "clear", "name": "mood_serenity"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "current", "at": "path_in_target_direction"},
+      {"type": "state", "op": "set", "name": "current", "amount": "[4, 4.5, 5, 5.5, 6]", "desc": "路径持续这么多秒"}
+    ]},
+    {"when": "tick", "state": "current", "every": 0.125, "desc": "对仍在路径内的徽和友方英雄刷新", "do": [
+      {"type": "buff", "stat": "MS", "to": "self_and_allied_champions_in_area", "amount": "[0.20, 0.225, 0.25, 0.275, 0.30] + 0.02 * AP / 100", "duration": 0.5},
+      {"type": "status", "kind": "ghost", "to": "self_and_allied_champions_in_area", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "WQ：需要先按 W 进入宁静画境；消耗和冷却就是 W 的那一份",
+    "路径持续时间随等级变化，状态的 duration 只能写数字，所以把秒数写成 current 状态的数值",
+    "路径长度资料没给；路径在施法前摇结束时出现是我的理解"
+   ]
+  },
+  "W3": {
+   "name": "Pool of Reflection", "kind": "active", "max_rank": 5,
+   "inputs": {"pool_ticks": "目标在水池里已经获得的加强次数（每 0.264 秒一次）"},
+   "cast": {"targeting": "location", "range": 650, "radius": 350, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[90, 95, 100, 105, 110]"}, "cooldown": "[18, 17.5, 17, 16.5, 16]"},
+   "events": [
+    {"when": "cast", "if": "mood_serenity", "do": [
+      {"type": "state", "op": "clear", "name": "mood_serenity"}
+    ]},
+    {"when": "cast", "desc": "水池在施法时间开始时就出现", "do": [
+      {"type": "spawn", "entity": "pool", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "pool"},
+      {"type": "shield", "to": "self", "amount": "[50, 62.5, 75, 87.5, 100] + 0.3 * AP", "duration": 0.5},
+      {"type": "shield", "to": "allied_champions_in_area", "amount": "0.75 * ([50, 62.5, 75, 87.5, 100] + 0.3 * AP)", "duration": 0.5}
+    ]},
+    {"when": "tick", "state": "pool", "every": 0.264, "desc": "仍在水池里的单位：护盾刷新并加强，直到上限", "do": [
+      {"type": "shield", "to": "self", "amount": "min([50, 62.5, 75, 87.5, 100] + 0.3 * AP + pool_ticks * ([8.33, 10.42, 12.5, 14.58, 16.67] + 0.05 * AP), [100, 125, 150, 175, 200] + 0.6 * AP)", "duration": 0.5},
+      {"type": "shield", "to": "allied_champions_in_area", "amount": "0.75 * min([50, 62.5, 75, 87.5, 100] + 0.3 * AP + pool_ticks * ([8.33, 10.42, 12.5, 14.58, 16.67] + 0.05 * AP), [100, 125, 150, 175, 200] + 0.6 * AP)", "duration": 0.5}
+    ]}
+   ],
+   "derived": {
+    "Ally Initial Shield": "友军护盾为 75%：初始护盾 × 0.75",
+    "Ally Bonus Shield per Tick": "每跳加强量 × 0.75",
+    "Ally Total Maximum Shield": "护盾上限 × 0.75"
+   },
+   "assumptions": [
+    "WW：需要先按 W 进入宁静画境；消耗和冷却就是 W 的那一份",
+    "护盾写成“替换为新数值”：每 0.264 秒刷新 0.5 秒持续时间并加强一次，封顶为护盾上限；护盾被打掉后会重新涨回上限",
+    "资料备注说初始护盾量不稳定（施放时可能已多给一两跳），未建模"
+   ]
+  },
+  "W4": {
+   "name": "Stirring Lights", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[90, 95, 100, 105, 110]"}, "cooldown": "[18, 17.5, 17, 16.5, 16]"},
+   "events": [
+    {"when": "cast", "if": "mood_serenity", "do": [
+      {"type": "state", "op": "clear", "name": "mood_serenity"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "lights", "amount": "3"}
+    ]},
+    {"when": "attack_hit", "if": "lights", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 30, 40, 50, 60] + 0.15 * AP"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[45, 50, 55, 60, 65]"},
+      {"type": "state", "op": "add", "name": "lights", "amount": "-1"}
+    ]},
+    {"when": "ability_hit", "if": "lights", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 30, 40, 50, 60] + 0.15 * AP"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[45, 50, 55, 60, 65]"},
+      {"type": "state", "op": "add", "name": "lights", "amount": "-1"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Magic Damage": "3 次强化 × 单次伤害 = 60/90/120/150/180 + 45% AP",
+    "Total Mana Restore": "3 次 × 单次回蓝 = 135/150/165/180/195",
+    "Reduced Bonus Damage": "范围技能打小兵或野怪时为 50%：单次伤害 × 0.5"
+   },
+   "assumptions": ["WE：需要先按 W 进入宁静画境；消耗和冷却就是 W 的那一份", "层数减 1 会刷新 9 秒计时，实际上 9 秒窗口是从施放算起的，未精确建模", "范围技能对小兵野怪的 50% 伤害未写入事件"]
+  },
+  "E": {
+   "name": "Subject: Torment", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "mood_torment"}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 12/11.5/11/10.5/10，百科数据是 13/12.5/12/11.5/11", "进入画境本身不结算消耗和冷却：消耗和冷却在施放 EQ/EW/EE 时才结算（用 R 退出则都不结算）"]
+  },
+  "E2": {
+   "name": "Grim Visage", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 140, "speed": 1300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "cast", "if": "mood_torment", "do": [
+      {"type": "state", "op": "clear", "name": "mood_torment"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[70, 110, 150, 190, 230] + 0.6 * AP"},
+      {"type": "state", "op": "set", "name": "visage_time", "amount": "[1, 1.125, 1.25, 1.375, 1.5]"},
+      {"type": "cc", "kind": "knockdown", "to": "first_hit", "duration": 0},
+      {"type": "cc", "kind": "fear", "to": "first_hit", "duration": "[1, 1.125, 1.25, 1.375, 1.5]"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.6", "duration": "[1, 1.125, 1.25, 1.375, 1.5]"}
+    ]}
+   ],
+   "assumptions": ["EQ：需要先按 E 进入苦痛画境；消耗和冷却就是 E 的那一份", "命中时间只算了施法前摇 0.25 秒，没算飞行时间；射程资料没给", "击落（打断位移）是瞬时效果，持续时间记为 0", "visage_time 状态只是把随等级变化的控制时长记成一个数值，和 cc 里的 duration 是同一个数"]
+  },
+  "E3": {
+   "name": "Gaze of the Abyss", "kind": "active", "max_rank": 5,
+   "inputs": {"champion_in_range": "眼球范围内是否有可见的敌方英雄（没有就一直等到有为止）"},
+   "cast": {"targeting": "location", "range": 900, "radius": 350, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "cast", "if": "mood_torment", "do": [
+      {"type": "state", "op": "clear", "name": "mood_torment"}
+    ]},
+    {"when": "hit", "t": 0.25, "desc": "眼球落地，0.2 秒内展开", "do": [
+      {"type": "spawn", "entity": "gaze", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "gaze"},
+      {"type": "vision", "duration": 3}
+    ]},
+    {"when": "after", "t": 1.25, "if": "gaze and champion_in_range", "desc": "落地 0.7 秒后锁定最近的可见敌方英雄，再过 0.3 秒射向目标，打中路上第一个敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[70, 110, 150, 190, 230] + 0.6 * AP"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 2.5},
+      {"type": "state", "op": "set", "name": "gaze_root_time", "amount": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "cc", "kind": "root", "to": "first_hit", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "state", "op": "clear", "name": "gaze"}
+    ]}
+   ],
+   "assumptions": [
+    "EW：需要先按 E 进入苦痛画境；消耗和冷却就是 E 的那一份",
+    "最早命中时间 = 0.25 施法前摇 + 0.7 锁定 + 0.3 发射 = 1.25 秒，没算眼球飞到落点和射向目标的飞行时间；若当时没有英雄在范围内，会在 3 秒内等到有英雄进入再锁定",
+    "资料给了三个半径 350/600/450 没说明各是什么，这里把 350 记为触发范围",
+    "gaze_root_time 状态只是把随等级变化的禁锢时长记成一个数值"
+   ]
+  },
+  "E4": {
+   "name": "Crushing Maw", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 800, "width": 340, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "cast", "if": "mood_torment", "do": [
+      {"type": "state", "op": "clear", "name": "mood_torment"}
+    ]},
+    {"when": "hit", "t": 0.6, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 110, 150, 190, 230] + 0.6 * AP"},
+      {"type": "move", "kind": "pull", "who": "enemies_in_area", "to": "area_center"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.475, 0.55, 0.625, 0.70]", "duration": 1.25, "desc": "减速在 1.25 秒内逐渐衰减"}
+    ]}
+   ],
+   "assumptions": ["EE：需要先按 E 进入苦痛画境；消耗和冷却就是 E 的那一份", "资料写 0.6 秒后咬合，这里假设从施放开始算", "减速的衰减曲线资料没给；被拉的敌人在位移结束后才开始减速"]
+  },
+  "R": {
+   "name": "Spiraling Despair", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "radius": 500, "width": 180, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not mood_disaster and not mood_serenity and not mood_torment", "desc": "打中第一个敌方英雄", "do": [
+      {"type": "state", "op": "set", "name": "despair_aura"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 3},
+      {"type": "vision", "duration": 3}
+    ]},
+    {"when": "tick", "state": "despair_aura", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[2.5, 5, 7.5] + 0.0125 * AP"},
+      {"type": "state", "op": "add", "name": "despair", "amount": "1"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.1 * despair", "duration": 0.25}
+    ]},
+    {"when": "expire", "state": "despair_aura", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 325, 450] + 0.8 * AP"},
+      {"type": "state", "op": "clear", "name": "despair"}
+    ]},
+    {"when": "kill", "if": "despair_aura", "desc": "目标在持续期间死亡时光环提前爆炸", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 325, 450] + 0.8 * AP"},
+      {"type": "state", "op": "clear", "name": "despair"},
+      {"type": "state", "op": "clear", "name": "despair_aura"}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "3 秒内每 0.25 秒一跳，共 12 跳 × 每跳伤害 = 30/60/90 + 15% AP",
+    "Maximum Total Damage": "12 跳 + 结束爆炸 = 230/385/540 + 95% AP"
+   },
+   "assumptions": [
+    "冷却用当前版本的 120/100/80，百科数据是 140/115/80",
+    "只有不在任何画境中时才能施放",
+    "命中时间只算了施法前摇 0.25 秒，没算飞行时间；射程资料没给",
+    "光环在 3 秒内逐渐扩大，半径 500 当作最大半径；扩大过程未建模",
+    "Despair 每层持续 0.25 秒，离开光环后很快消失"
+   ]
+  },
+  "R2": {
+   "name": "Wash Brush", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "0"}, "cooldown": "0"},
+   "events": [
+    {"when": "cast", "if": "mood_disaster or mood_serenity or mood_torment", "do": [
+      {"type": "state", "op": "clear", "name": "mood_disaster"},
+      {"type": "state", "op": "clear", "name": "mood_serenity"},
+      {"type": "state", "op": "clear", "name": "mood_torment"}
+    ]}
+   ],
+   "assumptions": ["QR/WR/ER：只有在画境中才能施放，退出画境且不结算该画境技能的消耗和冷却；本身没有消耗和冷却（资料没给，记为 0）", "被限制施法的控制影响时也能使用，未建模"]
+  }
+ }
+}

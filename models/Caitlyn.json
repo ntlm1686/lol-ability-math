@@ -1,0 +1,111 @@
+{
+ "champion": "Caitlyn",
+ "state": {
+  "count": {"kind": "stack", "on": "self", "max": 6, "duration": null, "desc": "爆头计数。每次普攻 +1（草丛里 +2）；数到 6 表示这一下普攻就是爆头，随后清零。等价于资料说的“5 层（草丛里 4 层）后下一次普攻爆头”"},
+  "trap_headshot": {"kind": "mark", "on": "target", "duration": 1.8, "desc": "踩中陷阱的敌人：凯特琳可在 1300 距离对其打一次不耗层数的爆头"},
+  "net_headshot": {"kind": "mark", "on": "target", "duration": 1.8, "desc": "被 E 网中的敌人：同上"},
+  "trap": {"kind": "entity", "duration": null, "desc": "W 的陷阱，数值=场上陷阱数"},
+  "trap_life": {"kind": "timer", "duration": null, "desc": "单个陷阱的存在计时，数值=持续秒数（随技能等级 30–50）"},
+  "trap_revealed": {"kind": "mark", "on": "target", "duration": 3, "desc": "被陷阱暴露；同时 3 秒内不会再触发其他陷阱"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Headshot", "kind": "passive",
+   "inputs": {"in_brush": "凯特琳在草丛里（1/0）", "target_is_champion": "目标是英雄（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "not (trap_headshot or net_headshot)", "do": [
+      {"type": "state", "op": "add", "name": "count", "amount": "2 if in_brush else 1"}
+    ]},
+    {"when": "state_max", "state": "count", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "((by_level([[1, 0.6], [7, 0.9], [13, 1.2]]) if target_is_champion else by_level([[1, 1.1], [7, 1.15], [13, 1.2]])) + 1.4875 * crit) * AD"},
+      {"type": "state", "op": "clear", "name": "count"}
+    ]},
+    {"when": "attack_hit", "if": "trap_headshot or net_headshot", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "((by_level([[1, 0.6], [7, 0.9], [13, 1.2]]) if target_is_champion else by_level([[1, 1.1], [7, 1.15], [13, 1.2]])) + 1.4875 * crit) * AD"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "1300", "note": "这一发爆头的射程为 1300，不是加 1300"},
+      {"type": "state", "op": "clear", "name": "net_headshot"}
+    ]}
+   ],
+   "assumptions": ["60%/90%/120% 和 110%/115%/120% 资料只说随等级，1/7/13 级这三个分界点是我补的", "暴击加成写成 148.75% × 暴击率；资料里“(148.75% + 34%)”后面的 34% 没有解释来源，没有计入", "层数在出手时（on-attack）结算，这里放在 attack_hit", "陷阱/网给的额外爆头不消耗也不增加层数；陷阱那一发的标记由 W 的事件清除", "爆头普攻的前摇不可取消，未建模"]
+  },
+  "Q": {
+   "name": "Piltover Peacemaker", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 120, "speed": 2200, "cast_time": 0.625,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.625, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[50, 90, 130, 170, 210] + [1.25, 1.45, 1.65, 1.85, 2.05] * AD"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "([50, 90, 130, 170, 210] + [1.25, 1.45, 1.65, 1.85, 2.05] * AD) * (1 if trap_revealed else 0.6)"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "完整伤害 × 60%：30/54/78/102/126 + 75/87/99/111/123% AD"},
+   "assumptions": ["资料没给射程", "命中时间只算了 0.625 秒施法前摇，没算飞行时间", "子弹穿过第一个敌人后宽度从 120 变为 180", "被陷阱暴露的敌人始终受到完整伤害"]
+  },
+  "W": {
+   "name": "Yordle Snap Trap", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[0.5, 0.5, 0.5, 0.5, 0.5]",
+            "charges": {"max": "[3, 3, 4, 4, 5]", "recharge": "[26, 22, 18, 14, 10]"}},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "trap >= [3, 3, 4, 4, 5]", "do": [
+      {"type": "state", "op": "add", "name": "trap", "amount": "-1"},
+      {"type": "special", "desc": "陷阱数已到上限，最旧的一个被摧毁"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "trap", "at": "target_location"},
+      {"type": "state", "op": "add", "name": "trap", "amount": "1"},
+      {"type": "state", "op": "set", "name": "trap_life", "amount": "[30, 35, 40, 45, 50]"},
+      {"type": "vision", "duration": 1}
+    ]},
+    {"when": "custom", "desc": "敌方英雄踩中一个已经激活的陷阱（陷阱放下 1 秒后激活）", "if": "trap >= 1 and not trap_revealed", "do": [
+      {"type": "state", "op": "add", "name": "trap", "amount": "-1"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 3},
+      {"type": "state", "op": "set", "name": "trap_revealed"},
+      {"type": "state", "op": "set", "name": "trap_headshot"}
+    ]},
+    {"when": "attack_hit", "if": "trap_headshot", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[35, 80, 125, 170, 215] + 0.3 * bAD"},
+      {"type": "state", "op": "clear", "name": "trap_headshot"}
+    ]}
+   ],
+   "assumptions": ["充能上限按“最大陷阱数”3/3/4/4/5 理解，资料只说“最多储存到上限”", "陷阱在施法 0.25 秒结束时落地，再过 1 秒激活", "陷阱存在时间随技能等级变化，写在 trap_life 计时器的数值里（检查程序不读 duration 字段）", "被困目标 3 秒内免疫其他陷阱，和 3 秒暴露合用一个标记 trap_revealed", "同一位置的多个陷阱会同时触发，未建模"]
+  },
+  "E": {
+   "name": "90 Caliber Net", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "radius": 140, "speed": 1600, "cast_time": 0.15,
+            "cost": {"resource": "mana", "amount": "[75, 75, 75, 75, 75]"}, "cooldown": "[16, 14, 12, 10, 8]"},
+   "events": [
+    {"when": "after", "t": 0.15, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 390, "to": "目标方向的反方向"}
+    ]},
+    {"when": "hit", "t": 0.15, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 130, 180, 230, 280] + 0.8 * AP"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.5", "duration": 1},
+      {"type": "state", "op": "set", "name": "net_headshot"}
+    ]}
+   ],
+   "assumptions": ["资料没给射程", "命中时间只算了 0.15 秒施法前摇，没算网的飞行时间", "施法期间被禁锢或缚地则不会后跳，未建模"]
+  },
+  "R": {
+   "name": "Ace in the Hole", "kind": "channel", "max_rank": 3,
+   "inputs": {"canceled": "引导被取消（1/0）"},
+   "cast": {"targeting": "unit", "range": 3500, "width": 80, "speed": 3200, "cast_time": 0.375,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[90, 90, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 4},
+      {"type": "status", "kind": "revealed", "to": "self", "duration": 4},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 1.375}
+    ]},
+    {"when": "after", "t": 0.375, "if": "canceled", "do": [
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "5"}
+    ]},
+    {"when": "hit", "t": 1.375, "if": "not canceled", "do": [
+      {"type": "damage", "dtype": "physical", "to": "子弹路径上第一个被打中的敌方英雄", "amount": "([300, 475, 650] + 1.0 * bAD) * (1 + 0.5 * crit)"}
+    ]}
+   ],
+   "assumptions": ["0.375 秒施法前摇之后再引导 1 秒，合计 1.375 秒后开枪；子弹飞行时间（速度 3200）没算", "伤害加成 0%–50% 按暴击率线性计算（100% 暴击率时 +50%）", "暴露效果最长 4 秒（资料备注），引导取消或子弹命中时提前结束", "取消的时间点不固定，事件里写在引导开始时"]
+  }
+ }
+}

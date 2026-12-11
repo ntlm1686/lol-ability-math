@@ -1,0 +1,174 @@
+{
+ "champion": "Varus",
+ "state": {
+  "vengeance": {"kind": "buff", "on": "self", "duration": null, "desc": "被动的攻速/攻击力/法强加成，持续 5/7/9/11 秒（随等级）；值 1 = 击杀普通单位，2 = 参与击杀英雄"},
+  "blight": {"kind": "stack", "on": "target", "max": 3, "duration": 6, "desc": "枯萎层数"},
+  "quiver": {"kind": "flag", "on": "self", "duration": 5.5, "desc": "W 主动：下一次 Q 被强化"},
+  "q_charge": {"kind": "timer", "on": "self", "duration": 4, "desc": "Q 蓄力中"},
+  "desecrated": {"kind": "entity", "duration": 4, "desc": "E 留下的亵渎区域"},
+  "corruption": {"kind": "mark", "on": "target", "duration": 2, "desc": "R 的禁锢/感染"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Living Vengeance", "kind": "passive",
+   "inputs": {"champion_takedown": "这次是否是英雄击杀/助攻（1/0）"},
+   "events": [
+    {"when": "kill", "if": "not champion_takedown and vengeance < 2", "do": [
+      {"type": "state", "op": "set", "name": "vengeance", "amount": "1"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "by_level([[1, 0.10], [7, 0.15], [13, 0.20]])", "duration": "by_level([[1, 5], [6, 7], [11, 9], [16, 11]])"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.10 * (b_AS * 100)", "duration": "by_level([[1, 5], [6, 7], [11, 9], [16, 11]])"},
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "0.10 * (b_AS * 100)", "duration": "by_level([[1, 5], [6, 7], [11, 9], [16, 11]])"},
+      {"type": "buff", "stat": "AS_cap", "to": "self", "amount": "3.33", "duration": "by_level([[1, 5], [6, 7], [11, 9], [16, 11]])"}
+    ]},
+    {"when": "kill", "if": "champion_takedown", "do": [
+      {"type": "state", "op": "set", "name": "vengeance", "amount": "2"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "0.50", "duration": "by_level([[1, 5], [6, 7], [11, 9], [16, 11]])"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.25 * (b_AS * 100)", "duration": "by_level([[1, 5], [6, 7], [11, 9], [16, 11]])"},
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "0.25 * (b_AS * 100)", "duration": "by_level([[1, 5], [6, 7], [11, 9], [16, 11]])"},
+      {"type": "buff", "stat": "AS_cap", "to": "self", "amount": "3.33", "duration": "by_level([[1, 5], [6, 7], [11, 9], [16, 11]])"}
+    ]}
+   ],
+   "assumptions": [
+    "资料只写攻速 10%/15%/20%、持续 5/7/9/11 秒“随等级”，分界等级（1/7/13 和 1/6/11/16）是我补的",
+    "“等于 10%/25% 额外攻速的攻击力和法强”理解为：每 1% 额外攻速给 0.10/0.25 点；b_AS 是小数所以乘 100",
+    "英雄击杀的大加成优先于小加成，且只能被另一次英雄击杀刷新；小加成可被任何击杀刷新",
+    "攻速上限提高到 3.33 用 AS_cap 这个自定义属性表示（数值是新的上限而不是增量）"
+   ]
+  },
+  "Q": {
+   "name": "Piercing Arrow", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "蓄力时间（秒）", "pierce_reduction": "这支箭打到该目标前因已穿透敌人而损失的伤害比例，0~0.67"},
+   "cast": {"targeting": "direction", "range": "825 + 700 * min(charge_time / 1.25, 1)", "width": 140, "speed": 1900, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "q_charge"},
+      {"type": "cc", "kind": "slow", "to": "self", "strength": "0.2", "duration": 4},
+      {"type": "lock", "what": ["attack", "E", "R"], "duration": 4}
+    ]},
+    {"when": "recast", "if": "q_charge", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([60, 106.67, 153.33, 200, 246.67] + [0.8667, 0.9333, 1.0, 1.0667, 1.1333] * bAD) * (1 + 0.5 * min(charge_time / 1.25, 1)) * (1 - min(pierce_reduction, 0.67))"},
+      {"type": "state", "op": "clear", "name": "q_charge"}
+    ]},
+    {"when": "expire", "state": "q_charge", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "0.5 * [50, 55, 60, 65, 70]"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Physical Damage": "最小伤害 × 1.5（蓄满 1.25 秒 +50%），即 90/160/230/300/370 + 130%–170% 额外AD",
+    "Minimum Reduced Damage": "最小伤害 × (1 − 67%)，即穿透衰减到底时的未蓄力伤害",
+    "Maximum Reduced Damage": "最小伤害 × 1.5 × (1 − 67%)，即穿透衰减到底时的满蓄力伤害"
+   },
+   "assumptions": [
+    "伤害随蓄力时间在前 1.25 秒内线性从 +0% 升到 +50%",
+    "射程 825→1525：注释写前 1.25 秒每 0.25 秒 +140，正文却写“前 1.5 秒”，这里按注释在 1.25 秒内线性增长",
+    "每多穿透一个敌人减多少伤害资料没给（只给了 0%→67% 的范围），所以用输入 pierce_reduction 表示",
+    "引爆枯萎层数和 W 强化的额外伤害写在 W 里",
+    "蓄力满 4 秒未释放：技能取消并返还 50% 法力；此时冷却如何处理资料没写",
+    "蓄力期间不能普攻；W 只能在蓄力的前 0.85 秒内施放",
+    "松手后箭的飞行时间未计入"
+   ]
+  },
+  "W": {
+   "name": "Blighted Quiver", "kind": "active", "max_rank": 5,
+   "inputs": {"q_frac": "如果这次命中来自 Q：Q 的蓄力比例 0~1（蓄力时间/1.25，封顶 1）；其他技能为 0", "from_q": "这次命中是否来自 Q 的箭（1/0）", "vs_champion": "目标是英雄或史诗野怪（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[40, 40, 40, 40, 40]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[6, 12, 18, 24, 30] + 0.35 * AP"},
+      {"type": "state", "op": "add", "name": "blight", "amount": "1"}
+    ]},
+    {"when": "ability_hit", "if": "quiver and from_q", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[0.06, 0.08, 0.10, 0.12, 0.14] * (1 + 0.5 * q_frac) * t_missing_hp"},
+      {"type": "state", "op": "clear", "name": "quiver"}
+    ]},
+    {"when": "ability_hit", "if": "blight and vs_champion", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.13 * blight * (1 + 0.5 * q_frac)"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.13 * blight * (1 + 0.5 * q_frac)"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "E", "amount": "0.13 * blight * (1 + 0.5 * q_frac)"}
+    ]},
+    {"when": "ability_hit", "if": "blight", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "blight * ([0.03, 0.035, 0.04, 0.045, 0.05] + 0.015 * AP / 100) * t_max_hp * (1 + 0.5 * q_frac)"},
+      {"type": "state", "op": "clear", "name": "blight"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "quiver"}
+    ]},
+    {"when": "recast", "if": "quiver", "window": [1, 5.5], "do": [
+      {"type": "state", "op": "clear", "name": "quiver"},
+      {"type": "cooldown", "op": "set", "ability": "W", "amount": "1"}
+    ]},
+    {"when": "expire", "state": "quiver", "do": [
+      {"type": "cooldown", "op": "set", "ability": "W", "amount": "1"}
+    ]}
+   ],
+   "derived": {
+    "Bonus Magic Damage at Max Stacks": "每层伤害 × 3 层",
+    "Maximum Bonus Magic Damage per Stack": "每层伤害 × 1.5（Q 蓄满时 +50%）",
+    "Maximum Bonus Magic Damage at Max Stacks": "每层伤害 × 3 层 × 1.5",
+    "Active Maximum Magic Damage": "主动最小伤害 × 1.5（Q 蓄满时 +50%）"
+   },
+   "assumptions": [
+    "冷却缩减按“各基础技能总冷却的 13% × 层数”减少剩余冷却，用 reduce_pct 表示；只在对英雄或史诗野怪时生效",
+    "Q 引爆时伤害和冷却缩减的 +0%→50% 随蓄力线性变化",
+    "W 强化 Q 的额外伤害在 Q 的伤害之后结算；模型里它排在枯萎引爆之前只是事件顺序，不代表结算顺序",
+    "不施放 Q 时，1 秒后可手动取消 W，持续时间结束或死亡时自动取消，都只进入 1 秒冷却；如果用 Q 消耗了强化，W 进入完整冷却",
+    "对野怪每层 120 上限、主动 360 上限未建模",
+    "被禁止施法的控制中也可以施放 W 及其再次施放"
+   ]
+  },
+  "E": {
+   "name": "Hail of Arrows", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 925, "radius": 300, "cast_time": 0.2419,
+            "cost": {"resource": "mana", "amount": "[90, 90, 90, 90, 90]"}, "cooldown": "[18, 16, 14, 12, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.7419, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[60, 100, 140, 180, 220] + 1.0 * bAD"},
+      {"type": "spawn", "entity": "desecrated", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "desecrated"}
+    ]},
+    {"when": "tick", "state": "desecrated", "every": 0.25, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 0.25},
+      {"type": "status", "kind": "grievous_wounds", "to": "enemies_in_area", "duration": 0.25}
+    ]},
+    {"when": "after", "t": 1.04, "do": [
+      {"type": "special", "desc": "箭雨命中约 0.3 秒后会再引爆一次枯萎层数，这期间新叠上的层数也能被引爆"}
+    ]}
+   ],
+   "assumptions": [
+    "落地时间 = 0.2419 秒前摇 + 0.5 秒",
+    "区域内持续减速和重伤：按每 0.25 秒刷新一次、离开后残留 0.25 秒来近似（资料只说离开后减速残留 0.25 秒）",
+    "重伤的百分比资料没给"
+   ]
+  },
+  "R": {
+   "name": "Chain of Corruption", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 240, "speed": 1500, "cast_time": 0.2419,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 80, 60]"},
+   "events": [
+    {"when": "hit", "t": 0.2419, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_champion_hit", "amount": "[150, 250, 350] + 1.0 * AP"},
+      {"type": "cc", "kind": "root", "to": "first_champion_hit", "duration": 2},
+      {"type": "status", "kind": "revealed", "to": "first_champion_hit", "duration": 2},
+      {"type": "state", "op": "set", "name": "corruption"}
+    ]},
+    {"when": "tick", "state": "corruption", "every": 0.5, "window": [0, 1.5], "do": [
+      {"type": "state", "op": "add", "name": "blight", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "触须扎根后每 0.264 秒搜寻附近的敌方英雄；被盯上的人 2 秒内没离开范围就被感染，再从离未感染者最近的感染者身上继续蔓延，直到没有新目标", "do": [
+      {"type": "damage", "dtype": "magic", "to": "newly_infected_champion", "amount": "[150, 250, 350] + 1.0 * AP"},
+      {"type": "cc", "kind": "root", "to": "newly_infected_champion", "duration": 2},
+      {"type": "status", "kind": "revealed", "to": "newly_infected_champion", "duration": 2},
+      {"type": "state", "op": "set", "name": "corruption"}
+    ]}
+   ],
+   "assumptions": [
+    "射程资料没给；命中时间只算了前摇，没算触须飞行时间",
+    "“禁锢的前 1.5 秒内叠满枯萎”按每 0.5 秒 1 层、共 3 层建模，具体节奏资料没写",
+    "蔓延范围的半径资料没给",
+    "免控或有法术护盾的目标不会被感染（但仍会被搜寻），未建模"
+   ]
+  }
+ }
+}

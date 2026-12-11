@@ -1,0 +1,121 @@
+{
+ "champion": "Ryze",
+ "state": {
+  "rune": {"kind": "stack", "on": "self", "max": 2, "duration": 4, "desc": "符文层数：施放 W/E 各得 1 层，再次施放刷新"},
+  "flux": {"kind": "mark", "on": "target", "duration": 4, "desc": "E 的涌动标记，被基础技能命中时消耗"},
+  "overload_bonus": {"kind": "buff", "on": "self", "duration": null, "desc": "学了 R 之后 Q 对涌动目标的增伤比例（随 R 等级）"},
+  "portal": {"kind": "entity", "duration": 2, "desc": "R 引导中的传送门"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Arcane Mastery", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "max_mana_pct", "to": "self", "amount": "0.10 * AP / 100"}
+    ]}
+   ],
+   "assumptions": ["最大法力值按百分比提高（每 100 AP 提高 10%），写成 max_mana_pct；基础法力和额外法力分别计算的细节未建模"]
+  },
+  "Q": {
+   "name": "Overload", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1000, "width": 110, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 38, 36, 34, 32]"}, "cooldown": "[5, 5, 5, 5, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "([75, 95, 115, 135, 155] + 0.55 * AP + 0.02 * b_mana) * (1 + (max(overload_bonus, 0.25) if flux else 0))"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "flux", "do": [
+      {"type": "damage", "dtype": "magic", "to": "nearby_flux_enemies", "amount": "([75, 95, 115, 135, 155] + 0.55 * AP + 0.02 * b_mana) * (1 + max(overload_bonus, 0.25))"},
+      {"type": "state", "op": "clear", "name": "flux"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "rune >= 2", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.28, 0.32, 0.36, 0.40, 0.44]", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "clear", "name": "rune"}
+    ]}
+   ],
+   "assumptions": [
+    "被动部分（施放 W/E 重置 Q 冷却并获得 1 层符文）写在 W、E 的 cast 事件里",
+    "对涌动目标的增伤为 25%/50%/75%/100%，对应 R 等级 0/1/2/3：未学 R 时的 25% 写在这里，其余来自 R 的被动（overload_bonus）",
+    "符文层数在施放时就被消耗，这里和命中写在同一时刻；命中时间只算了施法前摇，没算飞行时间",
+    "扩散到周围带涌动标记的敌人时，是否也消耗它们的标记资料没明说，这里只清了主目标的"
+   ]
+  },
+  "W": {
+   "name": "Rune Prison", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 550, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[11, 10.5, 10, 9.5, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"},
+      {"type": "state", "op": "add", "name": "rune", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 90, 120, 150, 180] + 0.7 * AP + 0.04 * b_mana"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not flux", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.5", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "flux", "do": [
+      {"type": "cc", "kind": "root", "to": "target", "duration": 1.5},
+      {"type": "state", "op": "clear", "name": "flux"}
+    ]}
+   ],
+   "assumptions": ["禁锢时长沿用减速的 1.5 秒，资料只写“改为禁锢”", "前摇期间目标失效则取消且不进冷却，未建模"]
+  },
+  "E": {
+   "name": "Spell Flux", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 550, "radius": 350, "speed": 4000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 50, 60, 70, 80]"}, "cooldown": "[3.5, 3.25, 3, 2.75, 2.5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"},
+      {"type": "state", "op": "add", "name": "rune", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "flux", "do": [
+      {"type": "special", "desc": "目标已有涌动标记时，法球扩散得更远（范围数值资料没给）"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 90, 120, 150, 180] + 0.5 * AP + 0.02 * b_mana"},
+      {"type": "state", "op": "set", "name": "flux"},
+      {"type": "special", "desc": "目标周围 350 码内的敌人也被打上涌动标记（只标记，不受伤害）"}
+    ]}
+   ],
+   "assumptions": [
+    "法力消耗用当前版本的 40/50/60/70/80，百科旧数据是 35/45/55/65/75",
+    "资料的速度 4000 / 1500 取 4000（1500 应为扩散弹的速度）",
+    "对已带标记的目标再次施放会触发旧标记并施加新标记，等效于刷新",
+    "周围敌人只被标记不受伤害，是按资料原文“也被标记”理解的"
+   ]
+  },
+  "R": {
+   "name": "Realm Warp", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 3000, "radius": 465, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[180, 160, 140]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "state", "op": "set", "name": "overload_bonus", "amount": "[0.50, 0.75, 1.00]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "portal", "at": "self_position"},
+      {"type": "state", "op": "set", "name": "portal"},
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "expire", "state": "portal", "do": [
+      {"type": "move", "kind": "blink", "who": "self_and_allies_in_area", "to": "target_location"},
+      {"type": "cc", "kind": "root", "to": "self_and_allies_in_area", "duration": 0.75},
+      {"type": "cc", "kind": "disarm", "to": "self_and_allies_in_area", "duration": 0.75},
+      {"type": "cc", "kind": "silence", "to": "self_and_allies_in_area", "duration": 0.75},
+      {"type": "status", "kind": "untargetable", "to": "self_and_allies_in_area", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": [
+    "引导 2 秒，期间瑞兹可以行动，被打断则传送门取消（未写成事件）",
+    "资料的距离 3000 / 1000 取 3000；半径 250 : 350 : 465 / 515 是判定哪些单位被传送的多个圈，这里取外圈 465",
+    "目标点视野的持续时间按引导的 2 秒",
+    "被动用 overload_bonus 状态保存 50%/75%/100% 的增伤比例，供 Q 使用"
+   ]
+  }
+ }
+}

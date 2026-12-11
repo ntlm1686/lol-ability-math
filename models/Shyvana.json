@@ -1,0 +1,159 @@
+{
+ "champion": "Shyvana",
+ "state": {
+  "twin_bite": {"kind": "flag", "on": "self", "duration": 6, "desc": "Q 强化的下一次普攻"},
+  "twin_second": {"kind": "timer", "on": "target", "duration": 0.25, "desc": "Q 第二击的 0.25 秒延迟"},
+  "twin_bite_as": {"kind": "stack", "on": "self", "max": 2, "duration": 5, "desc": "Q 强化普攻之后享受攻速加成的剩余普攻次数"},
+  "burnout": {"kind": "buff", "on": "self", "duration": 3, "desc": "W 的烈焰环绕"},
+  "burnout_ext": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "本次 W 已被普攻延长的次数"},
+  "flame_mark": {"kind": "mark", "on": "target", "duration": 5, "desc": "E 的标记"},
+  "scorched": {"kind": "entity", "duration": 4, "desc": "龙形态 E 留下的灼烧地面"},
+  "dragon_form": {"kind": "buff", "on": "self", "duration": null, "desc": "龙形态，怒气耗尽时结束"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Fury of the Dragonborn", "kind": "passive",
+   "inputs": {"dragons_slain": "己方击杀的元素亚龙和远古巨龙总数"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "5 + 5 * dragons_slain"},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "5 + 5 * dragons_slain"},
+      {"type": "buff", "stat": "damage_to_dragons_pct", "to": "self", "amount": "0.2"}
+    ]}
+   ],
+   "assumptions": ["对龙类增伤 20% 不影响真实伤害，未建模"]
+  },
+  "Q": {
+   "name": "Twin Bite", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "radius": 325, "angle": 180, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "twin_bite"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "duration": 6}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "0.5"}
+    ]},
+    {"when": "attack_hit", "if": "twin_bite_as", "do": [
+      {"type": "state", "op": "add", "name": "twin_bite_as", "amount": "-1"}
+    ]},
+    {"when": "attack_hit", "if": "twin_bite and dragon_form", "do": [
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "1.0 * AD + 0.5 * AP"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "[0.20, 0.40, 0.60, 0.80, 1.00] * AD + 0.25 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "twin_bite", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.5 * AP"},
+      {"type": "state", "op": "clear", "name": "twin_bite"},
+      {"type": "state", "op": "set", "name": "twin_second"},
+      {"type": "state", "op": "set", "name": "twin_bite_as", "amount": "2"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.50, 0.55, 0.60, 0.65, 0.70]", "duration": 5}
+    ]},
+    {"when": "expire", "state": "twin_second", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[0.20, 0.40, 0.60, 0.80, 1.00] * AD + 0.25 * AP"},
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "0.5"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 10/9/8/7/6，百科写的是 8/7.5/7/6.5/6",
+    "强化普攻总伤害是 100% AD + 50% AP，其中 100% AD 就是普攻本身，所以对主目标只写额外的 50% AP",
+    "第二击带攻击特效、会触发 on-attack 效果，所以它也让 Q 冷却再减 0.5 秒；第一击暴击时第二击可暴击 (175% + 40%)，暴击未建模",
+    "龙形态：普攻变为前方锥形范围伤害，第二击同时作用于主目标周围的敌人；对其他敌人（others_hit）写了完整的两段伤害，但主目标的第二击仍按 0.25 秒延迟处理，实际龙形态下两段同时结算",
+    "资料给了半径 325 / 250 和角度 180°，没说明各自对应什么，这里取 325；龙形态强化普攻前摇不可取消未建模",
+    "攻速加成只给接下来的两次普攻，用 twin_bite_as 计数，但 AS 增益本身只按 5 秒到期处理"
+   ]
+  },
+  "W": {
+   "name": "Burnout", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 162.5, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[13, 12.25, 11.5, 10.75, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "burnout"},
+      {"type": "state", "op": "clear", "name": "burnout_ext"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.30, 0.35, 0.40, 0.45, 0.50] + 0.1 * AP / 100", "duration": 3}
+    ]},
+    {"when": "tick", "state": "burnout", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[10, 15, 20, 25, 30] + 0.1 * bAD"},
+      {"type": "buff", "stat": "MS_decay", "to": "self", "amount": "-[0.045, 0.0525, 0.06, 0.0675, 0.075]"}
+    ]},
+    {"when": "attack_hit", "if": "burnout", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[5, 7, 9, 11, 13] + 0.05 * bAD"}
+    ]},
+    {"when": "attack_hit", "if": "burnout and burnout_ext < 4", "do": [
+      {"type": "state", "op": "add", "name": "burnout_ext", "amount": "1"},
+      {"type": "special", "desc": "W 的持续时间延长 1 秒（每次施放最多 4 次，共 4 秒）"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 13/12.25/11.5/10.75/10，百科写的是固定 12 秒",
+    "移速加成会衰减，资料只给了衰减量 4.5/5.25/6/6.75/7.5% 没给间隔；这里假设每 0.5 秒（与伤害同步）减少这么多，用 MS_decay 表示",
+    "资料给了半径 162.5 / 350 / 365 / 380 但没说明对应关系；这里把 162.5 当作人形态半径，龙形态半径随 R 等级增大（推测为 350/365/380），未写入事件",
+    "普攻附带的魔法伤害作用于周围敌人，可被闪避未建模"
+   ]
+  },
+  "E": {
+   "name": "Flame Breath", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 925, "width": 120, "radius": 345, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not dragon_form", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[85, 125, 165, 205, 245] + 0.5 * bAD + 0.7 * AP"},
+      {"type": "state", "op": "set", "name": "flame_mark"}
+    ]},
+    {"when": "hit", "t": 0.3333, "if": "dragon_form", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "per_level([75, 78.529412, 82.058824, 85.588235, 89.117647, 92.647059, 96.176471, 99.705882, 103.235294, 106.764706, 110.294118, 113.823529, 117.352941, 120.882353, 124.411765, 127.941176, 131.470588, 135]) + [85, 125, 165, 205, 245] + 1.0 * bAD + 0.9 * AP"},
+      {"type": "state", "op": "set", "name": "flame_mark"},
+      {"type": "spawn", "entity": "scorched", "at": "爆炸位置（首个命中的英雄或目标地点）"},
+      {"type": "state", "op": "set", "name": "scorched"}
+    ]},
+    {"when": "tick", "state": "scorched", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "lerp_level(20, 50) + 0.075 * bAD + 0.1 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "flame_mark", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(0.03 + 0.01 * bAD / 100) * t_max_hp"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算施法前摇，没算火球飞行时间；资料给了两个前摇 0.25 / 0.3333 和两个速度 1600 / 1575，推测后者是龙形态",
+    "radius 345 推测为龙形态爆炸/灼烧地面的半径，width 120 为火球宽度，资料没说明",
+    "龙形态爆炸的固定伤害资料给的是 1–18 级逐级数值（75→135），用 per_level 原样写入",
+    "灼烧地面每跳 20→50 按 1–18 级线性插值；地面内的敌人会被标记一次",
+    "人形态火球打到敌方英雄就停下；标记普攻对野怪的上限 150 未建模；附带伤害可被闪避未建模"
+   ]
+  },
+  "R": {
+   "name": "Dragon's Descent", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 850, "cast_time": 0.25,
+            "cost": {"resource": "fury", "amount": "[0, 0, 0]"}, "cooldown": "[0, 0, 0]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "resource", "op": "restore", "resource": "fury", "amount": "[1, 1.5, 2]", "every": 1, "condition": "存活且处于人形态时每秒"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "resource", "op": "restore", "resource": "fury", "amount": "2"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "displacement_immune", "to": "self"},
+      {"type": "state", "op": "set", "name": "dragon_form"},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "[150, 250, 350]"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "[50, 65, 80]"},
+      {"type": "buff", "stat": "size", "to": "self", "amount": "[0, 0.085, 0.16]"},
+      {"type": "special", "desc": "龙形态期间持续消耗怒气（资料的消耗栏只写了 2.5，没说明间隔），怒气耗尽时变回人形态并失去上述加成"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[150, 250, 350] + 1.0 * AP"},
+      {"type": "move", "kind": "pull", "who": "enemies_hit", "to": "被希瓦娜带着一起移动到落点"}
+    ]}
+   ],
+   "assumptions": [
+    "没有冷却也没有消耗（当前版本数据均为 0）：需要攒满 100 怒气才能施放，这个条件未写进表达式",
+    "学习 R 时立即获得 100 怒气，未建模",
+    "冲刺耗时资料未给，伤害按施法前摇 0.25 秒结束时结算；免疫位移从施法前摇开始",
+    "龙形态下 Q/W/E 的额外效果写在各自技能里，用 dragon_form 状态判断"
+   ]
+  }
+ }
+}

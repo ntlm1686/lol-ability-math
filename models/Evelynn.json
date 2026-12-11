@@ -1,0 +1,171 @@
+{
+ "champion": "Evelynn",
+ "state": {
+  "demon_shade": {"kind": "buff", "on": "self", "duration": null, "desc": "恶魔魅影状态"},
+  "shade_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "恶魔魅影被打断后的固定冷却；数值=秒数（4 / 1.25 / 1.5）"},
+  "hate_mark": {"kind": "stack", "on": "target", "max": 3, "duration": 4, "desc": "Q 的标记，剩余可触发附加伤害的次数"},
+  "q_recasts": {"kind": "stack", "on": "self", "max": 3, "duration": null, "desc": "Q 剩余的免费再次施放次数，Q 冷却转好时清空"},
+  "allure": {"kind": "mark", "on": "target", "duration": 5, "desc": "W 的诅咒"},
+  "allure_disable": {"kind": "timer", "on": "target", "duration": null, "desc": "W 魅惑；数值=魅惑秒数，随技能等级"},
+  "whiplash_empowered": {"kind": "flag", "on": "self", "duration": null, "desc": "进入恶魔魅影后，下一次 E 被强化"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Demon Shade", "kind": "passive",
+   "inputs": {"from_champion_or_turret": "伤害来自英雄或防御塔"},
+   "events": [
+    {"when": "custom", "desc": "连续 4 秒没有做会打破潜行的动作，且 shade_cd 已结束", "if": "not shade_cd", "do": [
+      {"type": "state", "op": "set", "name": "demon_shade"},
+      {"type": "cooldown", "op": "reset", "ability": "E", "amount": "0"},
+      {"type": "state", "op": "set", "name": "whiplash_empowered"}
+    ]},
+    {"when": "custom", "desc": "同上：进入恶魔魅影时，6 级以后还获得伪装", "if": "not shade_cd and level >= 6", "do": [
+      {"type": "status", "kind": "camouflage", "to": "self", "duration": null}
+    ]},
+    {"when": "tick", "state": "demon_shade", "every": 1, "if": "cur_hp < lerp_level(250, 590) + 2.5 * AP", "do": [
+      {"type": "heal", "to": "self", "amount": "lerp_level(15, 150)"}
+    ]},
+    {"when": "custom", "desc": "开始普攻前摇或开始施放技能（W 不算，R 另算）", "do": [
+      {"type": "state", "op": "clear", "name": "demon_shade"},
+      {"type": "state", "op": "set", "name": "shade_cd", "amount": "4"}
+    ]},
+    {"when": "damage_taken", "if": "from_champion_or_turret", "do": [
+      {"type": "state", "op": "clear", "name": "demon_shade"},
+      {"type": "state", "op": "set", "name": "shade_cd", "amount": "1.5"}
+    ]}
+   ],
+   "assumptions": ["250→590 和 15→150 按 1–18 级线性插值", "shade_cd 的时长因打断方式不同而不同，写在 set 的 amount 里（普攻/技能 4 秒，R 1.25 秒，受伤 1.5 秒）", "重生时也有 1.5 秒冷却；回城时也能进入魅影", "进入魅影重置 E 冷却并强化下一次 E，这是 E 的资料里写的，放在这里触发"]
+  },
+  "Q": {
+   "name": "Hate Spike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 800, "width": 120, "speed": 2400, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[4, 4, 4, 4, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[25, 30, 35, 40, 45] + 0.25 * AP"},
+      {"type": "state", "op": "set", "name": "hate_mark", "amount": "3"},
+      {"type": "state", "op": "set", "name": "q_recasts", "amount": "3"}
+    ]},
+    {"when": "attack_hit", "if": "hate_mark", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[15, 25, 35, 45, 55] + 0.25 * AP"},
+      {"type": "state", "op": "add", "name": "hate_mark", "amount": "-1"}
+    ]},
+    {"when": "ability_hit", "if": "hate_mark", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[15, 25, 35, 45, 55] + 0.25 * AP"},
+      {"type": "state", "op": "add", "name": "hate_mark", "amount": "-1"}
+    ]},
+    {"when": "recast", "if": "q_recasts", "window": [0, 4], "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[25, 30, 35, 40, 45] + 0.25 * AP"},
+      {"type": "state", "op": "add", "name": "q_recasts", "amount": "-1"}
+    ]}
+   ],
+   "derived": {"Total Bonus Damage": "单次附加伤害 × 3 次，即 45/75/105/135/165 + 75% AP", "Maximum Magic Damage": "再次施放的尖刺伤害 × 3 次，即 75/90/105/120/135 + 75% AP", "Total Magic Damage": "飞镖 1 次 + 尖刺 3 次 + 附加伤害 3 次，即 145/195/245/295/345 + 175% AP"},
+   "assumptions": ["标记的 3 次附加伤害在 4 秒内有效；每次触发后是否刷新 4 秒资料没说", "再次施放免费，必须在 Q 冷却转好之前用（window 的 4 秒是未算技能急速的冷却），且附近要有可见敌人", "再次施放朝最近的可见敌人放一排尖刺（射程 680、宽 180 是我对资料第二组数值的理解），优先级：普攻目标 > 最近英雄 > 最近非英雄", "飞镖命中时间只算施法前摇"]
+  },
+  "W": {
+   "name": "Allure", "kind": "active", "max_rank": 5,
+   "inputs": {"curse_time": "诅咒已经挂在目标身上的秒数", "target_is_monster": "目标是野怪"},
+   "cast": {"targeting": "unit", "range": "[1200, 1300, 1400, 1500, 1600]", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[15, 14, 13, 12, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "allure"}
+    ]},
+    {"when": "attack_hit", "if": "allure and curse_time < 2.5", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.45", "duration": 0.75},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[60, 70, 80, 90, 100]"},
+      {"type": "state", "op": "clear", "name": "allure"}
+    ]},
+    {"when": "ability_hit", "if": "allure and curse_time < 2.5", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.45", "duration": 0.75},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[60, 70, 80, 90, 100]"},
+      {"type": "state", "op": "clear", "name": "allure"}
+    ]},
+    {"when": "attack_hit", "if": "allure and curse_time >= 2.5 and not target_is_monster", "do": [
+      {"type": "cc", "kind": "charm", "to": "target", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.45", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "state", "op": "set", "name": "allure_disable", "amount": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "-[0.35, 0.375, 0.40, 0.425, 0.45] * t_MR", "duration": 4},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[60, 70, 80, 90, 100]"},
+      {"type": "state", "op": "clear", "name": "allure"}
+    ]},
+    {"when": "ability_hit", "if": "allure and curse_time >= 2.5 and not target_is_monster", "do": [
+      {"type": "cc", "kind": "charm", "to": "target", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.45", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "state", "op": "set", "name": "allure_disable", "amount": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "-[0.35, 0.375, 0.40, 0.425, 0.45] * t_MR", "duration": 4},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[60, 70, 80, 90, 100]"},
+      {"type": "state", "op": "clear", "name": "allure"}
+    ]},
+    {"when": "attack_hit", "if": "allure and curse_time >= 2.5 and target_is_monster", "do": [
+      {"type": "cc", "kind": "charm", "to": "target", "duration": "[1.25, 1.5, 1.75, 2, 2.25] + 2"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.45", "duration": "[1.25, 1.5, 1.75, 2, 2.25] + 2"},
+      {"type": "state", "op": "set", "name": "allure_disable", "amount": "[1.25, 1.5, 1.75, 2, 2.25] + 2"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[250, 300, 350, 400, 450] + 0.6 * AP"},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[60, 70, 80, 90, 100]"},
+      {"type": "state", "op": "clear", "name": "allure"}
+    ]},
+    {"when": "ability_hit", "if": "allure and curse_time >= 2.5 and target_is_monster", "do": [
+      {"type": "cc", "kind": "charm", "to": "target", "duration": "[1.25, 1.5, 1.75, 2, 2.25] + 2"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.45", "duration": "[1.25, 1.5, 1.75, 2, 2.25] + 2"},
+      {"type": "state", "op": "set", "name": "allure_disable", "amount": "[1.25, 1.5, 1.75, 2, 2.25] + 2"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[250, 300, 350, 400, 450] + 0.6 * AP"},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[60, 70, 80, 90, 100]"},
+      {"type": "state", "op": "clear", "name": "allure"}
+    ]}
+   ],
+   "derived": {"Monster Disable Duration": "英雄魅惑时长 + 2 秒（资料原文：对野怪魅惑延长 2 秒），即 3.25/3.5/3.75/4/4.25"},
+   "assumptions": ["只能对敌方英雄和中型/大型野怪施放", "魅惑时长随技能等级变化，除了写在 cc 的 duration 里，也写进计时器 allure_disable 的 amount（数值=秒数）", "魔抗削减按目标当前魔抗的百分比计算，并作用于触发它的那次攻击或技能", "施放 W 不会打破恶魔魅影", "诅咒无法被法术护盾挡住；触发它的技能被护盾挡掉时诅咒保留，未建模"]
+  },
+  "E": {
+   "name": "Whiplash", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 210, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not whiplash_empowered", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 90, 120, 150, 180] + (0.03 + 0.015 * AP / 100) * t_max_hp"},
+      {"type": "special", "desc": "这次伤害附带攻击特效（on-hit）"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["按最大生命计算的那部分伤害对野怪最低 25、最高 450，未建模", "进入恶魔魅影会重置本技能冷却并强化下一次施放（见被动和 E2）"]
+  },
+  "E2": {
+   "name": "Empowered Whiplash", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "cast", "if": "whiplash_empowered", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"}
+    ]},
+    {"when": "hit", "if": "whiplash_empowered", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 120, 160, 200, 240] + (0.04 + 0.025 * AP / 100) * t_max_hp"},
+      {"type": "special", "desc": "只有主目标受到的这次伤害附带攻击特效（on-hit）"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_on_path", "amount": "[80, 120, 160, 200, 240] + (0.04 + 0.025 * AP / 100) * t_max_hp"},
+      {"type": "state", "op": "clear", "name": "whiplash_empowered"}
+    ]}
+   ],
+   "assumptions": ["强化版和普通 E 共用冷却和消耗，资料在这一栏没单独给数值，也没给施法距离和施法时间（这里沿用普通 E 的 0.25 秒）", "伤害在冲刺到达目标时结算，冲刺用时资料没给，所以 hit 事件没写 t", "是否同样获得 2 秒移速加成资料没写，这里没加", "会一直追踪目标直到抵达"]
+  },
+  "R": {
+   "name": "Last Caress", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "radius": 500, "angle": 180, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.85},
+      {"type": "state", "op": "clear", "name": "demon_shade"},
+      {"type": "state", "op": "set", "name": "shade_cd", "amount": "1.25"}
+    ]},
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "([125, 250, 375] + 0.75 * AP) * (2.4 if t_hp_pct < 0.3 else 1)"}
+    ]},
+    {"when": "after", "t": 0.85, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "distance": 700, "to": "施法方向的反方向"}
+    ]}
+   ],
+   "derived": {"Empowered Damage": "基础伤害 × 240%（目标生命低于 30% 时），即 300/600/900 + 180% AP"},
+   "assumptions": ["“0.5 秒后闪现”按伤害结算（施法时间 0.35 秒结束）之后再过 0.5 秒理解，所以不可选中共 0.85 秒", "施法期间不能普攻、移动、放技能"]
+  }
+ }
+}

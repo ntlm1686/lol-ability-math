@@ -1,0 +1,116 @@
+{
+ "champion": "Xerath",
+ "state": {
+  "mana_surge_cd": {"kind": "timer", "on": "self", "duration": 16, "desc": "被动的冷却（百科写 16 秒），冷却期间普攻不回蓝"},
+  "q_charge": {"kind": "flag", "on": "self", "duration": 3, "desc": "Q 正在蓄力（最多 3 秒）"},
+  "rite": {"kind": "buff", "on": "self", "duration": 10, "desc": "R 引导中（最多 10 秒）"},
+  "barrages": {"kind": "stack", "on": "self", "max": 6, "duration": null, "desc": "R 剩余可发射的奥术弹幕次数（上限随等级 4/5/6）"},
+  "arcane_perfection": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "R 引导期间命中英雄获得的层数（上限随等级 3/4/5），每层提高后续弹幕伤害"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Mana Surge", "kind": "passive",
+   "inputs": {"target_is_champion": "这次普攻的目标是否是敌方英雄（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "not mana_surge_cd and mana + lerp_level(30, 195) * (2 if target_is_champion else 1) <= max_mana", "do": [
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "lerp_level(30, 195) * (2 if target_is_champion else 1)"},
+      {"type": "state", "op": "set", "name": "mana_surge_cd"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "3.5"}
+    ]}
+   ],
+   "assumptions": ["30→195 的回蓝量按 1–18 级线性插值，资料没给具体曲线", "资料只说“回蓝后会超过最大法力值时不触发”，这里写成 当前法力+回复量 ≤ 最大法力 才触发", "对建筑也能触发、被格挡仍触发等细节未建模"]
+  },
+  "Q": {
+   "name": "Arcanopulse", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "已经蓄力的秒数（0–3）"},
+   "cast": {"targeting": "direction", "width": 145, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110, 120]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "q_charge"},
+      {"type": "cc", "kind": "slow", "to": "self", "strength": "0.4 * min(charge_time / 1.5, 1)", "duration": 3},
+      {"type": "lock", "what": ["attack", "W", "E", "R"], "duration": 3}
+    ]},
+    {"when": "recast", "if": "q_charge", "do": [
+      {"type": "state", "op": "clear", "name": "q_charge"},
+      {"type": "lock", "what": ["all"], "duration": 0.528}
+    ]},
+    {"when": "hit", "t": 0.528, "desc": "从再次施放（松开）起算 0.528 秒后光束打出", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[75, 115, 155, 195, 235] + 0.9 * AP"}
+    ]},
+    {"when": "expire", "state": "q_charge", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[40, 45, 50, 55, 60]"}
+    ]}
+   ],
+   "assumptions": ["资料没有给出最小/最大射程的数值，只说射程在蓄力的前 1.5–1.75 秒内增长，所以没写 range", "自身减速 0%→40% 按蓄力时间在 1.5 秒内线性增长是我补的；实际起始有 0–0.25 秒的随机延迟", "蓄力被打断时同样取消并返还一半法力，这里只写了蓄力时间耗尽的情况", "蓄力期间的锁定只持续到松开为止，这里写成最长 3 秒", "hit 的 0.528 秒是从再次施放算起，不是从第一次施放算起"]
+  },
+  "W": {
+   "name": "Eye of Destruction", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 1000, "radius": 275, "inner_radius": 125, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110, 120]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.528, "do": [
+      {"type": "vision", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_ring", "amount": "[50, 85, 120, 155, 190] + 0.65 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_ring", "strength": "0.25", "duration": 2.5},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_inner", "amount": "1.667 * ([50, 85, 120, 155, 190] + 0.65 * AP)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_inner", "strength": "[0.60, 0.65, 0.70, 0.75, 0.80]", "duration": 2.5, "decays_to": 0.25}
+    ]}
+   ],
+   "derived": {"Increased Damage": "外圈伤害 × 1.667（中心多 66.7%），即 83.35/141.695/200.04/258.385/316.73 + 108.355% AP"},
+   "assumptions": ["资料给了三个半径 275/125/250，这里取 275 为整体半径、125 为中心半径，250 的含义资料没说明", "0.528 秒按从施法开始算起（包含 0.25 秒施法前摇），资料没有明确", "视野“短暂”持续多久资料没给", "中心减速在 2.5 秒内衰减到 25% 的曲线未建模"]
+  },
+  "E": {
+   "name": "Shocking Orb", "kind": "active", "max_rank": 5,
+   "inputs": {"travel_frac": "法球命中前飞行的距离占最大距离的比例（0–1）"},
+   "cast": {"targeting": "direction", "width": 120, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[13, 12.5, 12, 11.5, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[70, 100, 130, 160, 190] + 0.45 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": "0.75 + 1.5 * travel_frac"}
+    ]}
+   ],
+   "assumptions": ["眩晕 0.75→2.25 秒按飞行距离线性增长是我补的，资料只说“取决于飞行距离”", "资料没给射程数值", "命中时间只算了施法前摇 0.25 秒，没算飞行时间"]
+  },
+  "R": {
+   "name": "Rite of the Arcane", "kind": "channel", "max_rank": 3,
+   "inputs": {"champions_hit": "这一发弹幕打中的敌方英雄数", "dist_nearest_enemy": "弹幕落点到最近敌人的距离"},
+   "cast": {"targeting": "location", "range": 5000, "radius": 200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 115, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "rite"},
+      {"type": "state", "op": "set", "name": "barrages", "amount": "[4, 5, 6]"},
+      {"type": "state", "op": "clear", "name": "arcane_perfection"},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E"], "duration": 10}
+    ]},
+    {"when": "recast", "if": "rite and barrages >= 1", "window": [0.5, 10], "do": [
+      {"type": "state", "op": "add", "name": "barrages", "amount": "-1"},
+      {"type": "cooldown", "op": "set", "ability": "R 的再次施放", "amount": "0.5"}
+    ]},
+    {"when": "hit", "t": 0.627, "desc": "每次再次施放后 0.627 秒弹幕落地", "do": [
+      {"type": "vision", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[170, 220, 270] + 0.45 * AP + arcane_perfection * ([20, 25, 30] + 0.05 * AP)"}
+    ]},
+    {"when": "hit", "t": 0.627, "if": "champions_hit >= 1 and arcane_perfection < [3, 4, 5]", "desc": "先结算伤害再加层，所以这一层不会加到给它层数的那一发上", "do": [
+      {"type": "state", "op": "add", "name": "arcane_perfection", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.627, "if": "dist_nearest_enemy <= [175, 200, 225]", "do": [
+      {"type": "status", "kind": "revealed", "to": "self", "duration": null}
+    ]},
+    {"when": "expire", "state": "rite", "if": "barrages >= [4, 5, 6]", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "R", "amount": "0.5"}
+    ]},
+    {"when": "expire", "state": "rite", "do": [
+      {"type": "state", "op": "clear", "name": "barrages"},
+      {"type": "state", "op": "clear", "name": "arcane_perfection"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "每发基础伤害 × 发数：170×4 / 220×5 / 270×6 = 680/1100/1620，AP 系数 45% × 4/5/6 = 180/225/270%（不含层数加成）"},
+   "assumptions": ["暴露自己、落点视野的持续时间资料没给", "引导期间具体禁用哪些操作的表格在资料里被截断，这里按不能移动/普攻/放其他技能处理；前 1 秒不能用移动取消", "用完全部弹幕或手动取消会提前结束引导，这里只写了时间耗尽", "hit 的 0.627 秒是从每次再次施放算起"]
+  }
+ }
+}

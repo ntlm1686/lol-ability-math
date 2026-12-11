@@ -1,0 +1,148 @@
+{
+ "champion": "Teemo",
+ "state": {
+  "guerrilla": {"kind": "buff", "on": "self", "duration": null, "desc": "被动的隐形状态"},
+  "element_of_surprise": {"kind": "buff", "on": "self", "duration": 5, "desc": "破隐后的攻速加成，重复触发只刷新"},
+  "recently_hit": {"kind": "timer", "on": "self", "duration": 5, "desc": "5 秒内受到过敌方英雄或防御塔的伤害"},
+  "move_quick": {"kind": "buff", "on": "self", "duration": 3, "desc": "W 主动的加倍移速，期间不会被打掉"},
+  "toxic": {"kind": "mark", "on": "target", "duration": 4, "desc": "E 的中毒，再次命中刷新"},
+  "shroom_poison": {"kind": "mark", "on": "target", "duration": 4, "desc": "R 蘑菇的中毒，再踩刷新"},
+  "mushroom": {"kind": "entity", "duration": 300, "desc": "毒蘑菇，最多存在 5 分钟，6 点生命"},
+  "trap_stock": {"kind": "timer", "on": "self", "duration": null, "desc": "R 学会后一直存在的充能计时"},
+  "trap_charges": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "R 的蘑菇充能，上限 3/4/5"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Guerrilla Warfare", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "连续 1.5 秒没有移动、受伤、做出破隐动作、引导或处于凝滞（在草丛里则移动也算）", "do": [
+      {"type": "state", "op": "set", "name": "guerrilla"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": null}
+    ]},
+    {"when": "custom", "desc": "隐形被打破（移动出原地、攻击、施法、被位移等；草丛内移动不算）", "if": "guerrilla", "do": [
+      {"type": "state", "op": "clear", "name": "guerrilla"},
+      {"type": "state", "op": "set", "name": "element_of_surprise"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "by_level([[1, 0.20], [5, 0.40], [10, 0.60], [15, 0.80]])", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "资料只写 20%/40%/60%/80% 随等级变化，1/5/10/15 级这四个分界点是我补的",
+    "进入和打破隐形没有对应的触发器，用 custom 表示",
+    "施放 W 不会打断被动（资料写在 W 里）；魅惑/恐惧/嘲讽会强制破隐，草丛里只有嘲讽会"
+   ]
+  },
+  "Q": {
+   "name": "Blinding Dart", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 680, "speed": 2500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 125, 170, 215, 260] + 0.7 * AP"},
+      {"type": "cc", "kind": "blind", "to": "target", "duration": "[2, 2.25, 2.5, 2.75, 3]"}
+    ]}
+   ],
+   "derived": {
+    "Blind Duration": "不是推导值：2/2.25/2.5/2.75/3 已原样写在致盲效果的 duration 表达式里，校验器不读取 duration 字段，所以登记在这里",
+    "Increased Blind Duration": "对小兵和野怪致盲时间翻倍：duration × 2 = 4/4.5/5/5.5/6"
+   },
+   "assumptions": [
+    "命中时间只算施法前摇 0.25 秒，没算飞镖飞行时间（速度 2500）",
+    "对小兵和野怪的双倍致盲未写成事件"
+   ]
+  },
+  "W": {
+   "name": "Move Quick", "kind": "active", "max_rank": 5,
+   "inputs": {"from_champion_or_turret": "伤害来自敌方英雄或防御塔"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[14, 14, 14, 14, 14]"},
+   "events": [
+    {"when": "always", "if": "not recently_hit and not move_quick", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.12, 0.16, 0.20, 0.24, 0.28]"}
+    ]},
+    {"when": "damage_taken", "if": "from_champion_or_turret", "do": [
+      {"type": "state", "op": "set", "name": "recently_hit"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "move_quick"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.24, 0.32, 0.40, 0.48, 0.56]", "duration": 3}
+    ]}
+   ],
+   "assumptions": [
+    "主动期间的 24%–56% 是总移速加成（被动的两倍），不与被动叠加；即使被动刚被打掉也能获得",
+    "主动结束时如果期间受过伤害，被动不会立刻恢复（由 recently_hit 计时表示）"
+   ]
+  },
+  "E": {
+   "name": "Toxic Shot", "kind": "passive", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是野怪"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([9, 23, 37, 51, 65] + 0.3 * AP) * (1.45 if target_is_monster else 1)"},
+      {"type": "state", "op": "set", "name": "toxic"}
+    ]},
+    {"when": "tick", "state": "toxic", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([6, 12, 18, 24, 30] + 0.1 * AP) * (1.45 if target_is_monster else 1)", "no_proc": true}
+    ]}
+   ],
+   "derived": {
+    "Total Poison Damage": "4 秒共 4 跳：每跳伤害 × 4 = 24–120 + 40% 法强",
+    "Monster Damage On-Hit": "命中伤害 × 145%",
+    "Monster Damage per Tick": "每跳伤害 × 145%",
+    "Total Monster Poison Damage": "每跳伤害 × 145% × 4"
+   },
+   "assumptions": [
+    "这是纯被动技能，没有施放信息",
+    "中毒每秒一跳、4 秒共 4 跳，第一跳在命中后 1 秒；再次命中只刷新持续时间",
+    "对建筑和守卫无效，未建模"
+   ]
+  },
+  "R": {
+   "name": "Noxious Trap", "kind": "active", "max_rank": 3,
+   "inputs": {"cast_distance": "这次投掷的距离", "lands_on_mushroom": "落点已有一个蘑菇"},
+   "cast": {"targeting": "location", "range": "[600, 750, 900]", "radius": 450, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[75, 55, 35]"}, "cooldown": "[0.25, 0.25, 0.25]",
+            "charges": {"max": "[3, 4, 5]", "recharge": "[35, 30, 25]"}},
+   "events": [
+    {"when": "tick", "state": "trap_stock", "every": "[35, 30, 25]", "if": "trap_charges < [3, 4, 5]", "do": [
+      {"type": "state", "op": "add", "name": "trap_charges", "amount": "1"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "trap_charges", "amount": "0 - 1"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "lands_on_mushroom", "do": [
+      {"type": "move", "kind": "dash", "who": "mushroom", "to": "沿投掷方向继续弹出", "distance": "min(cast_distance, [350, 450, 550])"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "mushroom", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "mushroom"},
+      {"type": "vision", "duration": 300}
+    ]},
+    {"when": "after", "t": 1.25, "do": [
+      {"type": "status", "kind": "stealth", "to": "mushroom", "duration": 300}
+    ]},
+    {"when": "custom", "desc": "敌人碰到蘑菇，蘑菇爆炸", "if": "mushroom", "do": [
+      {"type": "state", "op": "clear", "name": "mushroom"},
+      {"type": "state", "op": "set", "name": "shroom_poison"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.40, 0.50]", "duration": 4},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 4}
+    ]},
+    {"when": "tick", "state": "shroom_poison", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 81.25, 112.5] + 0.125 * AP", "no_proc": true}
+    ]}
+   ],
+   "derived": {
+    "Bounce Distance Cap": "不是推导值：350/450/550 已原样写在弹跳位移效果的 distance 表达式里，校验器不读取 distance 字段，所以登记在这里",
+    "Total Magic Damage": "4 秒共 4 跳：每跳伤害 × 4 = 200/325/450 + 50% 法强"
+   },
+   "assumptions": [
+    "数据栏的施法距离写了 5 个值 600/675/750/825/900，而技能只有 3 级，这里取第 1/3/5 个",
+    "0.25 秒冷却是两次投掷的间隔，真正的限制是充能（上限 3/4/5，充能时间 35/30/25 秒取自数据里的 recharge）",
+    "蘑菇落地后 1 秒完成布置并隐形；落地时间只算了 0.25 秒施法时间，没算飞行",
+    "弹跳距离为“本次投掷距离、但不超过上限”，可以连续弹跳",
+    "蘑菇有 6 点生命，只能被英雄普攻打掉（远程 2 点、近战 3 点），未建模",
+    "减速和显形按 4 秒，中毒每秒一跳共 4 跳；踩到多个蘑菇只刷新持续时间",
+    "蘑菇被触发没有对应触发器，用 custom 表示"
+   ]
+  }
+ }
+}

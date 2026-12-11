@@ -1,0 +1,180 @@
+{
+ "champion": "KSante",
+ "state": {
+  "dauntless_mark": {"kind": "mark", "on": "target", "duration": 4, "desc": "被动：技能命中留下的印记，普攻消耗"},
+  "ntofo_stacks": {"kind": "stack", "on": "self", "max": 2, "duration": 6, "desc": "Q 命中敌人获得的层数，2 层时下一次 Q 强化"},
+  "ntofo_empowered": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 Q 是消耗 2 层的强化版（冲击波）"},
+  "path_maker_charge": {"kind": "timer", "on": "self", "duration": 1, "desc": "W 蓄力中（最短 0.4 秒，最长 1 秒）"},
+  "all_out": {"kind": "buff", "on": "self", "duration": 15, "desc": "R 之后的全力以赴状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Dauntless Instinct", "kind": "passive",
+   "events": [
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "set", "name": "dauntless_mark"}
+    ]},
+    {"when": "attack_hit", "if": "dauntless_mark", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "12 + lerp_level(0.01, 0.02) * t_max_hp + ((0.01 + 0.01 * (armor - b_armor) / 100 + 0.01 * (MR - b_MR) / 100) * t_max_hp if all_out else 0)"},
+      {"type": "state", "op": "clear", "name": "dauntless_mark"}
+    ]},
+    {"when": "attack_hit", "if": "all_out", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(0.01 + 0.01 * (armor - b_armor) / 100 + 0.01 * (MR - b_MR) / 100) * t_max_hp", "no_proc": true}
+    ]},
+    {"when": "ability_hit", "if": "all_out", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "(0.01 + 0.01 * (armor - b_armor) / 100 + 0.01 * (MR - b_MR) / 100) * t_max_hp", "no_proc": true}
+    ]}
+   ],
+   "assumptions": [
+    "1%→2% 最大生命值随等级按 1–18 级线性插值，资料没给具体曲线",
+    "额外护甲写作 armor - b_armor，额外魔抗写作 MR - b_MR",
+    "全力以赴的额外伤害在普攻、技能伤害、印记消耗上各结算一次（消耗印记的普攻结算两次），这是按资料字面理解",
+    "全力以赴的技能额外伤害只对第一个命中的目标生效（资料备注里的 bug）",
+    "对小兵的最低伤害 15→100、对野怪的上限 20→105 未建模"
+   ]
+  },
+  "Q": {
+   "name": "Ntofo Strikes", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 100, "cast_time": 0.45,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20] * (0 if all_out else 1)"},
+            "cooldown": "max(1.33, ([3.5, 3.5, 3.5, 3.5, 3.5] - 0.0125 * min(armor - b_armor + MR - b_MR, 120)) * (0.67 if all_out else 1))"},
+   "events": [
+    {"when": "cast", "if": "ntofo_stacks >= 2", "do": [
+      {"type": "state", "op": "set", "name": "ntofo_empowered"},
+      {"type": "state", "op": "clear", "name": "ntofo_stacks"}
+    ]},
+    {"when": "hit", "t": 0.45, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[70, 100, 130, 160, 190] + 0.4 * (armor - b_armor) + 0.4 * (MR - b_MR)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.8", "duration": 0.5},
+      {"type": "state", "op": "add", "name": "ntofo_stacks", "amount": "0 if ntofo_empowered else 1"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "hit", "t": 0.45, "if": "ntofo_empowered", "do": [
+      {"type": "move", "kind": "pull", "who": "enemies_hit", "to": "self", "duration": 0.65},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 0.8},
+      {"type": "state", "op": "clear", "name": "ntofo_empowered"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却 = 3.5 − 0.0125 × 额外双抗之和（最多按 120 计算）；全力以赴时再减 33%，最低 1.33 秒",
+    "全力以赴期间基础技能不耗蓝，写在消耗表达式里",
+    "施法前摇随额外双抗从 0.45 秒缩短到 0.35 秒，这里取 0.45 秒",
+    "只有至少命中一个敌人才获得层数；资料没给射程数值",
+    "进入全力以赴时层数清零（若已有 2 层则重置 Q 冷却）写在 R 的事件里"
+   ]
+  },
+  "W": {
+   "name": "Path Maker", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_pct": "蓄力进度 0–1（蓄力满 0.9 秒为 1，最短蓄力 0.4 秒）", "target_is_monster": "目标是野怪（1/0）"},
+   "cast": {"targeting": "direction", "speed": 1300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[45, 45, 45, 45, 45] * (0 if all_out else 1)"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "path_maker_charge"},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": 1},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "0.75 if all_out else 0.3", "duration": 1}
+    ]},
+    {"when": "recast", "window": [0.4, 1], "do": [
+      {"type": "state", "op": "clear", "name": "path_maker_charge"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "cast_direction", "speed": "1300 * (1.2 if all_out else 1)"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "min([45, 75, 105, 135, 165] + (0.08 + 0.02 * (armor - b_armor) / 100 + 0.02 * (MR - b_MR) / 100) * t_max_hp, [180, 260, 340, 420, 500] if target_is_monster and not all_out else 999999)"}
+    ]},
+    {"when": "recast", "if": "not all_out", "window": [0.4, 1], "do": [
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "to": "dash_end"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "0.5 + 1.25 * charge_pct"}
+    ]},
+    {"when": "recast", "if": "all_out", "window": [0.4, 1], "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_hit", "amount": "(0.1 + 0.7 * charge_pct) * ([45, 75, 105, 135, 165] + (0.08 + 0.02 * (armor - b_armor) / 100 + 0.02 * (MR - b_MR) / 100) * t_max_hp)"}
+    ]}
+   ],
+   "derived": {
+    "Minimum Bonus True Damage": "物理伤害 × 10%（未蓄力时）",
+    "Maximum Bonus True Damage": "物理伤害 × 80%（蓄满时）",
+    "Total Maximum Mixed Damage": "物理伤害 + 80% 真实伤害 = 物理伤害 × 180%"
+   },
+   "assumptions": [
+    "法力消耗用当前版本的 45（各级相同），百科数据是 40/45/50/55/60",
+    "蓄力到 1 秒时会自动再次施放；蓄力不会被控制打断",
+    "眩晕 0.5→1.75 秒、真实伤害 10%→80%、突进距离都随蓄力时间增长，这里按 charge_pct 线性插值，资料没给曲线",
+    "999999 只是“无上限”的占位数；全力以赴时对野怪不封顶（资料备注里的 bug）",
+    "资料给了三个速度 1300 / 1500 / 1800，没说明含义，这里取 1300；全力以赴时突进速度 +20%",
+    "资料没给突进距离数值"
+   ]
+  },
+  "E": {
+   "name": "Footwork", "kind": "active", "max_rank": 5,
+   "inputs": {"cast_on_ally_champion": "对友方英雄施放（1/0）"},
+   "cast": {"targeting": "location", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[45, 50, 55, 60, 65] * (0 if all_out else 1)"},
+            "cooldown": "[10, 9.5, 9, 8.5, 8] * (0.5 if all_out else 1)"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location_or_ally"},
+      {"type": "shield", "to": "self", "amount": "[80, 120, 160, 200, 240] + 0.15 * bHP", "duration": 2}
+    ]},
+    {"when": "cast", "if": "cast_on_ally_champion", "do": [
+      {"type": "shield", "to": "ally", "amount": "[80, 120, 160, 200, 240] + 0.15 * bHP", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "对友军施放时距离和速度更大且可以穿墙；资料没给距离数值，速度公式 (500/1250/1100/1400) + 100% 移速未建模",
+    "全力以赴时冲刺更快、冷却减半、不耗蓝"
+   ]
+  },
+  "R": {
+   "name": "All Out", "kind": "active", "max_rank": 3,
+   "inputs": {"through_wall": "目标身后 350 码内有可穿越的地形，目标被拉过墙（1/0）"},
+   "cast": {"targeting": "unit", "range": 300, "speed": 2000, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cc", "kind": "root", "to": "target", "duration": 0.5},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": 0.4}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "not through_wall", "do": [
+      {"type": "move", "kind": "pull", "who": "target", "distance": 300, "to": "cast_direction"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": null},
+      {"type": "move", "kind": "blink", "who": "self", "to": "175 units behind pull destination"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[80, 115, 150]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.3}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "through_wall", "do": [
+      {"type": "move", "kind": "pull", "who": "target", "to": "450 units beyond far edge of terrain"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": null},
+      {"type": "move", "kind": "blink", "who": "self", "to": "100 units behind pull destination"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[80, 115, 150]"},
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": 0.264},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[80, 115, 150] + 0.05 * bHP"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.5}
+    ]},
+    {"when": "after", "t": 0.4, "if": "ntofo_stacks >= 2", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"}
+    ]},
+    {"when": "after", "t": 0.4, "do": [
+      {"type": "state", "op": "set", "name": "all_out"},
+      {"type": "state", "op": "clear", "name": "ntofo_stacks"},
+      {"type": "cooldown", "op": "reset", "ability": "W", "amount": "0"},
+      {"type": "special", "desc": "生命值上限阈值变为 65% 最大生命值，当前生命值高于阈值时立刻降到阈值，结束后不返还"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "0 - 0.85 * (armor - b_armor)", "duration": 15},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "0 - 0.85 * (MR - b_MR)", "duration": 15},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.40, 0.60, 0.80]", "duration": 15},
+      {"type": "buff", "stat": "bonus_armor_pen_pct", "to": "self", "amount": "0.5", "duration": 15},
+      {"type": "buff", "stat": "omnivamp", "to": "self", "amount": "0.2", "duration": 15},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "max_mana"},
+      {"type": "special", "desc": "法力在 15 秒内衰减到 0，状态结束后恢复到进入前的法力值；期间基础技能不耗蓝并获得强化效果"}
+    ]}
+   ],
+   "derived": {
+    "Strike Physical Damage": "穿墙时追加的一击：与第一段相同的 80/115/150，再加 5% 额外生命值（已写在第二个伤害里）",
+    "Total Physical Damage": "穿墙时两段伤害相加：2 × (80/115/150) + 5% 额外生命值"
+   },
+   "assumptions": [
+    "伤害和位移从施法前摇 0.4 秒结束时开始，位移本身的时长资料没给；显形持续到位移结束",
+    "穿墙时追加一击发生在滞空 0.132 秒时，这里没单独排时间",
+    "护甲/魔抗的减少量是额外护甲/额外魔抗的 85%，扣在基础值上，额外双抗保留",
+    "进入全力以赴时持续时间若在 W 蓄力中到期会延长 2 秒，未建模",
+    "半径 350 / 5000 / 全图分别是地形判定等用途，未建模"
+   ]
+  }
+ }
+}

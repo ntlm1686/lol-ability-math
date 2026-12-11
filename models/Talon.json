@@ -1,0 +1,147 @@
+{
+ "champion": "Talon",
+ "state": {
+  "wound": {"kind": "stack", "on": "target", "max": 3, "duration": 6, "desc": "创伤层数（敌方英雄和大型野怪），普攻和再次叠加会刷新"},
+  "bleed": {"kind": "mark", "on": "target", "duration": 2, "desc": "流血中，期间不能再获得创伤层数"},
+  "q_range": {"kind": "flag", "on": "self", "duration": 1, "desc": "近身 Q 后下一次普攻 +75 攻击距离"},
+  "rake_linger": {"kind": "entity", "duration": 0.7, "desc": "W 的飞刀停在最远处，0.7 秒后返回"},
+  "shadow_assault": {"kind": "buff", "on": "self", "duration": 2.5, "desc": "R 的隐身期，刀刃停留在外圈"},
+  "terrain_cd": {"kind": "timer", "on": "terrain", "duration": null, "desc": "E 翻过的那段地形在一段时间内不能再翻，资料没给时长"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Blade's End", "kind": "passive",
+   "events": [
+    {"when": "ability_hit", "if": "not bleed", "do": [
+      {"type": "state", "op": "add", "name": "wound", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "wound >= 3", "do": [
+      {"type": "state", "op": "clear", "name": "wound"},
+      {"type": "state", "op": "set", "name": "bleed"}
+    ]},
+    {"when": "attack_hit", "if": "wound >= 1 and wound < 3", "do": [
+      {"type": "state", "op": "add", "name": "wound", "amount": "0", "desc": "只刷新持续时间"}
+    ]},
+    {"when": "tick", "state": "bleed", "every": 0.125, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(5, 17.5) + 0.13125 * bAD", "no_proc": true}
+    ]}
+   ],
+   "assumptions": [
+    "5→17.5（总计 80→280）随等级按 1–18 级线性插值，资料没给曲线",
+    "2 秒内每 0.125 秒一跳共 16 跳，总计 80–280 + 210% 额外AD",
+    "流血伤害是否触发命中特效资料没说，这里按不触发",
+    "W 和 R 的去程、回程各叠一层",
+    "对野怪 110% 伤害未建模；法术护盾、闪避、致盲的互动未建模"
+   ]
+  },
+  "Q": {
+   "name": "Noxian Diplomacy", "kind": "active", "max_rank": 5,
+   "inputs": {"melee_range": "在近身距离（170）内施放"},
+   "cast": {"targeting": "unit", "range": 575, "melee_range": 170, "speed": 1400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "attack_reset"}
+    ]},
+    {"when": "hit", "t": 0, "if": "not melee_range", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1400},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[65, 85, 105, 125, 145] + 1.0 * bAD"}
+    ]},
+    {"when": "hit", "t": 0.198, "if": "melee_range", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "duration": 0.198},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[97.5, 127.5, 157.5, 187.5, 217.5] + 1.5 * bAD"},
+      {"type": "state", "op": "set", "name": "q_range"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75", "duration": 1}
+    ]},
+    {"when": "attack_hit", "if": "q_range", "do": [
+      {"type": "state", "op": "clear", "name": "q_range"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "heal", "to": "self", "amount": "lerp_level(9, 55)"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.5"}
+    ]}
+   ],
+   "assumptions": [
+    "远程版的伤害在冲刺到达时结算，时间取决于距离（速度 1400），这里记 t = 0",
+    "近身版的施法时间等于泰隆的普攻前摇，0.198 秒是基础攻速下的值",
+    "近身版暴击写的是 (150% + 40%)，这里只用资料给出的 150% 数值（97.5–217.5 + 150% 额外AD），“+40%”应为额外暴击伤害加成，未建模",
+    "击杀回复 9→55 按 1–18 级线性插值",
+    "kill 事件指被 Q 本身击杀",
+    "普攻计时重置放在施放时；冲刺中可以施放 R"
+   ]
+  },
+  "W": {
+   "name": "Rake", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 150, "angle": 22, "speed": 2571, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[9, 8.5, 8, 7.5, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[50, 60, 70, 80, 90] + 0.4 * bAD"},
+      {"type": "spawn", "entity": "rake_linger", "at": "max_range"},
+      {"type": "state", "op": "set", "name": "rake_linger"}
+    ]},
+    {"when": "expire", "state": "rake_linger", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[60, 90, 120, 150, 180] + 0.9 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.40, 0.45, 0.50, 0.55, 0.60]", "duration": 1}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "去程 + 回程：110–270 + 130% 额外AD"
+   },
+   "assumptions": [
+    "去程命中时间只算了 0.25 秒前摇，没算飞行到最远处的时间；0.7 秒停留从那时起算，回程飞行时间也没算",
+    "资料没给射程；三个速度 2571/2429/3000 没说明对应关系，这里记 2571"
+   ]
+  },
+  "E": {
+   "name": "Assassin's Path", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 725, "speed": "100% 移动速度", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[2, 2, 2, 2, 2]"},
+   "events": [
+    {"when": "cast", "if": "not terrain_cd", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "翻越目标地形", "distance": 800},
+      {"type": "vision", "duration": null, "desc": "冲刺期间获得无视地形的视野"},
+      {"type": "state", "op": "set", "name": "terrain_cd"}
+    ]}
+   ],
+   "assumptions": [
+    "当前版本数据的冷却是 0，不是真实冷却，这里用百科的 2 秒",
+    "同一段地形的重复翻越冷却资料只说“一段时间”，没给数值",
+    "冲刺最远 800，速度随移动速度变化；冲刺中可以施放 R"
+   ]
+  },
+  "R": {
+   "name": "Shadow Assault", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 550, "width": 280, "speed": 2400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 80, 60]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[90, 135, 180] + 1.0 * bAD"},
+      {"type": "state", "op": "set", "name": "shadow_assault"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 2.5},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.40, 0.55, 0.70]", "duration": 2.5}
+    ]},
+    {"when": "recast", "if": "shadow_assault", "window": [1, 2.5], "do": [
+      {"type": "state", "op": "clear", "name": "shadow_assault"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[90, 135, 180] + 1.0 * bAD"}
+    ]},
+    {"when": "attack_hit", "if": "shadow_assault", "do": [
+      {"type": "state", "op": "clear", "name": "shadow_assault"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[90, 135, 180] + 1.0 * bAD", "desc": "刀刃收向被攻击的目标而不是泰隆"}
+    ]},
+    {"when": "expire", "state": "shadow_assault", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[90, 135, 180] + 1.0 * bAD"}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "放出 + 收回两次伤害：180/270/360 + 200% 额外AD"
+   },
+   "assumptions": [
+    "放出时的伤害记在施放瞬间，没算刀刃飞行时间（速度 2400 放出 / 4000 收回是我对两个速度的理解）",
+    "用 Q 破隐也会让刀刃收向 Q 的目标，这里只写了普攻破隐的事件",
+    "隐身被打破或再次施放时移速加成也随之结束，效果里统一写了 2.5 秒",
+    "备注说刀刃收回前至少存在 0.8 秒，未建模"
+   ]
+  }
+ }
+}

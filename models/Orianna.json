@@ -1,0 +1,101 @@
+{
+ "champion": "Orianna",
+ "state": {
+  "ball": {"kind": "entity", "duration": null, "desc": "魔偶（球）：可以在 Orianna 身上、友军身上或停在地上；技能都从球的位置发出"},
+  "winding": {"kind": "stack", "on": "self", "max": 2, "duration": 4, "desc": "发条上弦层数，对同一目标连续普攻叠加"},
+  "field": {"kind": "entity", "duration": 3, "desc": "W 留下的电场"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Clockwork Windup", "kind": "passive",
+   "inputs": {"new_target": "这次普攻的目标和上一次不同"},
+   "events": [
+    {"when": "attack_hit", "if": "new_target", "do": [
+      {"type": "state", "op": "clear", "name": "winding"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(10, 50) + 0.15 * AP) * (1 + 0.2 * winding)"},
+      {"type": "state", "op": "add", "name": "winding", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "Orianna 离球太远，球自动弹回她身上", "do": [
+      {"type": "move", "kind": "blink", "who": "ball", "to": "self"},
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "0.75"}
+    ]}
+   ],
+   "assumptions": ["10→50 随等级按 1–18 级线性插值；每层 +20%，2 层时共 14→70 + 21% AP",
+                   "伤害先按当前层数结算，再叠一层，这个先后顺序是我补的",
+                   "施放任意技能时球让所有技能进入 0.01 秒公共冷却，未建模",
+                   "球的拴绳距离资料没明说（数据里有 1290 / 1355 / 135 三个半径，未说明含义）；靠近球会自动拾起，未建模",
+                   "对建筑不造成额外伤害，未建模"]
+  },
+  "Q": {
+   "name": "Command: Attack", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 825, "radius": 175, "width": 160, "speed": 1400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[35, 35, 35, 35, 35]"}, "cooldown": "[7, 6, 5, 4, 3]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "ball", "to": "target_location", "speed": 1400},
+      {"type": "lock", "what": ["E"], "duration": null}
+    ]},
+    {"when": "hit", "desc": "球飞行途中穿过的敌人，以及到达时落点附近的敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[60, 90, 120, 150, 180] + 0.55 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "0.7 * ([60, 90, 120, 150, 180] + 0.55 * AP)"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "基础伤害 × 70%，即 42/63/84/105/126 + 38.5% AP"},
+   "assumptions": ["冷却用当前版本的 7/6/5/4/3，百科数据是 6/5.25/4.5/3.75/3",
+                   "球的飞行时间 = 距离 / 1400，没有写成固定延迟；资料没给施法时间，按瞬发处理",
+                   "球飞行期间不能用 E（资料备注），持续到球到达为止"]
+  },
+  "W": {
+   "name": "Command: Dissonance", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "auto", "radius": 225, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "hit", "t": 0, "desc": "以球为中心", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 120, 170, 220, 270] + 0.7 * AP"},
+      {"type": "spawn", "entity": "field", "at": "ball"},
+      {"type": "state", "op": "set", "name": "field"},
+      {"type": "buff", "stat": "MS", "to": "allies_in_area", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 3, "desc": "Orianna 和友军在电场内移动时获得"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 3, "desc": "敌人在电场内时被减速，离开后在 2 秒内衰减"}
+    ]}
+   ],
+   "assumptions": ["加速/减速只在单位处于电场内时存在，这里用电场的 3 秒作为最长时间",
+                   "离开后 2 秒内衰减，资料的句子只明确针对敌人的减速"]
+  },
+  "E": {
+   "name": "Command: Protect", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 1120, "width": 160, "speed": 1850, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[9, 9, 9, 9, 9]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "ball_holder", "amount": "[6, 12, 18, 24, 30]"},
+      {"type": "buff", "stat": "MR", "to": "ball_holder", "amount": "[6, 12, 18, 24, 30]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "ball", "to": "target", "speed": 1850},
+      {"type": "lock", "what": ["Q", "W", "R"], "duration": null}
+    ]},
+    {"when": "hit", "desc": "球飞行途中穿过的敌人受到伤害；到达后目标获得护盾", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 90, 120, 150, 180] + 0.3 * AP"},
+      {"type": "shield", "to": "target", "amount": "[55, 90, 125, 160, 195] + 0.45 * AP", "duration": 2.5}
+    ]}
+   ],
+   "assumptions": ["目标是自己或友方英雄；被动的双抗只给球当前附着的单位，球在地上时没人获得",
+                   "球的飞行时间 = 距离 / 1850，没有写成固定延迟；球飞向目标期间不能施放其他技能（资料备注）"]
+  },
+  "R": {
+   "name": "Command: Shockwave", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "auto", "radius": 415, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 95, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "desc": "以球为中心", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[250, 400, 550] + 0.95 * AP"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.75},
+      {"type": "move", "kind": "pull", "who": "enemies_in_area", "to": "ball", "distance": 325}
+    ]}
+   ],
+   "assumptions": ["牵引是朝球的方向甩出固定 325 距离（靠近中心的会被甩过球），不能穿过地形"]
+  }
+ }
+}

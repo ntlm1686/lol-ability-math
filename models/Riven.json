@@ -1,0 +1,137 @@
+{
+ "champion": "Riven",
+ "state": {
+  "charge": {"kind": "stack", "on": "self", "max": 3, "duration": 6, "desc": "被动的充能层数，施放技能和消耗时都会刷新"},
+  "q_count": {"kind": "stack", "on": "self", "max": 3, "duration": 4, "desc": "Q 已经施放的段数；4 秒内不接下一段则进入冷却"},
+  "exile": {"kind": "buff", "on": "self", "duration": 15, "desc": "R 的强化状态"},
+  "wind_slash": {"kind": "flag", "on": "self", "duration": 15, "desc": "R 期间可以施放一次 Wind Slash"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Runic Blade", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "charge", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(0.30, 0.50) * AD"},
+      {"type": "state", "op": "add", "name": "charge", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": [
+    "每次施放技能获得 1 层充能，写在各技能的 cast / recast 事件里",
+    "30%–50% 随等级 1–18 线性插值是我假设的",
+    "对建筑伤害减半、受暴击加成影响、100% 生命偷取未建模"
+   ]
+  },
+  "Q": {
+   "name": "Broken Wings", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "auto", "radius": 150, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[13, 13, 13, 13, 13]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "charge", "amount": "1"},
+      {"type": "state", "op": "set", "name": "q_count", "amount": "1"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "facing_or_target", "distance": 225},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[45, 75, 105, 135, 165] + [0.65, 0.70, 0.75, 0.80, 0.85] * bAD"}
+    ]},
+    {"when": "recast", "if": "q_count == 2", "window": [0.3125, 4], "do": [
+      {"type": "state", "op": "add", "name": "charge", "amount": "1"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "facing_or_target", "distance": 225},
+      {"type": "attack_reset"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[45, 75, 105, 135, 165] + [0.65, 0.70, 0.75, 0.80, 0.85] * bAD"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 75, "duration": 0.5},
+      {"type": "state", "op": "clear", "name": "q_count"}
+    ]},
+    {"when": "recast", "if": "q_count == 1", "window": [0.3125, 4], "do": [
+      {"type": "state", "op": "add", "name": "charge", "amount": "1"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "facing_or_target", "distance": 225},
+      {"type": "attack_reset"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[45, 75, 105, 135, 165] + [0.65, 0.70, 0.75, 0.80, 0.85] * bAD"},
+      {"type": "state", "op": "set", "name": "q_count", "amount": "2"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "三段伤害之和：单段伤害 × 3，即 135/225/315/405/495 + 195/210/225/240/255% 额外AD"},
+   "assumptions": [
+    "recast 的 window 是相对上一段的时间：两段之间有 0.3125 秒固定间隔，4 秒内不接则进入冷却",
+    "第三段的 recast 事件排在第二段前面是有意的，避免同一次施放连续触发两段",
+    "资料给了四个半径 150 / 250 / 200 / 300，推测是普通前两段/第三段、R 期间前两段/第三段，cast 里只写了 150",
+    "每段冲刺最多 225 码，打击区域在前方 100 码处；前两段不能穿墙，第三段可以",
+    "每段都会命令瑞文普攻 Q 的目标，未建模"
+   ]
+  },
+  "W": {
+   "name": "Ki Burst", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 300, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "charge", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[65, 95, 125, 155, 185] + 1.0 * bAD"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": [
+    "效果从施法前摇开始时就生效，所以 hit 的 t 为 0",
+    "半径 300 是普通状态，R 期间为 360"
+   ]
+  },
+  "E": {
+   "name": "Valor", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "charge", "amount": "1"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction"},
+      {"type": "shield", "to": "self", "amount": "[70, 95, 120, 145, 170] + 1.1 * bAD", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["冲刺距离资料没给；不能穿墙，冲刺中可以施放其他技能"]
+  },
+  "R": {
+   "name": "Blade of the Exile", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 90, 60]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "charge", "amount": "1"}
+    ]},
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "exile"},
+      {"type": "state", "op": "set", "name": "wind_slash"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.25 * AD", "duration": 15},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75", "duration": 15},
+      {"type": "special", "desc": "Q 和 W 的作用范围增大（Q 150/250 → 200/300，W 300 → 360）"}
+    ]}
+   ],
+   "assumptions": [
+    "所有加成在施放开始 0.5 秒后获得（资料备注），15 秒按从获得加成起计，是我假设的",
+    "额外攻击力按施放时的攻击力计算一次，之后不变",
+    "Q/W 增大后的具体范围是根据两个技能表头的半径推测的"
+   ]
+  },
+  "R2": {
+   "name": "Wind Slash", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "range": 1100, "width": 200, "speed": 1600, "angle": 18, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 90, 60]"},
+   "events": [
+    {"when": "cast", "if": "wind_slash", "do": [
+      {"type": "state", "op": "add", "name": "charge", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "wind_slash", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "([100, 150, 200] + 0.6 * bAD) * (1 + 2 * (1 - t_hp_pct))"},
+      {"type": "state", "op": "clear", "name": "wind_slash"}
+    ]}
+   ],
+   "derived": {"Maximum Physical Damage": "最低伤害 × (1 + 200%) = 最低伤害 × 3，即 300/450/600 + 180% 额外AD"},
+   "assumptions": [
+    "Wind Slash 没有独立冷却，R 期间只能放一次，cooldown 填的是 R 的冷却",
+    "伤害随目标已损失生命从 +0% 线性涨到 +200%，在目标损失多少生命时达到上限资料没写，这里按损失 100% 时达到",
+    "命中时间只算了施法前摇，没算飞行时间；三道气刃每个敌人只受一次伤害"
+   ]
+  }
+ }
+}

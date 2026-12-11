@@ -1,0 +1,130 @@
+{
+ "champion": "DrMundo",
+ "state": {
+  "cc_immunity": {"kind": "flag", "on": "self", "duration": null, "desc": "被动：可免疫下一次敌方定身效果"},
+  "pleases_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动冷却；数值=冷却秒数，随等级 60→15"},
+  "canister": {"kind": "entity", "duration": 7, "desc": "被动免疫后弹出的药罐，落在地上 7 秒"},
+  "zapper": {"kind": "buff", "on": "self", "duration": 3, "desc": "W 充能中（最多 3 秒）"},
+  "grey_health": {"kind": "accumulator", "on": "self", "desc": "W 期间把承受的减免后伤害按比例存成的灰色生命"},
+  "blunt": {"kind": "flag", "on": "self", "duration": 4, "desc": "E 强化的下一次普攻"},
+  "dosage": {"kind": "buff", "on": "self", "duration": 10, "desc": "R 强化状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Goes Where He Pleases", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "hp_regen_per_5s", "to": "self", "amount": "lerp_level(0.004, 0.023) * HP"}
+    ]},
+    {"when": "expire", "state": "pleases_cd", "do": [
+      {"type": "state", "op": "set", "name": "cc_immunity"}
+    ]},
+    {"when": "custom", "desc": "被敌方定身效果命中，且免疫就绪", "if": "cc_immunity", "do": [
+      {"type": "status", "kind": "cc_immune", "to": "self", "desc": "免疫这次定身（同一次施放里的后续定身也免疫）"},
+      {"type": "resource", "op": "spend", "resource": "health", "amount": "0.04 * cur_hp"},
+      {"type": "spawn", "entity": "canister", "at": "朝定身来源方向 525 码处"},
+      {"type": "state", "op": "set", "name": "canister"},
+      {"type": "state", "op": "clear", "name": "cc_immunity"},
+      {"type": "state", "op": "set", "name": "pleases_cd", "amount": "per_level([60, 57.3529, 54.7059, 52.0588, 49.4118, 46.7647, 44.1176, 41.4706, 38.8235, 36.1765, 33.5294, 30.8824, 28.2353, 25.5882, 22.9412, 20.2941, 17.6471, 15])"}
+    ]},
+    {"when": "custom", "desc": "蒙多走到药罐旁把它捡起", "if": "canister", "do": [
+      {"type": "heal", "to": "self", "amount": "0.04 * HP"},
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "15"},
+      {"type": "state", "op": "clear", "name": "canister"}
+    ]},
+    {"when": "custom", "desc": "敌方英雄走到药罐旁把它踩掉", "if": "canister", "do": [
+      {"type": "state", "op": "clear", "name": "canister"}
+    ]}
+   ],
+   "assumptions": ["回血 0.4%→2.3% 最大生命/5 秒按 1–18 级线性插值，资料没给曲线", "pleases_cd 这个计时器的时长随等级变化，写在 set 的 amount 里（60→15 秒，取自资料的冷却表）", "重生时冷却重置、法术护盾优先于被动、药罐随莫德凯撒大招转移等未建模"]
+  },
+  "Q": {
+   "name": "Infected Bonesaw", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "命中的是野怪", "hit_champion_or_monster": "命中的是英雄或野怪"},
+   "cast": {"targeting": "direction", "range": 1050, "width": 120, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "health", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[4, 4, 4, 4, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "min(max([0.20, 0.225, 0.25, 0.275, 0.30] * t_cur_hp, [80, 130, 180, 230, 280]), [350, 425, 500, 575, 650]) if target_is_monster else max([0.20, 0.225, 0.25, 0.275, 0.30] * t_cur_hp, [80, 130, 180, 230, 280])"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.4", "duration": 2},
+      {"type": "heal", "to": "self", "amount": "[50, 60, 70, 80, 90] * (1.0 if hit_champion_or_monster else 0.5)"}
+    ]}
+   ],
+   "assumptions": ["消耗是生命值 50/60/70/80/90（百科数值）；当前版本数据里消耗一栏是 0，因为不是法力消耗，所以检查器会提醒", "资料给了两个射程 1050/990，取 1050", "命中时间只算施法前摇 0.25 秒，没算飞行时间"]
+  },
+  "W": {
+   "name": "Heart Zapper", "kind": "active", "max_rank": 5,
+   "inputs": {"zap_time": "距离 W 施放已过去的秒数", "hit_champion_or_large_monster": "引爆至少命中一个敌方英雄或大型野怪"},
+   "cast": {"targeting": "self_area", "radius": 325, "cast_time": 0,
+            "cost": {"resource": "health", "amount": "0.08 * cur_hp"}, "cooldown": "[17, 16.5, 16, 15.5, 15]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "zapper"},
+      {"type": "state", "op": "set", "name": "grey_health", "amount": "0"}
+    ]},
+    {"when": "tick", "state": "zapper", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[5, 8.75, 12.5, 16.25, 20]"}
+    ]},
+    {"when": "damage_taken", "if": "zapper", "do": [
+      {"type": "state", "op": "accumulate", "name": "grey_health", "amount": "dmg * (lerp_level(0.80, 0.95) if zap_time <= 0.75 else 0.25)"}
+    ]},
+    {"when": "recast", "if": "zapper", "window": [0.5, 3], "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 35, 50, 65, 80] + 0.07 * bHP"},
+      {"type": "heal", "to": "self", "amount": "grey_health * (1.0 if hit_champion_or_large_monster else 0.5)"},
+      {"type": "state", "op": "clear", "name": "zapper"},
+      {"type": "state", "op": "clear", "name": "grey_health"}
+    ]},
+    {"when": "expire", "state": "zapper", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 35, 50, 65, 80] + 0.07 * bHP"},
+      {"type": "heal", "to": "self", "amount": "grey_health * (1.0 if hit_champion_or_large_monster else 0.5)"},
+      {"type": "state", "op": "clear", "name": "grey_health"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "3 秒内每 0.25 秒一跳共 12 跳 × 每跳伤害，再加引爆的基础伤害 20/35/50/65/80（不含 7% 额外生命部分），即 80/140/200/260/320"},
+   "assumptions": ["消耗资料只写 8%，按当前生命值的 8% 处理；当前版本数据里消耗一栏是 0，检查器会提醒", "灰色生命的储存比例 80%→95% 按 1–18 级线性插值", "dmg 指减免后的实际受到伤害", "3 秒到时自动引爆，效果与手动再次施放相同（expire 事件）"]
+  },
+  "E": {
+   "name": "Blunt Force Trauma", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "health", "amount": "[10, 25, 40, 55, 70]"}, "cooldown": "[9, 8.25, 7.5, 6.75, 6]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[0.02, 0.022, 0.024, 0.026, 0.028] * HP"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "blunt"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "blunt", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([5, 15, 25, 35, 45] + 0.07 * bHP) * (1 + 0.4 * missing_hp / HP)"},
+      {"type": "state", "op": "clear", "name": "blunt"}
+    ]},
+    {"when": "kill", "limit": "仅限 E 强化的这次普攻击杀目标（或目标是小型野怪）", "do": [
+      {"type": "move", "kind": "knockback", "who": "target", "to": "沿直线飞出，不穿墙"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_on_path", "amount": "1.0 * AD + [5, 15, 25, 35, 45] + 0.07 * bHP"}
+    ]}
+   ],
+   "derived": {"Maximum Bonus Physical Damage": "最小额外伤害 × 140%（已损失生命 100% 时的上限），即 7/21/35/49/63 + 9.8% 额外生命"},
+   "assumptions": ["消耗是生命值 10/25/40/55/70（百科数值）；当前版本数据里是 0，检查器会提醒", "0%→40% 的增伤按已损失生命比例线性增长，资料只给了两端", "强化普攻前摇不可取消，未写入事件", "对小兵 140%、对野怪 200% 的伤害未建模"]
+  },
+  "R": {
+   "name": "Maximum Dosage", "kind": "active", "max_rank": 3,
+   "inputs": {"n_enemies": "施放时 1200 码内的敌方英雄数"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 120, 120]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "dosage"},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "([0.15, 0.20, 0.25] + (0.05 * n_enemies if rank >= 3 else 0)) * missing_hp", "duration": 10},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.15, 0.25, 0.35]", "duration": 10}
+    ]},
+    {"when": "tick", "state": "dosage", "every": 0.5, "do": [
+      {"type": "heal", "to": "self", "amount": "([0.10, 0.20, 0.30] * 2 + (0.05 * n_enemies if rank >= 3 else 0)) * HP / 20"}
+    ]}
+   ],
+   "derived": {"Health Regenerated per 0.5 Seconds": "回复属性 10/20/30% 最大生命是每 5 秒的量，除以 10 就是每 0.5 秒 1/2/3%", "Total Health Regenerated": "每 0.5 秒 1/2/3% × 10 秒内 20 跳 = 20/40/60% 最大生命"},
+   "assumptions": ["3 级时每个敌方英雄 +5%：按资料备注（5 人时共回复 85%、增加 50% 已损失生命）理解为加在 10 秒总回复量和基础生命加成上", "增加的基础生命按施放瞬间的已损失生命计算", "回血会随最大生命动态变化；复活时提前结束未建模"]
+  }
+ }
+}

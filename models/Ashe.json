@@ -1,0 +1,132 @@
+{
+ "champion": "Ashe",
+ "state": {
+  "frost": {"kind": "mark", "on": "target", "duration": 2, "desc": "Frost：减速标记"},
+  "focus": {"kind": "stack", "on": "self", "max": 4, "duration": 4, "desc": "Focus 层数；到期后每秒掉一层"},
+  "rangers_focus": {"kind": "buff", "on": "self", "duration": 6, "desc": "Q 生效中：普攻变为五连射"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Frost Shot", "kind": "passive",
+   "inputs": {"is_crit": "这次普攻是否暴击（1/0）", "crit_dmg_bonus": "额外暴击伤害加成（资料里的 +40% 那一项，没有则为 0）"},
+   "events": [
+    {"when": "attack_hit", "desc": "普攻按暴击率附加伤害，暴击本身不再有额外伤害", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(0.75 + crit_dmg_bonus) * crit * AD"}
+    ]},
+    {"when": "attack_hit", "if": "not is_crit", "do": [
+      {"type": "state", "op": "set", "name": "frost"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "lerp_level(0.2, 0.3)", "duration": 2}
+    ]},
+    {"when": "attack_hit", "if": "is_crit", "desc": "暴击减速：强度翻倍，在前 1 秒内衰减回正常强度", "do": [
+      {"type": "state", "op": "set", "name": "frost"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "2 * lerp_level(0.2, 0.3)", "duration": 2, "decay": "第 1 秒内从 40–60% 衰减到 20–30%"}
+    ]},
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "set", "name": "frost"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "lerp_level(0.2, 0.3)", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "资料写的是“额外物理伤害等于 (75% + 40%) 暴击率”，这里理解为 AD × 暴击率 × (75% + 额外暴击伤害)，其中 40% 那一项来自额外暴击伤害装备，用输入表示",
+    "减速 20%→30% 按 1–18 级线性插值"
+   ]
+  },
+  "Q": {
+   "name": "Ranger's Focus", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[0, 0, 0, 0, 0]"},
+   "events": [
+    {"when": "attack_hit", "if": "not rangers_focus", "desc": "被动：Q 未激活时普攻叠 Focus", "do": [
+      {"type": "state", "op": "add", "name": "focus", "amount": "1"}
+    ]},
+    {"when": "expire", "state": "focus", "do": [
+      {"type": "special", "desc": "持续时间结束后层数每秒减少 1 层，而不是一次清空"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "clear", "name": "focus"},
+      {"type": "state", "op": "set", "name": "rangers_focus"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "[0.25, 0.375, 0.50, 0.625, 0.75]", "duration": 6},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "rangers_focus", "desc": "普攻变为五支箭的连射，取代普通的普攻伤害；每支箭都附带生命偷取和被动减速，攻击特效只触发一次", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "5 * [0.22, 0.235, 0.25, 0.265, 0.28] * AD"}
+    ]}
+   ],
+   "derived": {"Total Damage Per Flurry": "5 支箭 × 每支箭的伤害"},
+   "assumptions": [
+    "资料没有写施放是否需要满 4 层 Focus，也没写层数的其他用途，这里没有加施放条件；施放时清空层数是我补的",
+    "当前版本冷却数据是 0，直接采用",
+    "五连射取代普攻原本的伤害，模拟器里会与普攻伤害叠加",
+    "备注里“每次施放的第一轮连射多一支箭”未建模",
+    "层数逐层衰减无法用现有 state 操作表达，放在 special 里"
+   ]
+  },
+  "W": {
+   "name": "Volley", "kind": "active", "max_rank": 5,
+   "inputs": {"is_champion": "命中的是否为敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "radius": 1200, "width": 20, "speed": 2000, "angle": 46.25, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[75, 70, 65, 60, 55]"}, "cooldown": "[18, 14.5, 11, 7.5, 4]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "arrow", "at": "目标方向的锥形内均匀散开", "amount": "[7, 8, 9, 10, 11]"}
+    ]},
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "desc": "每支箭打中路径上第一个敌人；同一敌人挡多支箭也只受一次伤害", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[60, 95, 130, 165, 200] + 1.1 * bAD"},
+      {"type": "state", "op": "set", "name": "frost"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "is_champion", "desc": "对英雄施加暴击减速", "do": [
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "2 * lerp_level(0.2, 0.3)", "duration": 2, "decay": "第 1 秒内衰减回正常强度"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not is_champion", "do": [
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "lerp_level(0.2, 0.3)", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "箭的数量写在 spawn 的 amount 里",
+    "资料给了四个角度 27.75° / 37° / 46.25° / 4.625°（前三个应为不同等级的锥角，最后一个是相邻两箭夹角），这里取 46.25",
+    "减速数值沿用被动的 20%→30%（暴击减速翻倍）",
+    "命中时间只算了 0.25 秒施法前摇，没算飞行时间"
+   ]
+  },
+  "E": {
+   "name": "Hawkshot", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": "global", "radius": 1000, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[5, 5, 5, 5, 5]",
+            "charges": {"max": 2, "recharge": "[90, 80, 70, 60, 50]"}},
+   "events": [
+    {"when": "after", "t": 0.25, "desc": "鹰灵沿途提供视野", "do": [
+      {"type": "vision", "duration": 0.5, "at": "飞行路径，每飞行 100 单位刷新一次"}
+    ]},
+    {"when": "custom", "desc": "鹰灵到达目标位置", "do": [
+      {"type": "vision", "duration": 5, "at": "目标位置"}
+    ]}
+   ],
+   "assumptions": [
+    "消耗是 1 次充能（当前版本法力消耗为 0）",
+    "到达时间取决于距离（速度 1400），所以用了 custom 触发器"
+   ]
+  },
+  "R": {
+   "name": "Enchanted Crystal Arrow", "kind": "active", "max_rank": 3,
+   "inputs": {"distance_ratio": "箭飞行距离占“眩晕达到上限所需距离”的比例（0–1）"},
+   "cast": {"targeting": "direction", "range": "global", "width": 260, "radius": 400, "speed": 1500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 80, 60]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "desc": "命中第一个敌方英雄时碎裂", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[200, 400, 600] + 1.2 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": "1 + 2.5 * distance_ratio"},
+      {"type": "vision", "duration": 1},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "[200, 400, 600] + 1.2 * AP"},
+      {"type": "state", "op": "set", "name": "frost"},
+      {"type": "cc", "kind": "slow", "to": "others_hit", "strength": "lerp_level(0.2, 0.3)", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "眩晕 1→3.5 秒随飞行距离增加，资料没给达到上限所需的距离，用输入 distance_ratio 做线性插值",
+    "资料没给射程，按全图处理；速度 1500 : 2100 只记录了初速，命中时间只算了施法前摇",
+    "资料给了两个半径 400 / 350，没说明含义，这里取 400 为碎裂波及范围",
+    "飞行途中提供 1 秒视野未单独建模"
+   ]
+  }
+ }
+}

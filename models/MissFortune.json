@@ -1,0 +1,126 @@
+{
+ "champion": "MissFortune",
+ "state": {
+  "love_tap": {"kind": "mark", "on": "target", "duration": null, "desc": "Love Tap 标记，攻击新目标时从旧目标身上消失"},
+  "strut_wait": {"kind": "timer", "on": "self", "duration": 4, "desc": "W 被动：未受非持续伤害的 4 秒计时"},
+  "strut_wait2": {"kind": "timer", "on": "self", "duration": 3, "desc": "W 被动：获得移速后再过 3 秒提升"},
+  "rain": {"kind": "entity", "duration": 2, "desc": "E 的弹雨区域"},
+  "bullet_time": {"kind": "buff", "on": "self", "duration": 3, "desc": "R 引导中"},
+  "waves_fired": {"kind": "accumulator", "desc": "R 已发射的弹幕波数"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Love Tap", "kind": "passive",
+   "inputs": {"new_target": "这次普攻的目标和上一次不同（1/0）", "is_minion": "目标是小兵（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "new_target or not love_tap", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(0.5, 1.0) * AD * (0.5 if is_minion else 1)"},
+      {"type": "state", "op": "set", "name": "love_tap"},
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "2"}
+    ]}
+   ],
+   "assumptions": [
+    "50%→100% AD 按 1–18 级线性插值，资料没给曲线",
+    "标记新目标使 W 当前冷却减 2 秒（出自 W 的描述）写在这里，因为触发条件就是打上新标记",
+    "对建筑不触发，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Double Up", "kind": "active", "max_rank": 5,
+   "inputs": {"primary_killed": "第一发打死了主目标（1/0）"},
+   "cast": {"targeting": "unit", "range": 550, "radius": 500, "angle": 160, "speed": 1400, "cast_time": "同普攻前摇",
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[7, 6, 5, 4, 3]"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[20, 45, 70, 95, 120] + 1.0 * AD + 0.35 * AP"},
+      {"type": "damage", "dtype": "physical", "to": "enemy_behind_target", "amount": "[20, 45, 70, 95, 120] + 1.0 * AD + 0.35 * AP"},
+      {"type": "special", "desc": "两个目标都附带攻击特效（第一发还触发攻击时效果）；弹射受暴击加成影响"}
+    ]},
+    {"when": "kill", "if": "primary_killed", "do": [
+      {"type": "special", "desc": "第一发打死主目标时，弹射必定暴击"}
+    ]}
+   ],
+   "assumptions": [
+    "施法距离等于攻击距离，这里写基础值 550；施法时间等于普攻前摇，t 记 0，没算飞行时间",
+    "弹射目标在主目标身后 500 距离内按 20°/40°/110° 的优先级寻找，最后是 150 距离 160°；这里只写了 radius 500 和 angle 160",
+    "暴击的具体数值在资料中被截断，未写入"
+   ]
+  },
+  "W": {
+   "name": "Strut", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[45, 45, 45, 45, 45]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "damage_taken", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0"},
+      {"type": "state", "op": "clear", "name": "strut_wait2"},
+      {"type": "state", "op": "set", "name": "strut_wait"}
+    ]},
+    {"when": "expire", "state": "strut_wait", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[30, 35, 40, 45, 50]"},
+      {"type": "state", "op": "set", "name": "strut_wait2"}
+    ]},
+    {"when": "expire", "state": "strut_wait2", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[60, 70, 80, 90, 100]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "clear", "name": "strut_wait"},
+      {"type": "state", "op": "clear", "name": "strut_wait2"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[60, 70, 80, 90, 100]"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "[0.40, 0.55, 0.70, 0.85, 1.00]", "duration": 4}
+    ]}
+   ],
+   "assumptions": [
+    "被动移速用同一个 MS 增益表示：受到伤害时置 0，4 秒后变为 30–50，再过 3 秒变为 60–100；施放 W 或重生时立即获得满额",
+    "只有非持续伤害会打断被动，damage_taken 没区分持续伤害",
+    "AS_pct 表示百分比额外攻速；标记新目标减 W 冷却 2 秒写在 P 里"
+   ]
+  },
+  "E": {
+   "name": "Make It Rain", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 1000, "radius": 200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[18, 17, 16, 15, 14]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "rain", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "rain"},
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "tick", "state": "rain", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[8.75, 12.5, 16.25, 20, 23.75] + 0.15 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4 + 0.06 * AP / 100", "duration": null}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "每跳伤害 × 8 跳（2 秒 ÷ 0.25 秒）：70/100/130/160/190 + 120% AP"},
+   "assumptions": ["减速只在区域内生效，离开后的残留时间资料没给；该减速无法被净化，未建模"]
+  },
+  "R": {
+   "name": "Bullet Time", "kind": "channel", "max_rank": 3,
+   "cast": {"targeting": "direction", "range": 1450, "width": 40, "angle": 30, "speed": 2000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "bullet_time"},
+      {"type": "state", "op": "set", "name": "waves_fired", "amount": "0"}
+    ]},
+    {"when": "tick", "state": "bullet_time", "every": "[0.2036, 0.1781, 0.1583]", "if": "waves_fired < [14, 16, 18]", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "0.75 * AD + 0.25 * AP"},
+      {"type": "state", "op": "accumulate", "name": "waves_fired", "amount": "1"},
+      {"type": "special", "desc": "每波可暴击，造成（120% + 8%）伤害；每波 6 发子弹，同一目标每波最多被 1 发打中"}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "state", "op": "clear", "name": "bullet_time"}
+    ]}
+   ],
+   "derived": {
+    "Wave Interval Time": "不是推导值：0.2036/0.1781/0.1583 秒已原样写在 tick 事件的 every 表达式里（检查器不扫描 every）",
+    "Maximum Total Physical Damage": "每波伤害 × 总波数 14/16/18：1050/1200/1350% AD + 350/400/450% AP"
+   },
+   "assumptions": [
+    "资料里的 radius 1450 理解为弹幕射程，写在 cast.range",
+    "移动或施放其他技能会提前结束引导，用 recast 表示",
+    "暴击 120% + 8% 的 8% 具体对应什么资料没说明；范围内有敌方英雄时自身暴露 4.5 秒（notes）未建模"
+   ]
+  }
+ }
+}

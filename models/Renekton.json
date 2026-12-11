@@ -1,0 +1,191 @@
+{
+ "champion": "Renekton",
+ "state": {
+  "fury": {"kind": "stack", "on": "self", "max": 100, "duration": null, "desc": "怒气（0–100）"},
+  "fury_decay": {"kind": "flag", "on": "self", "duration": null, "desc": "12 秒没有获得怒气，怒气开始衰减"},
+  "emp_q": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 Q 是消耗 50 怒气的强化版"},
+  "predator": {"kind": "flag", "on": "self", "duration": 7, "desc": "W 强化的下一次普攻"},
+  "emp_w": {"kind": "flag", "on": "self", "duration": 7, "desc": "本次 W 是消耗 50 怒气的强化版"},
+  "dice_ready": {"kind": "timer", "on": "self", "duration": 4, "desc": "E 第一段命中敌人后，4 秒内可以施放第二段 Dice"},
+  "emp_e": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 Dice 是消耗 50 怒气的强化版"},
+  "dominus": {"kind": "buff", "on": "self", "duration": 15, "desc": "R 的强化形态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Reign of Anger", "kind": "passive",
+   "inputs": {"target_is_structure": "普攻目标是建筑", "no_fury_12s": "已经 12 秒没有获得怒气"},
+   "events": [
+    {"when": "attack_hit", "if": "not target_is_structure", "do": [
+      {"type": "state", "op": "add", "name": "fury", "amount": "5 * (1.5 if hp_pct < 0.5 else 1)"},
+      {"type": "state", "op": "clear", "name": "fury_decay"}
+    ]},
+    {"when": "custom", "desc": "连续 12 秒没有获得任何怒气", "if": "no_fury_12s", "do": [
+      {"type": "state", "op": "set", "name": "fury_decay"}
+    ]},
+    {"when": "tick", "state": "fury_decay", "every": 0.25, "do": [
+      {"type": "state", "op": "add", "name": "fury", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": [
+    "怒气上限 100 是我补的，资料没写上限",
+    "怒气 ≥ 50 时下一个基础技能消耗 50 怒气变为强化版：这个判定写在 Q、W、E2 各自的 cast 事件里；强化技能不产生怒气",
+    "生命低于 50% 时所有怒气获取 +50%，在每个获得怒气的表达式里都乘了 1.5"
+   ]
+  },
+  "Q": {
+   "name": "Cull the Meek", "kind": "active", "max_rank": 5,
+   "inputs": {"n_champions": "命中的敌方英雄数", "n_others": "命中的非英雄单位数"},
+   "cast": {"targeting": "self_area", "radius": 400, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["attack", "E", "R"], "duration": 0.25}
+    ]},
+    {"when": "cast", "if": "fury >= 50", "do": [
+      {"type": "state", "op": "set", "name": "emp_q"},
+      {"type": "state", "op": "add", "name": "fury", "amount": "-50"}
+    ]},
+    {"when": "hit", "t": 0, "if": "not emp_q", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[60, 90, 120, 150, 180] + 1.0 * bAD"},
+      {"type": "heal", "to": "self", "amount": "min(n_champions * ([12, 20, 28, 36, 44] + 0.17 * bAD) + n_others * ([2, 3, 4, 5, 6] + 0.02 * bAD), [50, 75, 100, 125, 150])"},
+      {"type": "state", "op": "add", "name": "fury", "amount": "min(10 * n_champions + 2.5 * n_others, 30) * (1.5 if hp_pct < 0.5 else 1)"}
+    ]},
+    {"when": "hit", "t": 0, "if": "emp_q", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[90, 135, 180, 225, 270] + 1.4 * bAD"},
+      {"type": "heal", "to": "self", "amount": "min(n_champions * ([36, 60, 84, 108, 132] + 0.51 * bAD) + n_others * ([6, 9, 12, 15, 18] + 0.06 * bAD), [200, 300, 400, 500, 600])"},
+      {"type": "state", "op": "clear", "name": "emp_q"}
+    ]}
+   ],
+   "assumptions": [
+    "资料给了两个半径 400 / 480，按 R 的描述（开大后 Q 范围变大）取 400 为普通范围、480 为 R 期间的范围",
+    "是否消耗怒气在施放瞬间按当时怒气判定",
+    "治疗修正（重伤等）在治疗上限之后结算，未建模"
+   ]
+  },
+  "W": {
+   "name": "Ruthless Predator", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "普攻目标是敌方英雄", "first_strike_crit": "第一击暴击（1 或 0）"},
+   "cast": {"targeting": "self", "range": 175, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14, 12, 10, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "predator"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "cast", "if": "fury >= 50", "do": [
+      {"type": "state", "op": "set", "name": "emp_w"},
+      {"type": "state", "op": "add", "name": "fury", "amount": "-50"}
+    ]},
+    {"when": "attack_hit", "t": 0.2, "if": "predator and not emp_w", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 20, 35, 50, 65] + 0.75 * AD + first_strike_crit * (0.75 + 0.40) * AD"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 20, 35, 50, 65] + 0.75 * AD"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.75},
+      {"type": "state", "op": "add", "name": "fury", "amount": "(5 + (10 if target_is_champion else 0)) * (1.5 if hp_pct < 0.5 else 1)"},
+      {"type": "lock", "what": ["move", "Q", "E"], "duration": 0.528},
+      {"type": "state", "op": "clear", "name": "predator"}
+    ]},
+    {"when": "attack_hit", "t": 0.2, "if": "predator and emp_w", "do": [
+      {"type": "special", "desc": "第一击命中时彻底摧毁目标身上的伤害减免护盾（目标不是野怪时）"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 20, 35, 50, 65] + 0.75 * AD + first_strike_crit * (0.75 + 0.40) * AD"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 20, 35, 50, 65] + 0.75 * AD"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[5, 20, 35, 50, 65] + 0.75 * AD"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1.5},
+      {"type": "lock", "what": ["move", "Q", "E"], "duration": 0.528},
+      {"type": "state", "op": "clear", "name": "predator"},
+      {"type": "state", "op": "clear", "name": "emp_w"}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "每击伤害 × 击数：普通 2 击 = 10/40/70/100/130 + 150% AD；强化 3 击 = 15/60/105/150/195 + 225% AD"
+   },
+   "assumptions": [
+    "强化普攻射程 175、出手时间 0.2 秒（写在 attack_hit 的 t 上）",
+    "是否消耗怒气在施放 W 时判定，是我假设的；也可能是在攻击出手时判定",
+    "每一击都附带攻击特效并产生怒气：第一击的 5 点由被动的普攻事件给，这里补第二击的 5 点，命中英雄再加 10；强化版不产生怒气",
+    "第一击可以暴击，资料写的是 (75% + 40%) AD 额外物理伤害，40% 应该是额外暴击伤害装备的部分，这里直接照抄为 0.75 + 0.40",
+    "0.528 秒的锁定从强化普攻出手结束后算起，施放 R 会提前结束锁定",
+    "强化普攻不对建筑触发，未建模"
+   ]
+  },
+  "E": {
+   "name": "Slice", "kind": "active", "max_rank": 5,
+   "inputs": {"n_champions": "穿过的敌方英雄数", "n_others": "穿过的非英雄单位数"},
+   "cast": {"targeting": "direction", "speed": "760 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[40, 70, 100, 130, 160] + 0.9 * bAD"},
+      {"type": "state", "op": "add", "name": "fury", "amount": "min(10 * n_champions + 2 * n_others, 30) * (1.5 if hp_pct < 0.5 else 1)"}
+    ]},
+    {"when": "hit", "t": 0, "if": "n_champions + n_others >= 1", "do": [
+      {"type": "state", "op": "set", "name": "dice_ready"}
+    ]}
+   ],
+   "assumptions": [
+    "冲刺距离固定但资料没给数值；伤害在穿过敌人时结算，没写固定延迟",
+    "Slice 本身没有怒气强化效果，按不消耗怒气处理"
+   ]
+  },
+  "E2": {
+   "name": "Dice", "kind": "active", "max_rank": 5,
+   "inputs": {"n_champions": "穿过的敌方英雄数", "n_others": "穿过的非英雄单位数"},
+   "cast": {"targeting": "direction", "speed": "760 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "cast", "if": "dice_ready", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction"},
+      {"type": "state", "op": "clear", "name": "dice_ready"}
+    ]},
+    {"when": "cast", "if": "fury >= 50", "do": [
+      {"type": "state", "op": "set", "name": "emp_e"},
+      {"type": "state", "op": "add", "name": "fury", "amount": "-50"}
+    ]},
+    {"when": "hit", "t": 0, "if": "not emp_e", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[40, 70, 100, 130, 160] + 0.9 * bAD"},
+      {"type": "state", "op": "add", "name": "fury", "amount": "min(10 * n_champions + 2 * n_others, 30) * (1.5 if hp_pct < 0.5 else 1)"}
+    ]},
+    {"when": "hit", "t": 0, "if": "emp_e", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[40, 70, 100, 130, 160] + 0.9 * bAD + [30, 45, 60, 75, 90] + 0.45 * bAD"},
+      {"type": "buff", "stat": "armor", "to": "enemies_hit", "amount": "-[0.25, 0.275, 0.30, 0.325, 0.35] * t_armor", "duration": 4},
+      {"type": "state", "op": "clear", "name": "emp_e"}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "Slice + Dice 两段之和：普通 = 2 × (40/70/100/130/160 + 90% 额外AD) = 80/140/200/260/320 + 180%；强化 = 再加强化额外伤害 = 110/185/260/335/410 + 225%",
+    "Total Bonus Damage": "强化 Dice 这一段的总伤害 = Dice 伤害 + 强化额外伤害 = 70/115/160/205/250 + 135% 额外AD"
+   },
+   "assumptions": [
+    "Dice 没有独立冷却，和 Slice 共用 E 的冷却（当前版本 16/14.5/13/11.5/10），只能在 Slice 命中后 4 秒内施放",
+    "速度沿用 Slice 的数值，资料没给 Dice 的",
+    "护甲削减是目标护甲的百分比，写成负的护甲加成"
+   ]
+  },
+  "R": {
+   "name": "Dominus", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 375, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "dominus"},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "[300, 500, 700]", "duration": 15},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "duration": 15},
+      {"type": "state", "op": "add", "name": "fury", "amount": "20 * (1.5 if hp_pct < 0.5 else 1)"},
+      {"type": "special", "desc": "体型增大 20%，Q 的作用半径增大（400 → 480）"}
+    ]},
+    {"when": "tick", "state": "dominus", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 75, 120] + 0.05 * bAD + 0.05 * AP"},
+      {"type": "state", "op": "add", "name": "fury", "amount": "2.5 * (1.5 if hp_pct < 0.5 else 1)"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "15 秒内每 0.5 秒一跳共 30 跳：每跳伤害 × 30，即 900/2250/3600 + 150% 额外AD + 150% AP"},
+   "assumptions": [
+    "效果在 0.25 秒施法前摇结束时生效，是我假设的",
+    "每秒 5 怒气拆成每 0.5 秒 2.5；资料说的“最多 75 怒气”就是 15 秒 × 5 的总量，没有另外加上限",
+    "结束后保留额外生命值（不超过正常上限）等备注未建模"
+   ]
+  }
+ }
+}

@@ -1,0 +1,186 @@
+{
+ "champion": "Khazix",
+ "state": {
+  "unseen_threat": {"kind": "flag", "on": "self", "duration": null, "desc": "被动：下一次对敌方英雄的普攻强化"},
+  "void_assault": {"kind": "buff", "on": "self", "duration": 1.25, "desc": "R 的隐形（未进化 1.25 秒）"},
+  "void_assault_evolved": {"kind": "buff", "on": "self", "duration": 2, "desc": "进化 R 的隐形（2 秒）"},
+  "r_casts": {"kind": "stack", "on": "self", "max": 3, "duration": null, "desc": "本轮 R 已施放的次数（含首次）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Unseen Threat", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "敌方队伍失去卡兹克的视野", "do": [
+      {"type": "state", "op": "set", "name": "unseen_threat"}
+    ]},
+    {"when": "attack_hit", "if": "unseen_threat", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(17, 136) + 0.5 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.25", "duration": 2},
+      {"type": "state", "op": "clear", "name": "unseen_threat"}
+    ]}
+   ],
+   "assumptions": [
+    "17→136 随等级按 1–18 级线性插值，资料没给具体曲线",
+    "只对敌方英雄的普攻生效；施放 R 也会获得（写在 R 里）；资料没给持续时间"
+   ]
+  },
+  "Q": {
+   "name": "Taste Their Fear", "kind": "active", "max_rank": 5,
+   "inputs": {"isolated": "目标被孤立（附近没有它的友军）（1/0）"},
+   "cast": {"targeting": "unit", "range": 325, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[4, 4, 4, 4, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([80, 105, 130, 155, 180] + 1.1 * bAD) * (2.1 if isolated else 1)"}
+    ]}
+   ],
+   "derived": {"Increased Damage": "对孤立目标伤害提高 110%，即基础伤害 × 2.1"},
+   "assumptions": ["资料里的半径 375 按理解是判定“孤立”的范围，资料没有明说"]
+  },
+  "Q2": {
+   "name": "Evolved Reaper Claws", "kind": "active", "max_rank": 5,
+   "inputs": {"isolated": "目标被孤立（1/0）"},
+   "cast": {"targeting": "unit", "range": 375, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[4, 4, 4, 4, 4]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([80, 105, 130, 155, 180] + 1.1 * bAD) * (2.1 if isolated else 1)"}
+    ]},
+    {"when": "cast", "if": "isolated", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.45"}
+    ]}
+   ],
+   "assumptions": [
+    "这是进化后的 Q：普攻和 Q 的距离 +50（325 → 375），其余伤害、施法时间、消耗沿用 Q",
+    "孤立判定在施法开始时进行（资料备注），所以冷却减少挂在 cast 上"
+   ]
+  },
+  "W": {
+   "name": "Void Spike", "kind": "active", "max_rank": 5,
+   "inputs": {"self_in_explosion": "卡兹克自己在爆炸范围内（1/0）"},
+   "cast": {"targeting": "direction", "range": 1025, "radius": 275, "width": 140, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75]"}, "cooldown": "[9, 9, 9, 9, 9]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[85, 115, 145, 175, 205] + 1.0 * bAD"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "self_in_explosion", "do": [
+      {"type": "heal", "to": "self", "amount": "[55, 75, 95, 115, 135] + 0.5 * AP"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算施法前摇 0.25 秒，没算飞行时间；尖刺命中敌人时爆炸，没命中敌人不会爆炸（也就不会治疗）是我的理解"]
+  },
+  "W2": {
+   "name": "Evolved Spike Racks", "kind": "active", "max_rank": 5,
+   "inputs": {"self_in_explosion": "卡兹克自己在爆炸范围内（1/0）", "isolated": "目标被孤立（1/0）"},
+   "cast": {"targeting": "direction", "range": 1025, "radius": 275, "width": 140, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75]"}, "cooldown": "[9, 9, 9, 9, 9]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[85, 115, 145, 175, 205] + 1.0 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.6 if isolated else 0.4", "duration": 2},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "self_in_explosion", "limit": "once_per_cast", "do": [
+      {"type": "heal", "to": "self", "amount": "[55, 75, 95, 115, 135] + 0.5 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "这是进化后的 W：呈锥形射出三簇尖刺，多次爆炸对同一目标不重复造成伤害，也不重复治疗；其余数值沿用 W",
+    "显形只对敌方英雄生效；锥形角度资料没给"
+   ]
+  },
+  "E": {
+   "name": "Leap", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 700, "radius": 300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[65, 100, 135, 170, 205] + 0.4 * bAD"}
+    ]}
+   ],
+   "assumptions": ["伤害在落地时造成，跳跃时长资料没给，这里延迟写 0；跳跃途中可以施放 Q"]
+  },
+  "E2": {
+   "name": "Evolved Wings", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 900, "radius": 300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[65, 100, 135, 170, 205] + 0.4 * bAD"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "E", "amount": "0"}
+    ]}
+   ],
+   "assumptions": [
+    "这是进化后的 E：施放距离 +200（700 → 900），参与击杀敌方英雄时重置冷却；伤害等沿用 E",
+    "kill 事件只指参与击杀敌方英雄"
+   ]
+  },
+  "R": {
+   "name": "Void Assault", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 85, 70]"},
+   "events": [
+    {"when": "custom", "desc": "R 每升一级可以选择进化一个技能（每个技能只能进化一次）", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 2},
+      {"type": "special", "desc": "被选中的技能改用进化形态（Q2 / W2 / E2 / R2）"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "void_assault"},
+      {"type": "state", "op": "set", "name": "r_casts", "amount": "1"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 1.25},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.4", "duration": 1.25},
+      {"type": "state", "op": "set", "name": "unseen_threat"}
+    ]},
+    {"when": "recast", "if": "r_casts < 2", "window": [3.25, 15.25], "do": [
+      {"type": "state", "op": "set", "name": "void_assault"},
+      {"type": "state", "op": "add", "name": "r_casts", "amount": "1"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 1.25},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.4", "duration": 1.25},
+      {"type": "state", "op": "set", "name": "unseen_threat"}
+    ]}
+   ],
+   "assumptions": [
+    "隐形是“不可见”，用 stealth 表示；普攻会在前摇结束时打破隐形，未写入事件",
+    "再次施放窗口：隐形结束（1.25 秒）后再过 2 秒开始，持续 12 秒，即施放后 3.25–15.25 秒；再次施放不耗蓝",
+    "进化时进入 2 秒施法，期间不能行动是我的理解；不能施法时无法进化"
+   ]
+  },
+  "R2": {
+   "name": "Evolved Adaptive Cloaking", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 85, 70]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "void_assault_evolved"},
+      {"type": "state", "op": "set", "name": "r_casts", "amount": "1"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 2},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.4", "duration": 2},
+      {"type": "state", "op": "set", "name": "unseen_threat"}
+    ]},
+    {"when": "recast", "if": "r_casts < 3", "window": [4, 16], "do": [
+      {"type": "state", "op": "set", "name": "void_assault_evolved"},
+      {"type": "state", "op": "add", "name": "r_casts", "amount": "1"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 2},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.4", "duration": 2},
+      {"type": "state", "op": "set", "name": "unseen_threat"}
+    ]}
+   ],
+   "assumptions": [
+    "这是进化后的 R：隐形持续 2 秒，可以再次施放两次；移速、冷却、消耗沿用 R",
+    "再次施放窗口按同样规则推算为隐形结束（2 秒）后 2 秒起的 12 秒，即 4–16 秒；第二次再次施放的窗口是否从第一次再次施放重新计算，资料没说，这里没区分"
+   ]
+  }
+ }
+}

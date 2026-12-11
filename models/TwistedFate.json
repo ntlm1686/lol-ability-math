@@ -1,0 +1,143 @@
+{
+ "champion": "TwistedFate",
+ "state": {
+  "card_cycle": {"kind": "timer", "on": "self", "duration": 6, "desc": "W 正在蓝→红→金循环切牌，每张停留 0.5 秒"},
+  "blue_card": {"kind": "flag", "on": "self", "duration": 6, "desc": "已选蓝牌，强化下一次普攻"},
+  "red_card": {"kind": "flag", "on": "self", "duration": 6, "desc": "已选红牌，强化下一次普攻"},
+  "gold_card": {"kind": "flag", "on": "self", "duration": 6, "desc": "已选金牌，强化下一次普攻"},
+  "deck": {"kind": "stack", "on": "self", "max": 3, "duration": null, "desc": "E 的层数，3 层时下一次普攻触发额外伤害"},
+  "destiny": {"kind": "timer", "on": "self", "duration": null, "desc": "R 的显形期，持续 6/8/10 秒，期间可再次施放传送"},
+  "gate": {"kind": "timer", "on": "self", "duration": 1.5, "desc": "传送前的 1.5 秒引导"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Loaded Dice", "kind": "passive",
+   "inputs": {"dice_roll": "基础骰子点数 1–6（偏向 6，期望 4）", "crit_roll_success": "按暴击率判定是否多掷一次", "crit_dice_roll": "额外骰子点数 1–6（偏向 1，期望 3）"},
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "resource", "op": "restore", "resource": "gold", "amount": "dice_roll"}
+    ]},
+    {"when": "kill", "if": "crit_roll_success", "do": [
+      {"type": "resource", "op": "restore", "resource": "gold", "amount": "crit_dice_roll"}
+    ]}
+   ],
+   "assumptions": [
+    "资料正文没写单位，按备注是额外金币",
+    "骰子的具体概率分布资料没给，只给了期望（基础 4，额外 3），所以点数作为输入"
+   ]
+  },
+  "Q": {
+   "name": "Wild Cards", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1450, "angle": 56, "speed": 1000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[6, 5.75, 5.5, 5.25, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 105, 150, 195, 240] + 0.5 * bAD + 0.85 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "三张牌呈扇形飞出，同一敌人每次施放只受一次伤害",
+    "命中时间只算了 0.25 秒施法时间，没算飞行时间（速度 1000）"
+   ]
+  },
+  "W": {
+   "name": "Pick a Card", "kind": "active", "max_rank": 5,
+   "inputs": {"hovered_card": "再次施放时正亮着的牌：1 蓝，2 红，3 金"},
+   "cast": {"targeting": "self", "radius": 325, "speed": 1500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[6, 6, 6, 6, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "card_cycle"}
+    ]},
+    {"when": "recast", "if": "card_cycle and hovered_card == 1", "window": [0, 6], "do": [
+      {"type": "state", "op": "clear", "name": "card_cycle"},
+      {"type": "state", "op": "set", "name": "blue_card"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "recast", "if": "card_cycle and hovered_card == 2", "window": [0, 6], "do": [
+      {"type": "state", "op": "clear", "name": "card_cycle"},
+      {"type": "state", "op": "set", "name": "red_card"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "recast", "if": "card_cycle and hovered_card == 3", "window": [0, 6], "do": [
+      {"type": "state", "op": "clear", "name": "card_cycle"},
+      {"type": "state", "op": "set", "name": "gold_card"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "blue_card", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([40, 60, 80, 100, 120] + 1.0 * AD + 1.0 * AP) * (1 + 0.575 * crit)"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[70, 90, 110, 130, 150]"},
+      {"type": "state", "op": "clear", "name": "blue_card"}
+    ]},
+    {"when": "attack_hit", "if": "red_card", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([30, 45, 60, 75, 90] + 1.0 * AD + 0.7 * AP) * (1 + 0.35 * crit)"},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "([30, 45, 60, 75, 90] + 1.0 * AD + 0.7 * AP) * (1 + 0.35 * crit)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 2.5},
+      {"type": "state", "op": "clear", "name": "red_card"}
+    ]},
+    {"when": "attack_hit", "if": "gold_card", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([15, 22.5, 30, 37.5, 45] + 1.0 * AD + 0.5 * AP) * (1 + 0.25 * crit)"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[1, 1.25, 1.5, 1.75, 2]"},
+      {"type": "state", "op": "clear", "name": "gold_card"}
+    ]}
+   ],
+   "derived": {
+    "Stun Duration": "不是推导值：1/1.25/1.5/1.75/2 已原样写在金牌眩晕效果的 duration 表达式里，校验器不读取 duration 字段，所以登记在这里"
+   },
+   "assumptions": [
+    "强化普攻的伤害是“改造后的魔法伤害”，取代普攻原本的物理伤害（公式里已含 100% AD）；模拟器的普攻物理伤害会重复计算",
+    "暴击率加成按线性处理：蓝 0%→57.5%、红 0%→35%、金 0%→25%，即乘 (1 + 系数 × 暴击率)，crit 为 0–1；这次攻击本身不会暴击",
+    "强化普攻有 0.25 秒施法时间，这里直接用 attack_hit 表示",
+    "6 秒内不选牌会怎样资料没说，未建模；第一张牌随机，顺序固定为蓝→红→金",
+    "红牌的范围取数据栏的半径 325",
+    "选牌的再次施放在被限制施法的控制下也能用"
+   ]
+  },
+  "E": {
+   "name": "Stacked Deck", "kind": "passive", "max_rank": 5,
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.15, 0.25, 0.35, 0.45, 0.55]"}
+    ]},
+    {"when": "attack_hit", "if": "deck >= 3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[65, 90, 115, 140, 165] + 0.2 * bAD + 0.4 * AP"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "set", "name": "deck", "amount": "0 if deck >= 3 else deck + 1"}
+    ]}
+   ],
+   "assumptions": [
+    "这是纯被动技能，没有施放信息",
+    "满 3 层后的那次普攻消耗全部层数、自身不再叠层（两种情况合写在第二个 attack_hit 事件里）",
+    "对建筑伤害减半、复活时直接获得满层，未建模"
+   ]
+  },
+  "R": {
+   "name": "Destiny", "kind": "active", "max_rank": 3,
+   "inputs": {"time_since_cast": "距离第一次施放 R 过去的秒数"},
+   "cast": {"targeting": "self", "range": 5500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[170, 140, 110]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "destiny"},
+      {"type": "status", "kind": "revealed", "to": "all_enemy_champions", "duration": "[6, 8, 10]"}
+    ]},
+    {"when": "recast", "if": "destiny and time_since_cast >= 0.5 and time_since_cast <= [6, 8, 10]", "do": [
+      {"type": "state", "op": "clear", "name": "destiny"},
+      {"type": "state", "op": "set", "name": "gate"},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "gate", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location", "distance": 5500},
+      {"type": "special", "desc": "传送时销毁所有以崔斯特为目标的飞行物"}
+    ]}
+   ],
+   "assumptions": [
+    "只显形可被选取的敌方英雄；5500 是传送的最大距离",
+    "再次施放的窗口是施放后 0.5 秒到显形结束（6/8/10 秒），用输入 time_since_cast 表示，因为 window 字段写不了随等级变化的值",
+    "传送后显形是否继续资料没说；这里在开始引导时清掉 destiny 只表示不能再次施放",
+    "被缚地或定身时不能再次施放；引导被打断的情况未建模"
+   ]
+  }
+ }
+}

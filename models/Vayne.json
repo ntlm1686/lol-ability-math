@@ -1,0 +1,104 @@
+{
+ "champion": "Vayne",
+ "state": {
+  "silver_bolts": {"kind": "stack", "on": "target", "max": 3, "duration": 3.5, "desc": "圣银弩箭层数；攻击新目标时旧目标身上的层数消失"},
+  "tumble_attack": {"kind": "flag", "on": "self", "duration": 3, "desc": "Q 强化的下一次普攻"},
+  "final_hour": {"kind": "timer", "on": "self", "duration": null, "desc": "R 终极时刻；值 = 剩余持续秒数（初始 8/10/12）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Night Hunter", "kind": "passive",
+   "inputs": {"facing_enemy_champion": "是否正面朝向 2000 范围内可见的敌方英雄（失去视野后还保留 2 秒）"},
+   "events": [
+    {"when": "always", "if": "facing_enemy_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "90 if final_hour else 30"}
+    ]}
+   ],
+   "assumptions": ["“附近”取资料里的 2000 半径"]
+  },
+  "Q": {
+   "name": "Tumble", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "speed": "500 + MS", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[6, 5, 4, 3, 2]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "speed": "500 + MS"},
+      {"type": "state", "op": "set", "name": "tumble_attack"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "cast", "if": "final_hour", "do": [
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 1}
+    ]},
+    {"when": "attack_hit", "if": "tumble_attack", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[0.75, 0.85, 0.95, 1.05, 1.15] * AD + 0.5 * AP"},
+      {"type": "state", "op": "clear", "name": "tumble_attack"}
+    ]}
+   ],
+   "assumptions": [
+    "翻滚距离是固定值但资料没给数字；不能穿墙",
+    "R 期间 Q 的冷却缩短 30/40/50% 写在 R 里（数值属于 R）",
+    "隐身在普攻起手或施放技能时立即结束；强化普攻的前摇不可取消；翻滚动画结束前不能普攻"
+   ]
+  },
+  "W": {
+   "name": "Silver Bolts", "kind": "passive", "max_rank": 5,
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "silver_bolts", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "silver_bolts", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "max([0.06, 0.07, 0.08, 0.09, 0.10] * t_max_hp, [50, 65, 80, 95, 110])"},
+      {"type": "state", "op": "clear", "name": "silver_bolts"}
+    ]}
+   ],
+   "assumptions": [
+    "E 也会叠一层，写在 E 的事件里",
+    "攻击新的敌人时旧目标的层数消失，这一点只写在状态说明里，没有单独的事件",
+    "对野怪 200 上限未建模"
+   ]
+  },
+  "E": {
+   "name": "Condemn", "kind": "active", "max_rank": 5,
+   "inputs": {"hits_terrain": "目标被击退途中是否撞到地形（1/0）"},
+   "cast": {"targeting": "unit", "range": 550, "speed": 2200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[90, 90, 90, 90, 90]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[50, 85, 120, 155, 190] + 0.5 * bAD"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": 475},
+      {"type": "state", "op": "add", "name": "silver_bolts", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hits_terrain", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[75, 127.5, 180, 232.5, 285] + 0.75 * bAD"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1.5}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "基础伤害 + 撞墙额外伤害，即 125/212.5/300/387.5/475 + 125% 额外AD"},
+   "assumptions": [
+    "命中时间只算了 0.25 秒前摇，没算弩箭飞行和击退途中的时间；眩晕从撞墙那一刻开始计时",
+    "资料给了两个速度 2200 / 2000，没说明各自含义，弹道速度取 2200"
+   ]
+  },
+  "R": {
+   "name": "Final Hour", "kind": "active", "max_rank": 3,
+   "inputs": {"damaged_within_3s": "击杀/助攻的英雄是否在 3 秒内被薇恩伤害过（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80]"}, "cooldown": "[100, 85, 70]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "final_hour", "amount": "[8, 10, 12]"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[35, 50, 65]", "duration": "[8, 10, 12]"},
+      {"type": "buff", "stat": "Q_cooldown_reduction_pct", "to": "self", "amount": "[0.30, 0.40, 0.50]", "duration": "[8, 10, 12]"}
+    ]},
+    {"when": "kill", "if": "final_hour and damaged_within_3s", "do": [
+      {"type": "state", "op": "set", "name": "final_hour", "amount": "min(final_hour + 4, [8, 10, 12])"}
+    ]}
+   ],
+   "assumptions": [
+    "final_hour 的值表示剩余秒数：施放时设为 8/10/12，击杀延长 4 秒但不超过原始持续时间；攻击力和 Q 冷却缩减随之一起延长",
+    "被动移速变为三倍（写在被动里）和 Q 施放后隐身 1 秒（写在 Q 里）都以 final_hour 为条件",
+    "Q 冷却缩短用自定义属性 Q_cooldown_reduction_pct 表示"
+   ]
+  }
+ }
+}

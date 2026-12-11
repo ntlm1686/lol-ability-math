@@ -1,0 +1,490 @@
+{
+ "champion": "Poppy",
+ "state": {
+  "buckler_cd": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "被动的冷却：16/12/8 秒（随等级），资料没给等级分界点"
+  },
+  "buckler": {
+   "kind": "entity",
+   "duration": 5,
+   "desc": "掉在地上的圆盾：1 秒落地后最多停留 4 秒；敌方英雄踩上去会把它踩碎"
+  },
+  "q_field": {
+   "kind": "entity",
+   "duration": 1,
+   "desc": "Q 砸出的区域，1 秒后爆裂"
+  },
+  "steadfast": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 2,
+   "desc": "W 的光环，阻止敌人冲刺"
+  },
+  "r_charge": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 4,
+   "desc": "R 的蓄力"
+  }
+ },
+ "abilities": {
+  "P": {
+   "name": "Iron Ambassador",
+   "kind": "passive",
+   "inputs": {
+    "killed_by_buckler": "目标被圆盾击杀，或圆盾命中时目标已经死亡"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "if": "not buckler_cd and not killed_by_buckler",
+     "desc": "投盾普攻；命中后圆盾落到目标附近",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "350",
+       "desc": "只对这一次投盾普攻生效"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "lerp_level(20, 180)"
+      },
+      {
+       "type": "spawn",
+       "entity": "buckler",
+       "at": "目标附近，命中后 1 秒落地"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "buckler"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "buckler_cd"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "not buckler_cd and killed_by_buckler",
+     "desc": "投盾普攻击杀目标（或命中时目标已死）：圆盾不落地，直接弹回 Poppy",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "350",
+       "desc": "只对这一次投盾普攻生效"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "lerp_level(20, 180)"
+      },
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "lerp_level(0.11, 0.20) * HP",
+       "duration": 3
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "buckler_cd"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "if": "buckler",
+     "desc": "Poppy 走到圆盾上把它捡起来",
+     "do": [
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "lerp_level(0.11, 0.20) * HP",
+       "duration": 3
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "buckler"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "20→180 的伤害和 11%→20% 的护盾随等级按 1–18 级线性插值",
+    "圆盾弹回 Poppy 时视为立刻捡到并获得护盾，资料只说“弹回”",
+    "敌方英雄踩碎圆盾只写在状态说明里，没有单独的事件"
+   ]
+  },
+  "Q": {
+   "name": "Hammer Shock",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "target_is_minion_or_monster": "目标是小兵或野怪"
+   },
+   "cast": {
+    "targeting": "direction",
+    "width": 160,
+    "cast_time": 0.3325,
+    "cost": {
+     "resource": "mana",
+     "amount": "[35, 40, 45, 50, 55]"
+    },
+    "cooldown": "[8, 7, 6, 5, 4]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3325,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_hit",
+       "amount": "[30, 55, 80, 105, 130] + 1.0 * bAD + (min(0.09 * t_max_hp, [75, 105, 135, 165, 195]) if target_is_minion_or_monster else 0.09 * t_max_hp)"
+      },
+      {
+       "type": "spawn",
+       "entity": "q_field",
+       "at": "被砸中的区域"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "q_field"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.20, 0.25, 0.30, 0.35, 0.40]",
+       "duration": 1,
+       "desc": "只在区域内时被减速"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "q_field",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "[30, 55, 80, 105, 130] + 1.0 * bAD + (min(0.09 * t_max_hp, [75, 105, 135, 165, 195]) if target_is_minion_or_monster else 0.09 * t_max_hp)"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "Maximum Minion/Monster Damage": "基础伤害 + 生命比例部分的上限，即 30+75 / 55+105 / 80+135 / 105+165 / 130+195，加 100% 额外AD",
+    "Total Physical Damage": "砸击和爆裂两段都命中：单段伤害 × 2",
+    "Total Maximum Minion/Monster Damage": "对小兵/野怪的单段最大伤害 × 2"
+   },
+   "assumptions": [
+    "资料没给射程（长度）"
+   ]
+  },
+  "W": {
+   "name": "Steadfast Presence",
+   "kind": "active",
+   "max_rank": 5,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 400,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 50, 50, 50, 50]"
+    },
+    "cooldown": "[20, 18, 16, 14, 12]"
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "armor_pct",
+       "to": "self",
+       "amount": "0.24 if hp_pct < 0.4 else 0.12",
+       "desc": "总护甲按比例提高"
+      },
+      {
+       "type": "buff",
+       "stat": "MR_pct",
+       "to": "self",
+       "amount": "0.24 if hp_pct < 0.4 else 0.12",
+       "desc": "总魔抗按比例提高"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "steadfast"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "0.4",
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "if": "steadfast",
+     "limit": "once_per_target",
+     "desc": "敌人试图冲进光环或在光环内冲刺，被拦下",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[70, 110, 150, 190, 230] + 0.7 * AP"
+      },
+      {
+       "type": "cc",
+       "kind": "airborne",
+       "to": "target",
+       "duration": 0.5
+      },
+      {
+       "type": "cc",
+       "kind": "ground",
+       "to": "target",
+       "duration": 2
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.25",
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "禁锢地面和减速只在成功打断冲刺时才有；免疫控制/位移的敌人只受伤害（资料备注），这里没有区分",
+    "移速加成 40% 持续 2 秒，和光环同时结束，资料的句子没有把持续时间单独写给移速"
+   ]
+  },
+  "E": {
+   "name": "Heroic Charge",
+   "kind": "active",
+   "max_rank": 5,
+   "inputs": {
+    "hit_terrain": "被推着走的目标撞到了地形"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 475,
+    "speed": 1800,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[70, 70, 70, 70, 70]"
+    },
+    "cooldown": "[14, 13, 12, 11, 10]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target",
+       "speed": 1800
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[40, 60, 80, 100, 120] + 0.6 * bAD"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "target",
+       "distance": 400,
+       "desc": "带着目标一起向前，最多 400"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "if": "hit_terrain",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[40, 60, 80, 100, 120] + 0.6 * bAD"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[1.6, 1.7, 1.8, 1.9, 2.0]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "Total Physical Damage": "撞墙时两段伤害都生效：单段伤害 × 2",
+    "Stun Duration": "就是眩晕效果 duration 字段里的 1.6/1.7/1.8/1.9/2 秒（已写进模型，但校验器不扫描 duration 字段）"
+   },
+   "assumptions": [
+    "冲刺耗时取决于距离（速度 1800），hit 事件没有写固定延迟",
+    "冲刺朝施放时目标所在的位置，目标离开后不会被命中（资料备注），未建模"
+   ]
+  },
+  "R": {
+   "name": "Keeper's Verdict",
+   "kind": "charged",
+   "max_rank": 3,
+   "inputs": {
+    "charge_time": "松手前蓄力了多少秒"
+   },
+   "cast": {
+    "targeting": "direction",
+    "width": 180,
+    "speed": 2500,
+    "cast_time": 0.25,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 100, 100]"
+    },
+    "cooldown": "[140, 120, 100]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "r_charge"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "-0.15",
+       "duration": 4,
+       "desc": "蓄力期间自身减速，松手即结束"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "r_charge and charge_time < 0.5",
+     "desc": "未蓄满 0.5 秒：原地把锤子向上挥",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "[100, 150, 200] + 0.45 * bAD"
+      },
+      {
+       "type": "cc",
+       "kind": "airborne",
+       "to": "enemies_in_area",
+       "duration": 1
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "r_charge and charge_time >= 0.5",
+     "desc": "蓄力 0.5 秒以上：身前有人就直接击飞；没人则放出冲击波，撞到第一个敌方英雄时锤子从地下冒出",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_hit",
+       "amount": "(1 + 1.0) * ([100, 150, 200] + 0.45 * bAD)"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_hit",
+       "to": "敌方泉水方向",
+       "distance": "最多 3400，蓄力 0.5→1 秒期间逐渐增加"
+      },
+      {
+       "type": "status",
+       "kind": "untargetable",
+       "to": "enemies_hit",
+       "duration": null,
+       "desc": "被击飞途中"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "enemies_hit",
+       "duration": null,
+       "desc": "被击飞途中"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "r_charge",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "r_charge"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "r_charge",
+     "desc": "蓄满 4 秒没有松手，或蓄力被打断：技能取消",
+     "do": [
+      {
+       "type": "cooldown",
+       "op": "set",
+       "ability": "R",
+       "amount": "15"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "Increased Damage": "蓄力 0.5 秒以上伤害提高 100%：基础伤害 × 2，即 200/300/400 + 90% 额外AD"
+   },
+   "assumptions": [
+    "施法时间 0.25 / 0.35 没说明哪个对应哪种松手，取 0.25，事件里没有再加这段延迟",
+    "蓄力 0.5 秒时的最小击飞距离和射程资料没给；半径 180 / 225 没说明含义",
+    "蓄满的版本把敌人击退（期间不可被选中），没有再写原地击飞 1 秒",
+    "站在敌方泉水里的敌人只会被原地击飞 0.75 秒（资料备注），未建模"
+   ]
+  }
+ }
+}

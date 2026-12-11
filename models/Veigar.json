@@ -1,0 +1,105 @@
+{
+ "champion": "Veigar",
+ "state": {
+  "phenomenal_evil": {"kind": "accumulator", "on": "self", "duration": null, "desc": "超凡邪力层数，无上限，永久保留"},
+  "cage": {"kind": "entity", "duration": 3, "desc": "E 的牢笼"},
+  "horizon_stun": {"kind": "timer", "on": "target", "duration": null, "desc": "被牢笼边缘眩晕；值 = 眩晕秒数（1.5–2.5）"},
+  "cage_immune": {"kind": "timer", "on": "target", "duration": 4.5, "desc": "碰过牢笼边缘后 4.5 秒内不会再次被影响"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Phenomenal Evil Power", "kind": "passive",
+   "inputs": {"champions_hit": "这次技能命中的敌方英雄数", "champion_takedown": "是否是英雄击杀/助攻（1/0）"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "1 * phenomenal_evil"}
+    ]},
+    {"when": "ability_hit", "if": "champions_hit >= 1", "do": [
+      {"type": "state", "op": "add", "name": "phenomenal_evil", "amount": "champions_hit"}
+    ]},
+    {"when": "kill", "if": "champion_takedown", "do": [
+      {"type": "state", "op": "add", "name": "phenomenal_evil", "amount": "5"}
+    ]}
+   ],
+   "assumptions": ["技能不需要造成伤害或真正影响到目标，只要打中英雄就给层数"]
+  },
+  "Q": {
+   "name": "Baleful Strike", "kind": "active", "max_rank": 5,
+   "inputs": {"large_unit": "被击杀的是大型小兵或大型野怪（1/0）"},
+   "cast": {"targeting": "direction", "range": 1050, "width": 140, "speed": 2200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[6, 5.5, 5, 4.5, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[80, 120, 160, 200, 240] + [0.50, 0.55, 0.60, 0.65, 0.70] * AP", "max_targets": 2}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "state", "op": "add", "name": "phenomenal_evil", "amount": "3 if large_unit else 1"}
+    ]}
+   ],
+   "assumptions": [
+    "只对最先命中的两个敌人造成伤害（max_targets = 2）",
+    "资料给了两个射程 1050 / 990，没说明区别，取 1050",
+    "命中时间只算了 0.25 秒前摇，没算飞行时间",
+    "击杀层数只来自暗弹本身的击杀；与被动的命中/击杀层数叠加"
+   ]
+  },
+  "W": {
+   "name": "Dark Matter", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 950, "radius": 240, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "vision", "duration": 1.221},
+      {"type": "special", "desc": "实际冷却 = 8 × 0.9^(超凡邪力层数 ÷ 50)，表达式语法里没有乘方，只能写在这里"}
+    ]},
+    {"when": "hit", "t": 1.221, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[85, 140, 195, 250, 305] + [0.60, 0.70, 0.80, 0.90, 1.00] * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "当前版本数据里冷却是 0（因为冷却由层数公式决定），这里用百科的基础值 8 秒，随层数缩短的公式写在 special 里",
+    "1.221 秒延迟从施法前摇开始时算起（资料注释），所以 hit 的 t 就是 1.221"
+   ]
+  },
+  "E": {
+   "name": "Event Horizon", "kind": "active", "max_rank": 5,
+   "inputs": {"touches_edge": "该敌人是否碰到了牢笼边缘（1/0）"},
+   "cast": {"targeting": "location", "range": 725, "radius": 390, "inner_radius": 290, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[20, 18.5, 17, 15.5, 14]"},
+   "events": [
+    {"when": "after", "t": 0.75, "do": [
+      {"type": "spawn", "entity": "cage", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "cage"}
+    ]},
+    {"when": "hit", "t": 0.75, "window": [0.75, 3.75], "if": "touches_edge and not cage_immune", "limit": "once_per_target", "do": [
+      {"type": "cc", "kind": "knockdown", "to": "target", "duration": null},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[1.5, 1.75, 2, 2.25, 2.5]"},
+      {"type": "state", "op": "set", "name": "horizon_stun", "amount": "[1.5, 1.75, 2, 2.25, 2.5]"},
+      {"type": "state", "op": "set", "name": "cage_immune"}
+    ]}
+   ],
+   "assumptions": [
+    "牢笼成形时间 = 0.25 秒前摇 + 0.5 秒延迟（资料没说延迟是否包含前摇）",
+    "资料给了三个半径 411 / 290 / 390，只说明 390 是给击杀参与标记用的；这里把 390 当外沿、290 当内沿，411 未使用",
+    "眩晕时长同时写在 cc 的 duration 和 horizon_stun 的值里（检查器不读 duration 字段）",
+    "免疫位移的敌人只会被眩晕不会被击倒；抵消了眩晕的单位同样进入 4.5 秒免疫"
+   ]
+  },
+  "R": {
+   "name": "Primordial Burst", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 650, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 90, 60]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([175, 250, 325] + [0.65, 0.70, 0.75] * AP) * (1 + (1 - t_hp_pct))"}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "最小伤害 × 2（目标损失生命带来的 +100% 上限），即 350/500/650 + 130/140/150% AP"},
+   "assumptions": [
+    "伤害加成 0%→100% 按目标已损失生命比例线性计算；资料没写在多少血量时达到上限，这里假设损失 100% 时才到顶",
+    "冷却用当前版本的 120/90/60，百科写的是 100/80/60",
+    "命中时间只算了前摇，没算弹道飞行时间；前摇期间目标死亡/不可选取/超出范围则取消且不进冷却"
+   ]
+  }
+ }
+}

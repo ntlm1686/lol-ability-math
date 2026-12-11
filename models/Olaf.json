@@ -1,0 +1,111 @@
+{
+ "champion": "Olaf",
+ "state": {
+  "axe": {"kind": "entity", "duration": 9, "desc": "落在地上的斧头，停留时间等于 Q 的冷却（落地后才开始计时）"},
+  "ragnarok": {"kind": "buff", "on": "self", "duration": 3, "desc": "诸神黄昏的狂暴状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Berserker Rage", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "lerp_level(0.5, 1.0) * min((1 - hp_pct) / 0.7, 1)"},
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "lerp_level(0.08, 0.25) * min((1 - hp_pct) / 0.7, 1)"}
+    ]}
+   ],
+   "assumptions": ["加成随已损失生命线性增长，损失 70% 时达到上限，资料没给具体曲线",
+                   "上限 50%→100% 攻速、8%→25% 生命偷取随等级按 1–18 级线性插值"]
+  },
+  "Q": {
+   "name": "Undertow", "kind": "active", "max_rank": 5,
+   "inputs": {"distance_frac": "斧头飞行距离的比例（0 = 最近，1 = 最远）", "pickup_delay": "斧头落地后过了多少秒才被捡起"},
+   "cast": {"targeting": "location", "range": 1000, "width": 180, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[9, 9, 9, 9, 9]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[60, 110, 160, 210, 260] + 1.0 * bAD"},
+      {"type": "damage", "dtype": "physical", "to": "monsters_hit", "amount": "[10, 25, 40, 55, 70]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.25, 0.30, 0.35, 0.40, 0.45]", "duration": "1.5 + 1.0 * distance_frac"},
+      {"type": "buff", "stat": "armor", "to": "enemy_champions_hit", "amount": "-0.2 * t_armor", "duration": 4},
+      {"type": "spawn", "entity": "axe", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "axe"},
+      {"type": "vision", "duration": 0.5}
+    ]},
+    {"when": "custom", "if": "axe", "desc": "Olaf 走到斧头上把它捡起来", "do": [
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "max(2.5 - pickup_delay, 0)"},
+      {"type": "state", "op": "clear", "name": "axe"}
+    ]}
+   ],
+   "derived": {"Total Monster Damage": "基础伤害 + 对野怪的额外伤害，即 60+10 / 110+25 / 160+40 / 210+55 / 260+70，加 100% 额外AD"},
+   "assumptions": ["减速 1.5→2.5 秒随飞行距离线性变化",
+                   "捡斧后冷却变为 2.5→0 秒（取决于落地后经过的时间），资料没给曲线，这里假设每过 1 秒少 1 秒",
+                   "射程取 1000；数据里的 425 和半径 100 / 250 / 300 没说明含义，未使用",
+                   "命中时间只算了施法前摇 0.25 秒，没算飞行时间；斧头在飞行结束后才落地",
+                   "施放时附近野怪获得 5 秒幽灵状态，未建模"]
+  },
+  "W": {
+   "name": "Tough It Out", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.40, 0.50, 0.60, 0.70, 0.80]", "duration": 5},
+      {"type": "shield", "to": "self", "amount": "[10, 40, 70, 100, 130] + 0.175 * min(missing_hp, 0.7 * HP)", "duration": 2.5},
+      {"type": "attack_reset"}
+    ]}
+   ],
+   "assumptions": ["“上限为 70% 已损失生命”理解为：计算护盾时已损失生命最多按最大生命的 70% 算；资料的说法有歧义",
+                   "攻速增益已经在身上时再次获得不会重置普攻（资料标注为 bug），未建模"]
+  },
+  "E": {
+   "name": "Reckless Swing", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "普攻目标是野怪", "target_is_champion": "E 的目标是敌方英雄"},
+   "cast": {"targeting": "unit", "range": 325, "cast_time": 0.25,
+            "cost": {"resource": "health", "amount": "0.3 * ([70, 115, 160, 205, 250] + 0.5 * AD)"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[70, 115, 160, 205, 250] + 0.5 * AD"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "heal", "to": "self", "amount": "0.3 * ([70, 115, 160, 205, 250] + 0.5 * AD)"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "2 if target_is_monster else 1"}
+    ]}
+   ],
+   "assumptions": ["当前版本数据把消耗记为 0（因为不是法力消耗）；真实消耗是生命值，等于伤害的 30%（即百科的 21/34.5/48/61.5/75 + 15% AD），所以校验器会提醒消耗与版本数据不同",
+                   "施法时间随额外攻速从 0.25 秒降到 0.175 秒，这里取 0.25 秒",
+                   "生命消耗不会让 Olaf 低于 1 点生命，未建模"]
+  },
+  "R": {
+   "name": "Ragnarok", "kind": "active", "max_rank": 3,
+   "inputs": {"target_is_champion": "普攻目标是敌方英雄", "e_cast_on_champion": "这次命中是对敌方英雄施放的 E", "facing_champion": "是否面朝 2000 范围内可见的敌方英雄"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[10, 15, 20]"},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[10, 15, 20]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "ragnarok"},
+      {"type": "status", "kind": "cleanse_cc", "to": "self"},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 3},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[10, 20, 30] + 0.25 * AD", "duration": 3}
+    ]},
+    {"when": "cast", "if": "facing_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.20, 0.45, 0.70]", "duration": 1}
+    ]},
+    {"when": "attack_hit", "if": "ragnarok and target_is_champion", "do": [
+      {"type": "special", "desc": "狂暴的剩余时间延长，最多补到 2.5 秒（控制免疫和攻击力加成一起延长）"}
+    ]},
+    {"when": "ability_hit", "if": "ragnarok and e_cast_on_champion", "do": [
+      {"type": "special", "desc": "狂暴的剩余时间延长，最多补到 2.5 秒（控制免疫和攻击力加成一起延长）"}
+    ]}
+   ],
+   "assumptions": ["“持续时间延长，最多 2.5 秒”理解为把剩余时间补到 2.5 秒；延长持续时间无法用现有效果表达，放在 special 里",
+                   "体型增大 10% 未建模",
+                   "攻击力加成里的 25% AD 会随当前攻击力动态变化并放大固定加成（资料备注），这里按施放时的 AD 计算"]
+  }
+ }
+}

@@ -1,0 +1,123 @@
+{
+ "champion": "Alistar",
+ "state": {
+  "triumph": {"kind": "stack", "on": "self", "max": 7, "duration": null, "desc": "Triumph 层数，阵亡时清空"},
+  "roar_cd": {"kind": "timer", "on": "self", "duration": 3, "desc": "被动治疗的内置冷却"},
+  "trampling": {"kind": "buff", "on": "self", "duration": 5, "desc": "E 践踏持续中"},
+  "trample_stacks": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "E 的层数，持续到践踏结束"},
+  "trample_ready": {"kind": "flag", "on": "self", "duration": 6, "desc": "E 满 5 层后强化的下一次普攻"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Triumphant Roar", "kind": "passive",
+   "inputs": {"champions_cc": "这次技能眩晕或位移到的敌方英雄数", "big_death": "附近死亡的是否为敌方英雄或史诗野怪（1/0）"},
+   "events": [
+    {"when": "ability_hit", "if": "champions_cc >= 1", "do": [
+      {"type": "state", "op": "add", "name": "triumph", "amount": "champions_cc"}
+    ]},
+    {"when": "kill", "desc": "附近有敌方单位死亡（不要求阿利斯塔击杀）：小兵或非史诗野怪 +1，英雄或史诗野怪 +7", "do": [
+      {"type": "state", "op": "add", "name": "triumph", "amount": "7 if big_death else 1"}
+    ]},
+    {"when": "state_max", "state": "triumph", "if": "not roar_cd", "do": [
+      {"type": "state", "op": "clear", "name": "triumph"},
+      {"type": "heal", "to": "self", "amount": "0.05 * HP"},
+      {"type": "heal", "to": "allies_in_area", "amount": "0.07 * HP"},
+      {"type": "state", "op": "set", "name": "roar_cd"}
+    ]},
+    {"when": "expire", "state": "roar_cd", "if": "triumph >= 7", "desc": "冷却期间攒满的层数在冷却结束时立刻触发", "do": [
+      {"type": "state", "op": "clear", "name": "triumph"},
+      {"type": "heal", "to": "self", "amount": "0.05 * HP"},
+      {"type": "heal", "to": "allies_in_area", "amount": "0.07 * HP"},
+      {"type": "state", "op": "set", "name": "roar_cd"}
+    ]}
+   ],
+   "assumptions": [
+    "内置冷却取资料里被动的 cd=3 秒（正文只写“几秒”）",
+    "资料给了两个半径 1000 / 950，没说明哪个是治疗范围、哪个是感知死亡的范围",
+    "kill 触发器在这里表示“附近敌方单位死亡”，不要求是阿利斯塔击杀"
+   ]
+  },
+  "Q": {
+   "name": "Pulverize", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 375, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 100, 140, 180, 220] + 0.8 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["在 W 冲刺中预先输入时施法时间缩短为 0.15 秒，未建模"]
+  },
+  "W": {
+   "name": "Headbutt", "kind": "active", "max_rank": 5,
+   "inputs": {"in_reach": "到达时目标是否在 400 距离内（1/0）"},
+   "cast": {"targeting": "unit", "range": 650, "speed": 1200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1200}
+    ]},
+    {"when": "hit", "t": 0.429, "if": "in_reach", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[55, 110, 165, 220, 275] + 1.0 * AP"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": 700, "duration": 0.5},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": [
+    "到达时间 0.429 秒取自资料备注里“最大距离、目标半径 65”的例子；实际冲刺速度随距离变化（1200 起，距离越近越快）",
+    "冲刺中预先输入 Q 时击退距离缩短到 200，未建模"
+   ]
+  },
+  "E": {
+   "name": "Trample", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "这一跳是否伤害到至少一个敌方英雄（1/0）", "is_champion": "普攻目标是否为英雄（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "trampling"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 5}
+    ]},
+    {"when": "tick", "state": "trampling", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[8, 11, 14, 17, 20] + 0.07 * AP"},
+      {"type": "state", "op": "add", "name": "trample_stacks", "amount": "hit_champion"}
+    ]},
+    {"when": "state_max", "state": "trample_stacks", "do": [
+      {"type": "state", "op": "set", "name": "trample_ready"}
+    ]},
+    {"when": "expire", "state": "trampling", "do": [
+      {"type": "state", "op": "clear", "name": "trample_stacks"}
+    ]},
+    {"when": "attack_hit", "if": "trample_ready and is_champion", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(20, 275)"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1},
+      {"type": "state", "op": "clear", "name": "trample_ready"},
+      {"type": "state", "op": "clear", "name": "trampling"},
+      {"type": "state", "op": "clear", "name": "trample_stacks"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "5 秒内每 0.5 秒一跳共 10 跳：每跳伤害 × 10"},
+   "assumptions": [
+    "20→275 按 1–18 级线性插值，资料没给具体曲线",
+    "强化普攻命中后“结束践踏效果”理解为践踏本身也一并结束"
+   ]
+  },
+  "R": {
+   "name": "Unbreakable Will", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "status", "kind": "cc_cleanse", "to": "self", "duration": 0},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.55, 0.65, 0.75]", "duration": 7}
+    ]}
+   ],
+   "assumptions": [
+    "解除自身全部控制效果用 status 的 cc_cleanse（瞬时）表示，词表里没有专门的净化效果",
+    "效果按 0.25 秒施法时间结束后生效；真实伤害不受减免"
+   ]
+  }
+ }
+}

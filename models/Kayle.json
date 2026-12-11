@@ -1,0 +1,120 @@
+{
+ "champion": "Kayle",
+ "state": {
+  "zeal": {"kind": "stack", "on": "self", "max": 5, "duration": 5, "desc": "狂热层数，每层加攻速；5 层时进入“崇高”状态"},
+  "starfire": {"kind": "flag", "on": "self", "duration": 6, "desc": "E 强化的下一次普攻"},
+  "divine_judgment": {"kind": "timer", "on": "target", "duration": 2.5, "desc": "R 的无敌时间，结束时剑雨落下"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Divine Ascent", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "450 if level >= 16 else (350 if level >= 6 else 0)"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "(0.30 + 0.05 * AP / 100) if level >= 16 else 0"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.1 if level >= 16 else 0"},
+      {"type": "buff", "stat": "size_pct", "to": "self", "amount": "0.1 if level >= 11 else 0"}
+    ]},
+    {"when": "attack_hit", "if": "level < 16", "do": [
+      {"type": "state", "op": "add", "name": "zeal", "amount": "1"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "(0.06 + 0.01 * AP / 100) * zeal", "duration": 5}
+    ]},
+    {"when": "state_max", "state": "zeal", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.1", "duration": 5}
+    ]},
+    {"when": "attack_hit", "if": "level >= 11 and (zeal >= 5 or level >= 16)", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "lerp_level(20, 41) + 0.1 * bAD + 0.25 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "四个形态在 1/6/11/16 级加技能点时获得，这里直接用英雄等级判断",
+    "6 级变为远程，攻击距离 +350（共 525）；16 级再 +100（共 625），并永久获得满层狂热效果（30% + 每 100 AP 5% 攻速，10% 移速）",
+    "狂热层数和火焰波都在普攻出手时（on-attack）触发，这里挂在 attack_hit 上；叠到第 5 层的那次普攻是否立刻放出火焰波，资料没说，这里按会",
+    "每层攻速按生成该层时的法强锁定，这里按当前法强统一计算",
+    "火焰波 20→41 随等级的变化按 1–18 级线性插值，实际 11 级才获得，资料没给曲线；火焰波受暴击修正未建模"
+   ]
+  },
+  "Q": {
+   "name": "Radiant Blast", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 150, "speed": 1600, "cast_time": 0.264,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.264, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 100, 140, 180, 220] + 0.6 * bAD + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.26, 0.32, 0.38, 0.44, 0.50]", "duration": 2},
+      {"type": "buff", "stat": "armor", "to": "enemies_in_area", "amount": "0 - 0.15 * t_armor", "duration": 4},
+      {"type": "buff", "stat": "MR", "to": "enemies_in_area", "amount": "0 - 0.15 * t_MR", "duration": 4}
+    ]}
+   ],
+   "assumptions": [
+    "冷却和消耗用当前版本的 10/9.5/9/8.5/8 和 60/70/80/90/100，百科数据是 12/11/10/9/8 和 70/75/80/85/90",
+    "施法时间等于凯尔的普攻前摇时间（随攻速变化）；传送门固定在施法开始后 0.264 秒射出飞剑，这里把 0.264 秒当作命中延迟，没算飞行时间",
+    "飞剑命中第一个敌人后展开，范围内敌人都受到效果；资料没给射程和展开范围的数值"
+   ]
+  },
+  "W": {
+   "name": "Celestial Blessing", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 900, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[15, 15, 15, 15, 15]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "heal", "to": "self", "amount": "[55, 80, 105, 130, 155] + 0.25 * AP"},
+      {"type": "heal", "to": "ally", "amount": "[55, 80, 105, 130, 155] + 0.25 * AP"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.24, 0.28, 0.32, 0.36, 0.40] + 0.08 * AP / 100", "duration": 2},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "[0.24, 0.28, 0.32, 0.36, 0.40] + 0.08 * AP / 100", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "效果在施法开始时生效（资料备注），施法时间不打断移动",
+    "没有指定目标或对自己施放时，自动选择范围内最近的友方英雄（优先生命最低的）"
+   ]
+  },
+  "E": {
+   "name": "Starfire Spellblade", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "radius": 350, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[15, 20, 25, 30, 35] + 0.1 * bAD + 0.2 * AP"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "starfire"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "350 if level < 6 else 0", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "starfire and level >= 11", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_near_target", "amount": "([0.08, 0.085, 0.09, 0.095, 0.10] + 0.015 * AP / 100) * t_missing_hp"},
+      {"type": "special", "desc": "爆炸把这次普攻的伤害（含攻击特效）也施加给目标周围 350 范围内的敌人，受暴击修正影响"}
+    ]},
+    {"when": "attack_hit", "if": "starfire", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([0.08, 0.085, 0.09, 0.095, 0.10] + 0.015 * AP / 100) * t_missing_hp"},
+      {"type": "state", "op": "clear", "name": "starfire"}
+    ]}
+   ],
+   "assumptions": [
+    "强化普攻前摇不可取消；6 级前这次普攻变为远程（射程 525，即 +350）",
+    "已损生命值伤害对野怪上限 400、对建筑无额外伤害未建模",
+    "11 级后的爆炸对周围敌人按各自的已损生命值结算，是我的理解"
+   ]
+  },
+  "R": {
+   "name": "Divine Judgment", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 900, "radius": 675, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 50, 0]"}, "cooldown": "[140, 110, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "invulnerable", "to": "ally", "duration": 2.5},
+      {"type": "state", "op": "set", "name": "divine_judgment"}
+    ]},
+    {"when": "expire", "state": "divine_judgment", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 300, 400] + 1.0 * bAD + 0.7 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 140/110/80，百科数据是 160/120/80",
+    "目标可以是自己或一名友方英雄，这里统一写 ally；无敌从施法开始时生效是我的假设，施法时间 0.5 秒不打断移动",
+    "资料给的半径是 675 / 675 / 775，这里取 675；伤害范围以目标为中心"
+   ]
+  }
+ }
+}

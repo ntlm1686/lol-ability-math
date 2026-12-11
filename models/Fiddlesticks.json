@@ -1,0 +1,125 @@
+{
+ "champion": "Fiddlesticks",
+ "state": {
+  "pretending": {"kind": "flag", "on": "self", "duration": null, "desc": "正在假扮稻草人假人"},
+  "sweeper_drone": {"kind": "entity", "duration": 6, "desc": "6 级后放假人时附带的扫描无人机"},
+  "fear_ready": {"kind": "flag", "on": "self", "duration": null, "desc": "Q 被动就绪：下一个伤害技能附带恐惧"},
+  "terrified": {"kind": "timer", "on": "target", "duration": null, "desc": "恐惧；数值=恐惧秒数，随 Q 等级"},
+  "fear_immune": {"kind": "timer", "on": "target", "duration": null, "desc": "被恐惧过的目标在此期间不会再被恐惧；数值=秒数，等于 Q 的冷却"},
+  "harvest": {"kind": "buff", "on": "self", "duration": 2, "desc": "W 引导中（最多 2 秒）"},
+  "crowstorm": {"kind": "buff", "on": "self", "duration": 5, "desc": "R 落地后的群鸦风暴"}
+ },
+ "abilities": {
+  "P": {
+   "name": "A Harmless Scarecrow", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "原地站着不动、不行动也没被作用满 2 秒", "do": [
+      {"type": "state", "op": "set", "name": "pretending"}
+    ]},
+    {"when": "custom", "desc": "移动、受到伤害、普攻、施法、被技能或控制命中", "if": "pretending", "do": [
+      {"type": "state", "op": "clear", "name": "pretending"}
+    ]},
+    {"when": "custom", "desc": "放置一个稻草人假人（饰品）", "if": "level >= 6", "do": [
+      {"type": "spawn", "entity": "sweeper_drone", "at": "假人位置"},
+      {"type": "state", "op": "set", "name": "sweeper_drone"}
+    ]}
+   ],
+   "assumptions": ["稻草人假人饰品本身（充能、视野、假动作）资料只是提到，未建模", "资料里半径 900 的含义没说明，未使用"]
+  },
+  "Q": {
+   "name": "Terrify", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 575, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[65, 65, 65, 65, 65]"}, "cooldown": "[15, 14.5, 14, 13.5, 13]"},
+   "events": [
+    {"when": "custom", "desc": "脱离战斗至少 2.5 秒且没被敌方看见，或者正在假扮假人", "do": [
+      {"type": "state", "op": "set", "name": "fear_ready"}
+    ]},
+    {"when": "ability_hit", "if": "fear_ready and not fear_immune", "do": [
+      {"type": "cc", "kind": "fear", "to": "enemies_hit", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.9", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "state", "op": "set", "name": "terrified", "amount": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "state", "op": "set", "name": "fear_immune", "amount": "[15, 14.5, 14, 13.5, 13]"},
+      {"type": "state", "op": "clear", "name": "fear_ready"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "fear_immune", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "max([80, 120, 160, 200, 240], ([0.08, 0.09, 0.10, 0.11, 0.12] + 0.06 * AP / 100) * t_cur_hp)"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "not fear_immune", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "max([40, 60, 80, 100, 120], ([0.04, 0.045, 0.05, 0.055, 0.06] + 0.03 * AP / 100) * t_cur_hp)"},
+      {"type": "cc", "kind": "fear", "to": "target", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.9", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "state", "op": "set", "name": "terrified", "amount": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "state", "op": "set", "name": "fear_immune", "amount": "[15, 14.5, 14, 13.5, 13]"}
+    ]}
+   ],
+   "assumptions": ["恐惧时长随技能等级变化，除了写在 cc 的 duration 里，也写进计时器 terrified 的 amount（数值=秒数）", "90% 减速按恐惧期间生效处理，资料只写“恐惧会让目标减速 90%”", "恐惧免疫时间等于 Q 的冷却，这里用基础冷却，没算技能急速；免疫期内再次尝试恐惧不会刷新它", "加倍伤害只对施放前就已处于恐惧免疫期的目标生效，所以“已免疫”的 hit 事件排在前面，避免同一次施放先挂上免疫再触发加倍", "对野怪伤害上限 400 未建模", "被动的恐惧只对有伤害的技能生效；刚被看见或进入战斗时有很短的宽限期"]
+  },
+  "W": {
+   "name": "Bountiful Harvest", "kind": "channel", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是野怪", "target_is_minion": "目标是小兵", "completed": "引导没有被打断，完整结束"},
+   "cast": {"targeting": "self_area", "radius": 650, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "harvest"},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 2},
+      {"type": "lock", "what": ["attack", "move", "Q", "E", "R"], "duration": 2}
+    ]},
+    {"when": "tick", "state": "harvest", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "(1.35 if target_is_monster else (0.5 if target_is_minion else 1)) * ([15, 22.5, 30, 37.5, 45] + 0.1125 * AP)"},
+      {"type": "heal", "to": "self", "amount": "(0.45 if target_is_monster else (0.15 if target_is_minion else [0.25, 0.325, 0.40, 0.475, 0.55])) * (1.35 if target_is_monster else (0.5 if target_is_minion else 1)) * ([15, 22.5, 30, 37.5, 45] + 0.1125 * AP)"}
+    ]},
+    {"when": "expire", "state": "harvest", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "(1.35 if target_is_monster else (0.5 if target_is_minion else 1)) * [0.12, 0.145, 0.17, 0.195, 0.22] * t_missing_hp"},
+      {"type": "heal", "to": "self", "amount": "(0.45 if target_is_monster else (0.15 if target_is_minion else [0.25, 0.325, 0.40, 0.475, 0.55])) * (1.35 if target_is_monster else (0.5 if target_is_minion else 1)) * [0.12, 0.145, 0.17, 0.195, 0.22] * t_missing_hp"}
+    ]},
+    {"when": "expire", "state": "harvest", "if": "completed", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.6"}
+    ]},
+    {"when": "recast", "if": "harvest", "desc": "移动、普攻、施法等打断引导，或所有目标死亡/拉断连线", "do": [
+      {"type": "state", "op": "clear", "name": "harvest"}
+    ]}
+   ],
+   "derived": {
+    "Damage per second": "每跳伤害 × 每秒 4 跳，即 60/90/120/150/180 + 45% AP",
+    "Total Magic Damage": "2 秒共 8 跳 × 每跳伤害 + 最后一跳附加的已损失生命伤害",
+    "Total Heal per Champion": "对英雄的治疗比例 25–55% × 总伤害",
+    "Total Heal per Monster": "对野怪伤害 135% × 治疗比例 45% = 总伤害 × 60.75%",
+    "Total Heal per Minion": "对小兵伤害 50% × 治疗比例 15% = 总伤害 × 7.5%"
+   },
+   "assumptions": ["2 秒引导每 0.25 秒一跳共 8 跳；最后一跳的附加伤害写在 expire 事件里（只含已损失生命那部分，普通部分已由第 8 跳的 tick 结算）", "每个被连线的敌人各自结算伤害和治疗，治疗按减免前伤害算", "最后一跳附加伤害对野怪上限 400 未建模", "引导被打断时没有最后一跳的附加伤害，这里的 expire 事件没区分", "连线距离、敌人走出范围拉断连线未建模；附近必须有敌人才能施放"]
+  },
+  "E": {
+   "name": "Reap", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 850, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 105, 140, 175, 210] + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 1.25},
+      {"type": "cc", "kind": "silence", "to": "enemies_in_center", "duration": 1.25}
+    ]}
+   ],
+   "assumptions": ["镰刀区域的形状、宽度和中心区域的大小资料没给"]
+  },
+  "R": {
+   "name": "Crowstorm", "kind": "channel", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 800, "radius": 600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 110, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "E"], "duration": 1.5}
+    ]},
+    {"when": "after", "t": 1.5, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location"},
+      {"type": "state", "op": "set", "name": "crowstorm"}
+    ]},
+    {"when": "tick", "state": "crowstorm", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[37.5, 62.5, 87.5] + 0.125 * AP"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "5 秒内每 0.25 秒一跳共 20 跳 × 每跳伤害，即 750/1250/1750 + 250% AP"},
+   "assumptions": ["引导 1.5 秒被打断则不会闪现；禁锢不会打断", "群鸦跟着费德提克移动", "R 是伤害技能，满足 Q 被动条件时落地第一跳会附带恐惧"]
+  }
+ }
+}

@@ -1,0 +1,201 @@
+{
+ "champion": "TahmKench",
+ "state": {
+  "acquired_taste": {"kind": "stack", "on": "target", "max": 3, "duration": 5, "desc": "培养品味层数（仅敌方英雄）；持续时间结束后每 0.67 秒掉一层"},
+  "grey_health": {"kind": "accumulator", "on": "self", "duration": null, "desc": "E 储存的灰色生命，上限为最大生命的 300%"},
+  "recently_damaged": {"kind": "timer", "on": "self", "duration": 4, "desc": "最近 4 秒内受过伤害"},
+  "grey_healing": {"kind": "buff", "on": "self", "duration": null, "desc": "正在把灰色生命转化为回复"},
+  "devoured": {"kind": "flag", "on": "target", "duration": 3, "desc": "目标在塔姆肚子里"},
+  "shield_decay": {"kind": "timer", "on": "target", "duration": null, "desc": "友军被吐出后护盾开始衰减"}
+ },
+ "abilities": {
+  "P": {
+   "name": "An Acquired Taste", "kind": "passive",
+   "inputs": {"target_is_champion": "目标是敌方英雄"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "per_level([6, 8.470588, 10.941176, 13.411765, 15.882353, 18.352941, 20.823529, 23.294118, 25.764706, 28.235294, 30.705882, 33.176471, 35.647059, 38.117647, 40.588235, 43.058824, 45.529412, 48]) + 0.015 * AP * bHP / 100 + 0.04 * bHP"}
+    ]},
+    {"when": "attack_hit", "if": "target_is_champion", "do": [
+      {"type": "state", "op": "add", "name": "acquired_taste", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "6→48 的逐级数值取自 Q 的数据表（两处是同一个数）",
+    "Q 的被动伤害和叠层写在 Q 自己的事件里",
+    "层数到期后每 0.67 秒掉一层，这里按整体 5 秒到期处理",
+    "被动伤害对防御塔也生效，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Tongue Lash", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "第一个命中的是敌方英雄"},
+   "cast": {"targeting": "direction", "width": 140, "speed": 2800, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 46, 42, 38, 34]"}, "cooldown": "[7, 6.5, 6, 5.5, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "W", "R_on_other_target"], "duration": null}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[75, 120, 165, 210, 255] + per_level([6, 8.470588, 10.941176, 13.411765, 15.882353, 18.352941, 20.823529, 23.294118, 25.764706, 28.235294, 30.705882, 33.176471, 35.647059, 38.117647, 40.588235, 43.058824, 45.529412, 48]) + 1.0 * AP + 0.015 * AP * bHP / 100 + 0.04 * bHP"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.5", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "[10, 15, 20, 25, 30] + [0.05, 0.055, 0.06, 0.065, 0.07] * missing_hp"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_champion and acquired_taste >= 3", "do": [
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 1.5},
+      {"type": "special", "desc": "对 3 层目标：Q 飞行期间可免费施放 R，把目标拉到塔姆身边后吞下"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_champion", "do": [
+      {"type": "state", "op": "set", "name": "acquired_taste", "amount": "0 if acquired_taste >= 3 else acquired_taste + 1"}
+    ]}
+   ],
+   "assumptions": [
+    "射程资料没给；射程和弹速随塔姆体型增大，未建模",
+    "舌头飞行期间不能移动/攻击/放 W/对其他目标放 R，持续时间资料没给具体数（备注说到最远距离恒为 0.33 秒）",
+    "命中时间只算施法前摇 0.25 秒，没算飞行时间",
+    "命中 3 层目标时眩晕并把层数清零，这次命中不再叠新层（这是我的理解，资料没明说）；否则叠 1 层。两种情况合写在最后一个事件的表达式里"
+   ]
+  },
+  "W": {
+   "name": "Abyssal Dive", "kind": "channel", "max_rank": 5,
+   "inputs": {"champions_hit": "浮出时命中的敌方英雄数"},
+   "cast": {"targeting": "location", "range": "[1000, 1050, 1100, 1150, 1200]", "radius": 275, "channel_time": 1.35,
+            "cost": {"resource": "mana", "amount": "[60, 75, 90, 105, 120]"}, "cooldown": "[21, 20, 19, 18, 17]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 2.0},
+      {"type": "vision", "duration": 1.35, "at": "target_location"}
+    ]},
+    {"when": "after", "t": 0.75, "do": [
+      {"type": "status", "kind": "revealed", "to": "destination_indicator", "duration": 0.75}
+    ]},
+    {"when": "after", "t": 1.5, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location"}
+    ]},
+    {"when": "hit", "t": 1.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[100, 135, 170, 205, 240] + 1.5 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1}
+    ]},
+    {"when": "hit", "t": 1.5, "if": "champions_hit >= 1", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "0.4 * [60, 75, 90, 105, 120]"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "[0.40, 0.425, 0.45, 0.475, 0.50]"}
+    ]}
+   ],
+   "assumptions": [
+    "时间线：引导 1.35 秒 → 0.15 秒延迟后闪现到目标点（1.5 秒）→ 引导结束后 0.65 秒内不能行动（到 2.0 秒）",
+    "伤害和击飞按闪现到位的同一时刻（1.5 秒）结算，资料没给浮出的具体时刻",
+    "资料给了两个半径 275/200，没说明区别，这里取 275",
+    "引导 0.75 秒后敌人能看到落点指示，用 revealed 表示",
+    "引导会被死亡、缚地、定身等打断，未建模"
+   ]
+  },
+  "E": {
+   "name": "Thick Skin", "kind": "active", "max_rank": 5,
+   "inputs": {"nearby_enemy_champions": "附近可见的敌方英雄数（死活都算）"},
+   "cast": {"targeting": "self", "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[3, 3, 3, 3, 3]"},
+   "events": [
+    {"when": "damage_taken", "if": "nearby_enemy_champions < 2", "do": [
+      {"type": "state", "op": "accumulate", "name": "grey_health", "amount": "min([0.15, 0.23, 0.31, 0.39, 0.47] * dmg, 3 * HP - grey_health)"}
+    ]},
+    {"when": "damage_taken", "if": "nearby_enemy_champions >= 2", "do": [
+      {"type": "state", "op": "accumulate", "name": "grey_health", "amount": "min([0.42, 0.44, 0.46, 0.48, 0.50] * dmg, 3 * HP - grey_health)"}
+    ]},
+    {"when": "damage_taken", "do": [
+      {"type": "state", "op": "set", "name": "recently_damaged"},
+      {"type": "state", "op": "clear", "name": "grey_healing"}
+    ]},
+    {"when": "expire", "state": "recently_damaged", "do": [
+      {"type": "state", "op": "set", "name": "grey_healing"}
+    ]},
+    {"when": "tick", "state": "grey_healing", "every": 0.264, "if": "grey_health > 0", "do": [
+      {"type": "heal", "to": "self", "amount": "min(0.10 * HP, lerp_level(0.45, 1.0) * grey_health)"},
+      {"type": "state", "op": "accumulate", "name": "grey_health", "amount": "0 - min(0.10 * HP / lerp_level(0.45, 1.0), grey_health)"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "self", "amount": "grey_health", "duration": 2.5},
+      {"type": "state", "op": "set", "name": "grey_health", "amount": "0"},
+      {"type": "state", "op": "clear", "name": "grey_healing"}
+    ]}
+   ],
+   "assumptions": [
+    "dmg 指减免后的伤害",
+    "回复比例 45%→100% 按 1–18 级线性插值，资料没给曲线",
+    "灰色生命的自动回复建模为：每 0.264 秒回复最大生命的 10%，同时按回复比例的倒数扣掉相应灰色生命，直到用完；资料的描述比较含糊",
+    "自动回复还要求 E 不在冷却中，这个条件没法写进事件",
+    "施法时间 0.25 取自数据栏，正文没提"
+   ]
+  },
+  "R": {
+   "name": "Devour", "kind": "active", "max_rank": 3,
+   "inputs": {"target_is_ally": "目标是友方英雄"},
+   "cast": {"targeting": "unit", "range": 250, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "if": "not target_is_ally and acquired_taste >= 3", "do": [
+      {"type": "state", "op": "clear", "name": "acquired_taste"},
+      {"type": "move", "kind": "pull", "who": "target", "to": "self", "duration": 0.25},
+      {"type": "cc", "kind": "suppress", "to": "target", "duration": 3.25},
+      {"type": "cc", "kind": "ground", "to": "self", "duration": 3.25},
+      {"type": "cc", "kind": "slow", "to": "self", "strength": "0.4", "duration": 3.25}
+    ]},
+    {"when": "cast", "if": "target_is_ally", "do": [
+      {"type": "move", "kind": "pull", "who": "ally", "to": "self", "duration": 0.25}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "devoured"},
+      {"type": "status", "kind": "untargetable", "to": "target", "duration": 3},
+      {"type": "status", "kind": "displacement_immune", "to": "target", "duration": 3}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_ally", "do": [
+      {"type": "shield", "to": "ally", "amount": "[650, 800, 950] + 1.0 * AP"},
+      {"type": "lock", "what": ["ally_all_actions"], "duration": 3},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.4", "duration": 3},
+      {"type": "lock", "what": ["movement_spells_except_W"], "duration": 3}
+    ]},
+    {"when": "expire", "state": "devoured", "do": [
+      {"type": "special", "desc": "到时间自动施放 R2（吐出），朝塔姆面向的方向；若正在 W 中则等 W 结束后再吐"}
+    ]}
+   ],
+   "assumptions": [
+    "当前版本数据的冷却是 0/0/0，显然不是真实冷却，这里用百科的 120/100/80",
+    "对敌人只能在其有 3 层品味时施放，施放时消耗全部层数",
+    "压制、塔姆自身的缚地和 40% 减速覆盖施法时间加吞入期间，最长 0.25 + 3 秒；提前吐出则提前结束",
+    "吞入 1 秒后可主动施放 R2；被吞的友军也可以用移动指令让塔姆朝其选择的方向吐出（被定身时不行）",
+    "40% 移速加成持续 3 秒，按资料原文；吞入友军期间不能用除 W 以外的位移技能",
+    "和 Q 联动时拉拽距离更远、速度更快，未建模"
+   ]
+  },
+  "R2": {
+   "name": "Regurgitate", "kind": "active", "max_rank": 3,
+   "inputs": {"target_is_ally": "肚子里的是友方英雄"},
+   "cast": {"targeting": "direction", "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[0, 0, 0]"},
+   "events": [
+    {"when": "cast", "if": "devoured", "do": [
+      {"type": "state", "op": "clear", "name": "devoured"},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 0.25},
+      {"type": "move", "kind": "knockback", "who": "target", "to": "target_direction"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not target_is_ally", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 250, 400] + (0.15 + 0.07 * AP / 100) * t_max_hp"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "target_is_ally", "do": [
+      {"type": "state", "op": "set", "name": "shield_decay"}
+    ]},
+    {"when": "tick", "state": "shield_decay", "every": 0.25, "do": [
+      {"type": "shield", "to": "ally", "amount": "0 - 50"}
+    ]}
+   ],
+   "assumptions": [
+    "R2 没有独立的费用和冷却，写成 0；只能在 R 吞入 1 秒后、3 秒内使用",
+    "伤害在吐出位移结束时结算，位移距离和时间资料没给，这里只算了 0.25 秒施法时间",
+    "友军护盾被吐出后每 0.25 秒衰减 50，用数值为负的护盾效果表示",
+    "把目标吐出的位移用 knockback 表示（备注说这也算作目标的冲刺）"
+   ]
+  }
+ }
+}

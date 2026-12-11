@@ -1,0 +1,178 @@
+{
+ "champion": "Skarner",
+ "state": {
+  "quaking": {"kind": "stack", "on": "target", "max": 3, "duration": 4, "desc": "震颤层数，3 层时持续受到魔法伤害"},
+  "boulder": {"kind": "stack", "on": "self", "max": 3, "duration": 5, "desc": "Q 强化的剩余普攻次数（举着巨石）"},
+  "impact": {"kind": "timer", "on": "self", "duration": 2.75, "desc": "E 冲锋中"},
+  "grabbed": {"kind": "timer", "on": "target", "duration": null, "desc": "E 抓住了目标；数值 = 抓住后冲锋还剩的秒数（1 或 0.5）"},
+  "impaled": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "被 R 刺穿并压制"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Threads of Vibration", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "quaking", "amount": "1"}
+    ]},
+    {"when": "tick", "state": "quaking", "every": 0.5, "if": "quaking >= 3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(0.05, 0.09) / 8 * t_max_hp) if quaking >= 3 else 0"}
+    ]}
+   ],
+   "assumptions": [
+    "3 层时在 4 秒内造成 5%→9% 最大生命的魔法伤害，每 0.5 秒一跳共 8 跳（即每跳 0.63%→1.13%）；随等级按 1–18 级线性插值",
+    "Q 的强化普攻本身就是普攻，由这里的 attack_hit 叠层；Q 的范围伤害给周围敌人叠层未建模；Q2 和 R 的叠层写在各自技能里",
+    "对野怪的上限（总计 100→300，每跳 12.5→37.5）未建模",
+    "被闪避或致盲打空的普攻不叠层未建模"
+   ]
+  },
+  "Q": {
+   "name": "Shattered Earth", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是否为野怪（1/0）"},
+   "cast": {"targeting": "self", "radius": 300, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[8, 6.75, 5.5, 4.25, 3]"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "state", "op": "set", "name": "boulder", "amount": "3"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "duration": 5},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 5}
+    ]},
+    {"when": "attack_hit", "if": "boulder", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[10, 20, 30, 40, 50] + 0.8 * bAD + 0.03 * bHP"}
+    ]},
+    {"when": "attack_hit", "if": "boulder == 1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "min(0.08 * t_max_hp, [150, 200, 250, 300, 350]) if target_is_monster else 0.08 * t_max_hp"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 1}
+    ]},
+    {"when": "attack_hit", "if": "boulder", "do": [
+      {"type": "state", "op": "add", "name": "boulder", "amount": "-1"}
+    ]}
+   ],
+   "derived": {"Total Bonus Physical Damage": "三次强化普攻的额外伤害之和，即单次 × 3"},
+   "assumptions": [
+    "冷却和消耗用当前版本的 8/6.75/5.5/4.25/3 和 30，百科写的是 13/11.5/10/8.5/7 和 45",
+    "强化在施法前摇 0.35 秒结束后获得；三次普攻“彼此间隔 5 秒内”，每次普攻刷新 5 秒计时（add 操作会重置持续时间）",
+    "enemies_in_area 指普攻目标及其周围 300 范围内的敌人，包括建筑；第三击的 8% 最大生命伤害不作用于建筑（未建模）",
+    "施放 0.5 秒后可以用 Q2（Upheaval）提前把巨石扔出去",
+    "E 冲锋期间 Q 的持续时间暂停，未建模；强化普攻被格挡/闪避时不触发范围效果但仍消耗次数，未建模"
+   ]
+  },
+  "Q2": {
+   "name": "Upheaval", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是否为野怪（1/0）"},
+   "cast": {"targeting": "direction", "width": 180, "radius": 300, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "0"}},
+   "events": [
+    {"when": "cast", "if": "boulder", "window": [0.5, 5], "do": [
+      {"type": "state", "op": "clear", "name": "boulder"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[10, 20, 30, 40, 50] + 0.8 * bAD + 0.03 * bHP + (min(0.08 * t_max_hp, [150, 200, 250, 300, 350]) if target_is_monster else 0.08 * t_max_hp)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.4", "duration": 1},
+      {"type": "state", "op": "add", "name": "quaking", "amount": "1"}
+    ]}
+   ],
+   "derived": {"Maximum Monster Damage": "对野怪时 8% 最大生命部分取上限 150/200/250/300/350（与 Q 的上限相同），加上固定伤害 10/20/30/40/50，即 160/220/280/340/400 + 80% 额外AD + 3% 额外生命"},
+   "assumptions": [
+    "只能在 Q（Shattered Earth）持续期间、施放 Q 0.5 秒之后使用，没有独立冷却和消耗；资料把 Q 的当前版本冷却/消耗重复列在这里，未采用",
+    "巨石撞到第一个敌人时爆炸，对目标和周围 300 范围内的敌人造成与 Q 第三击相同的伤害和减速",
+    "命中时间只算了施法前摇 0.25 秒，没算飞行时间；窗口上限 5 是 Q 的持续时间"
+   ]
+  },
+  "W": {
+   "name": "Seismic Bastion", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 600, "speed": 1650, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "self", "amount": "0.08 * HP", "duration": 2.5}
+    ]},
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 70, 90, 110, 130] + 0.8 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.2", "duration": 1}
+    ]}
+   ],
+   "assumptions": [
+    "护盾在施法前摇开始时获得；冲击波按前摇 0.3 秒结束时命中处理，没算扩散时间",
+    "资料给了半径 600 / 700 两个值，没说明区别，这里取 600；施法前摇期间可以移动"
+   ]
+  },
+  "E": {
+   "name": "Ixtal's Impact", "kind": "charged", "max_rank": 5,
+   "inputs": {"grab_time": "抓到目标时冲锋已经进行的秒数"},
+   "cast": {"targeting": "direction", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[22, 21, 20, 19, 18]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "impact"},
+      {"type": "status", "kind": "slow_immune", "to": "self", "duration": 2.75},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 2.75},
+      {"type": "status", "kind": "ignore_terrain", "to": "self", "duration": 2.75},
+      {"type": "vision", "duration": 2.75, "radius": 650},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "150", "mode": "set"}
+    ]},
+    {"when": "tick", "state": "impact", "every": 0.264, "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "100", "stacking": true, "cap_total": 950}
+    ]},
+    {"when": "custom", "desc": "冲锋途中撞到敌方英雄或大型野怪，把目标抓住", "if": "impact", "do": [
+      {"type": "state", "op": "clear", "name": "impact"},
+      {"type": "state", "op": "set", "name": "grabbed", "amount": "1 if grab_time < 1.75 else 0.5"},
+      {"type": "cc", "kind": "suppress", "to": "target", "duration": "1 if grab_time < 1.75 else 0.5"},
+      {"type": "status", "kind": "revealed", "to": "target"},
+      {"type": "move", "kind": "pull", "who": "target", "to": "附着在斯卡纳正前方，随他移动"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "300", "min_total": 650, "max_total": 1150}
+    ]},
+    {"when": "custom", "desc": "被抓住的目标撞上地形", "if": "grabbed", "do": [
+      {"type": "state", "op": "clear", "name": "grabbed"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[30, 60, 90, 120, 150] + 0.06 * HP"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1.1},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "E", "amount": "0.35"}
+    ]},
+    {"when": "recast", "window": [1, 2.75], "do": [
+      {"type": "state", "op": "clear", "name": "impact"},
+      {"type": "state", "op": "clear", "name": "grabbed"}
+    ]}
+   ],
+   "assumptions": [
+    "冲锋期间移速是固定值：起始 150，每 0.264 秒 +100，最高 950；用 mode=set 和 cap_total 表示，抓住目标后不再提速",
+    "抓住目标后冲锋剩余时间改为 1 秒（前 1.75 秒内抓到）或 0.5 秒（之后抓到），用 grabbed 的数值和压制时长表示，同时清除原来的 impact 计时",
+    "抓住目标 +300 移速，总移速不低于 650、不高于 1150；转向速度变为最大未建模",
+    "2.75 秒到期会自动结束（等同再次施放）；被定身/缚地/沉默时立即结束并放开目标，未建模",
+    "冲锋期间的转向规则未建模"
+   ]
+  },
+  "R": {
+   "name": "Impale", "kind": "active", "max_rank": 3,
+   "inputs": {"champions_impaled": "被刺穿的敌方英雄数（最多 3 个，取最近的）"},
+   "cast": {"targeting": "direction", "width": 350, "cast_time": 0.65,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 105, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["attack", "Q", "E", "flash"], "duration": null}
+    ]},
+    {"when": "cast", "if": "boulder", "do": [
+      {"type": "special", "desc": "如果在 Q 持续期间施放 R，会自动朝 R 的方向施放 Q2（Upheaval）"}
+    ]},
+    {"when": "hit", "t": 0.65, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[150, 250, 350] + 1.0 * AP"},
+      {"type": "state", "op": "add", "name": "quaking", "amount": "1"},
+      {"type": "cc", "kind": "suppress", "to": "closest_3_enemy_champions", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "closest_3_enemy_champions", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "impaled"},
+      {"type": "move", "kind": "pull", "who": "closest_3_enemy_champions", "to": "附着在斯卡纳前方 300 码处，随他移动"}
+    ]},
+    {"when": "hit", "t": 0.65, "if": "champions_impaled >= 1", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.4", "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "impaled", "do": [
+      {"type": "move", "kind": "blink", "who": "closest_3_enemy_champions", "to": "斯卡纳同方向 200 码处"}
+    ]}
+   ],
+   "assumptions": [
+    "资料给了宽度 350 / 200（等腰梯形的两条底边），这里取 350；射程资料未给",
+    "R 期间不能普攻、用 Q、E 和闪现，“期间”的具体时长资料没给，lock 的 duration 留空",
+    "压制没有生效或被解除的目标不会被附着；所有目标都抵抗时不获得移速，未单独建模"
+   ]
+  }
+ }
+}

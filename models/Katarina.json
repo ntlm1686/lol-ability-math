@@ -1,0 +1,116 @@
+{
+ "champion": "Katarina",
+ "state": {
+  "dagger": {"kind": "entity", "duration": 4, "desc": "落在地上的匕首，4 秒后消失"},
+  "death_lotus": {"kind": "timer", "on": "self", "duration": 2.5, "desc": "R 引导中"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Voracity", "kind": "passive",
+   "events": [
+    {"when": "kill", "window": [0, 3], "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "15"},
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "15"},
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "15"},
+      {"type": "cooldown", "op": "reduce", "ability": "R", "amount": "15"}
+    ]},
+    {"when": "custom", "desc": "卡特琳娜拾起一把落地的匕首（走到或用 E 瞬移到匕首处）", "if": "dagger", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "lerp_level(68, 240) + 0.6 * bAD + by_level([[1, 0.7], [6, 0.8], [11, 0.9], [16, 1.0]]) * AP"},
+      {"type": "special", "desc": "对被斩到的敌方英雄施加攻击特效（on-hit）"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "E", "amount": "by_level([[1, 0.78], [6, 0.84], [11, 0.90], [16, 0.96]])"},
+      {"type": "state", "op": "clear", "name": "dagger"}
+    ]}
+   ],
+   "assumptions": [
+    "kill 事件指在对敌方英雄造成伤害后 3 秒内参与击杀",
+    "68→240 随等级按 1–18 级线性插值；70/80/90/100% AP 和 78/84/90/96% 的 1/6/11/16 级分界点是我补的",
+    "斩击半径 340；E 的冷却减少量是其总冷却的百分比",
+    "匕首提供视野未单独写出；这里只跟踪一把匕首，实际可以同时存在多把"
+   ]
+  },
+  "Q": {
+   "name": "Bouncing Blade", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 625, "radius": 450, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 115, 150, 185, 220] + 0.4 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "[80, 115, 150, 185, 220] + 0.4 * AP"}
+    ]},
+    {"when": "after", "t": 1.273, "do": [
+      {"type": "spawn", "entity": "dagger", "at": "about 350 units behind the first target"},
+      {"type": "state", "op": "set", "name": "dagger"}
+    ]}
+   ],
+   "assumptions": [
+    "others_hit 指最多 2 个弹射目标（450 范围内可见的敌人）",
+    "命中时间只算施法前摇 0.25 秒，没算飞行时间（速度 1600，弹射每段 0.15 秒）；匕首在命中第一个目标后 1.023 秒落地，即 0.25 + 1.023 秒",
+    "施法前摇期间目标消失则技能取消且不进冷却，未建模"
+   ]
+  },
+  "W": {
+   "name": "Preparation", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[15, 14, 13, 12, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.50, 0.60, 0.70, 0.80, 0.90]", "duration": 1.25, "decay": true},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 1.25}
+    ]},
+    {"when": "after", "t": 1.25, "do": [
+      {"type": "spawn", "entity": "dagger", "at": "cast_position"},
+      {"type": "state", "op": "set", "name": "dagger"}
+    ]}
+   ],
+   "assumptions": ["移速加成在 1.25 秒内衰减，衰减曲线资料没给"]
+  },
+  "E": {
+   "name": "Shunpo", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 725, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "location near the unit or dagger closest to the cursor"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 30, 40, 50, 60] + 0.4 * AD + 0.25 * AP"},
+      {"type": "special", "desc": "对被打中的目标施加攻击特效（on-hit）"},
+      {"type": "attack_reset"},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 0.15}
+    ]}
+   ],
+   "assumptions": [
+    "target 指落点附近最近的敌人（优先英雄）；瞬移目标优先级：匕首 > 敌方英雄 > 其他敌人 > 其他单位",
+    "资料给了两个射程 725 / 775，这里取 725",
+    "瞬移后进入 0.15 秒施法时间，期间不能行动是我的理解；瞬移到匕首处会触发被动的拾取斩击",
+    "击杀目标时不重置普攻未建模"
+   ]
+  },
+  "R": {
+   "name": "Death Lotus", "kind": "channel", "max_rank": 3,
+   "inputs": {"bonus_as": "额外攻击速度（小数，1 表示 100%）"},
+   "cast": {"targeting": "self_area", "radius": 550, "speed": 2400, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[75, 60, 45]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "death_lotus"},
+      {"type": "status", "kind": "revealed", "to": "self", "duration": 2.5},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E"], "duration": 2.5}
+    ]},
+    {"when": "tick", "state": "death_lotus", "every": 0.166, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "(0.16 + 0.5 * bonus_as) * bAD"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[25, 37.5, 50] + 0.19 * AP"},
+      {"type": "special", "desc": "每把匕首施加攻击特效（on-hit 伤害按 amount 的比例生效）并触发 on-attack 效果", "amount": "[0.25, 0.30, 0.35]"},
+      {"type": "status", "kind": "grievous_wounds", "to": "enemies_in_area", "duration": 3}
+    ]}
+   ],
+   "derived": {
+    "Maximum Physical Damage": "2.5 秒 ÷ 0.166 秒 = 15 把匕首，单把物理伤害 × 15",
+    "Maximum Magic Damage": "15 把匕首，单把魔法伤害 × 15"
+   },
+   "assumptions": [
+    "enemies_in_area 这里指 550 范围内最近的最多 3 名敌方英雄；施放需要 500 范围内有敌方英雄",
+    "物理伤害的攻速部分理解为：每 100% 额外攻速再加 50% 额外AD",
+    "引导期间不能移动、攻击和用其他技能是我补的；移动或被打断会提前结束引导，未建模"
+   ]
+  }
+ }
+}

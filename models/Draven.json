@@ -1,0 +1,101 @@
+{
+ "champion": "Draven",
+ "state": {
+  "adoration": {"kind": "stack", "on": "self", "max": null, "duration": null, "desc": "崇拜层数，无上限"},
+  "spinning_axe": {"kind": "stack", "on": "self", "max": 2, "duration": 5.8, "desc": "手里的旋转飞斧数（强化普攻次数），最多 2 把"},
+  "axe_in_air": {"kind": "entity", "duration": 2, "desc": "命中后弹到空中的飞斧，2 秒后落地"},
+  "blood_rush": {"kind": "buff", "on": "self", "duration": 3, "desc": "W 的攻速加成"}
+ },
+ "abilities": {
+  "P": {
+   "name": "League of Draven", "kind": "passive",
+   "inputs": {"target_is_champion": "被击杀的是敌方英雄"},
+   "events": [
+    {"when": "kill", "if": "not target_is_champion", "do": [
+      {"type": "state", "op": "add", "name": "adoration", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "摧毁一座防御塔", "do": [
+      {"type": "state", "op": "add", "name": "adoration", "amount": "1"}
+    ]},
+    {"when": "kill", "if": "target_is_champion", "do": [
+      {"type": "resource", "op": "restore", "resource": "gold", "amount": "25 + 2 * adoration"},
+      {"type": "state", "op": "clear", "name": "adoration"}
+    ]},
+    {"when": "custom", "desc": "德莱文死亡", "do": [
+      {"type": "state", "op": "set", "name": "adoration", "amount": "0.5 * adoration"}
+    ]}
+   ],
+   "assumptions": ["接住飞斧获得 1 层崇拜写在 Q 的接斧事件里", "死亡损失 50% 层数时的取整方式资料没说", "全队聊天提示等未建模"]
+  },
+  "Q": {
+   "name": "Spinning Axe", "kind": "active", "max_rank": 5,
+   "inputs": {"caught": "飞斧落地时德莱文站在落点接住了"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[45, 45, 45, 45, 45]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "spinning_axe", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "spinning_axe", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[40, 45, 50, 55, 60] + [0.75, 0.85, 0.95, 1.05, 1.15] * bAD"},
+      {"type": "state", "op": "add", "name": "spinning_axe", "amount": "-1"},
+      {"type": "spawn", "entity": "axe_in_air", "at": "由命中瞬间德莱文的移动方向和移速决定的落点"},
+      {"type": "state", "op": "set", "name": "axe_in_air"}
+    ]},
+    {"when": "expire", "state": "axe_in_air", "if": "caught", "do": [
+      {"type": "state", "op": "add", "name": "spinning_axe", "amount": "1"},
+      {"type": "state", "op": "add", "name": "adoration", "amount": "1"},
+      {"type": "cooldown", "op": "reset", "ability": "W", "amount": "0"}
+    ]}
+   ],
+   "assumptions": ["再次施放 Q 会刷新 5.8 秒持续时间并在不满 2 把时加一把", "空中可以同时有多把斧子，这里只用一个 axe_in_air 表示", "接住后的强化普攻持续时间资料没单独给，按同样的 5.8 秒"]
+  },
+  "W": {
+   "name": "Blood Rush", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 35, 30, 25, 20]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "blood_rush"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 3},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.50, 0.55, 0.60, 0.65, 0.70]", "duration": 1.5},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["移速加成在 1.5 秒内逐渐衰减，衰减曲线资料没给，这里写的是初始值", "接住飞斧重置 W 冷却写在 Q 的接斧事件里"]
+  },
+  "E": {
+   "name": "Stand Aside", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1100, "width": 260, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[75, 110, 145, 180, 215] + 0.5 * bAD"},
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "to": "向两侧推开，不穿墙"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 16/15/14/13/12，百科数据是 18/17/16/15/14", "命中时间只算施法前摇，没算飞行时间", "推开的距离和时长资料没给"]
+  },
+  "R": {
+   "name": "Whirling Death", "kind": "active", "max_rank": 3,
+   "inputs": {"pass_mult": "这一程当前的伤害系数：从 1.0 起每命中一个敌人递减，折返时重置为 1.0"},
+   "cast": {"targeting": "direction", "range": "global", "width": 320, "speed": 2000, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "max(0.4, pass_mult) * ([175, 275, 375] + [1.1, 1.3, 1.5] * bAD)"},
+      {"type": "vision", "duration": null}
+    ]},
+    {"when": "recast", "window": [1, 99], "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "max(0.4, pass_mult) * ([175, 275, 375] + [1.1, 1.3, 1.5] * bAD)"}
+    ]},
+    {"when": "damage_dealt", "if": "t_cur_hp < adoration", "limit": "仅限 R 的伤害，目标是敌方英雄", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "t_cur_hp", "no_proc": true, "desc": "处决：生命值低于崇拜层数的敌方英雄直接死亡"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "去程和回程各命中一次，单次伤害 × 2", "Minimum Physical Damage": "单次伤害 × 40%（伤害系数下限）", "Minimum Total Damage": "最低单次伤害 × 2"},
+   "assumptions": ["伤害随命中敌人数从 100% 降到 40%，资料没给每命中一个降多少，用输入 pass_mult 表示", "飞斧飞出 1 秒后可再次施放让它折返；碰到敌方英雄或地图边缘时自动折返（recast 事件，window 上限 99 表示没有时间上限）", "折返后先减速停下再追踪飞回德莱文，回程的时间没建模", "命中时间只算施法前摇，没算飞行时间；视野持续时间资料只写“短暂”", "处决用等于目标当前生命的真实伤害表示；目标在技能期间跌到阈值以下也会被处决"]
+  }
+ }
+}

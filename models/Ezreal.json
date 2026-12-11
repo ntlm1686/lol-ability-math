@@ -1,0 +1,85 @@
+{
+ "champion": "Ezreal",
+ "state": {
+  "rising": {"kind": "stack", "on": "self", "max": 5, "duration": 6, "desc": "咒能高涨层数，命中刷新时间"},
+  "flux": {"kind": "mark", "on": "target", "duration": 4, "desc": "W 的精华跃动标记"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Rising Spell Force", "kind": "passive",
+   "inputs": {"n_hit": "这次技能命中的敌人数"},
+   "events": [
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "add", "name": "rising", "amount": "n_hit"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "0.10 * rising"}
+    ]}
+   ],
+   "assumptions": ["技能被法术护盾挡住也会叠层", "攻速加成随层数实时变化，5 层时共 50%"]
+  },
+  "Q": {
+   "name": "Mystic Shot", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1200, "width": 120, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[28, 31, 34, 37, 40]"}, "cooldown": "[5.5, 5.25, 5, 4.75, 4.5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[20, 45, 70, 95, 120] + 1.3 * AD + 0.15 * AP"},
+      {"type": "special", "desc": "这次伤害附带攻击特效（on-hit）并触发 on-attack 效果"},
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "1.5"},
+      {"type": "cooldown", "op": "reduce", "ability": "W", "amount": "1.5"},
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "1.5"},
+      {"type": "cooldown", "op": "reduce", "ability": "R", "amount": "1.5"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算施法前摇，没算飞行时间", "被法术护盾挡住仍然减冷却"]
+  },
+  "W": {
+   "name": "Essence Flux", "kind": "active", "max_rank": 5,
+   "inputs": {"ability_cost": "引爆标记的那个技能的法力消耗"},
+   "cast": {"targeting": "direction", "range": 1200, "width": 160, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "flux"}
+    ]},
+    {"when": "attack_hit", "if": "flux", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 135, 190, 245, 300] + 1.0 * bAD + [0.70, 0.75, 0.80, 0.85, 0.90] * AP"},
+      {"type": "state", "op": "clear", "name": "flux"}
+    ]},
+    {"when": "ability_hit", "if": "flux", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 135, 190, 245, 300] + 1.0 * bAD + [0.70, 0.75, 0.80, 0.85, 0.90] * AP"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "60 + ability_cost"},
+      {"type": "state", "op": "clear", "name": "flux"}
+    ]}
+   ],
+   "assumptions": ["只能标记第一个命中的敌方英雄、史诗野怪或建筑", "命中时间只算施法前摇，没算飞行时间", "W 自己命中不会引爆自己的标记"]
+  },
+  "E": {
+   "name": "Arcane Shift", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 475, "radius": 750, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[26, 23, 20, 17, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location", "distance": 475},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 130, 180, 230, 280] + 0.5 * bAD + 0.75 * AP"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["追踪弹打的是落点附近（半径 750）最近的敌人，优先打带 W 标记的；这里的 target 指这个敌人", "闪现在 0.25 秒施法时间结束时发生，追踪弹的飞行时间没算"]
+  },
+  "R": {
+   "name": "Trueshot Barrage", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "range": "global", "width": 320, "speed": 2000, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 105, 90]"},
+   "events": [
+    {"when": "hit", "t": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[350, 550, 750] + 1.0 * bAD + 0.9 * AP"},
+      {"type": "vision", "duration": null}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "对小兵和非史诗野怪伤害减半：基础伤害 × 50%，即 175/275/375 + 50% 额外AD + 45% AP"},
+   "assumptions": ["命中时间只算 1 秒施法时间，没算飞行时间", "视野持续时间资料只写“短暂”"]
+  }
+ }
+}

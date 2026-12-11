@@ -1,0 +1,150 @@
+{
+ "champion": "Warwick",
+ "state": {
+  "blood_hunt": {"kind": "mark", "on": "target", "duration": 8, "desc": "W 主动施加的血之追猎标记：无视目标血量获得两个被动加成"},
+  "scent": {"kind": "mark", "on": "target", "duration": null, "desc": "W 被动：全图生命低于 50% 的敌方英雄被标记，直到回到 50% 以上"},
+  "frenzy": {"kind": "buff", "on": "self", "duration": 1.25, "desc": "W 被动的攻速加成"},
+  "howl": {"kind": "buff", "on": "self", "duration": 2.5, "desc": "E 的减伤状态"},
+  "duress": {"kind": "timer", "on": "self", "duration": 1.5, "desc": "R 压制引导中"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Eternal Hunger", "kind": "passive",
+   "inputs": {"post_dmg": "被动这次附加伤害实际造成的（减免后）伤害"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(12, 46) + 0.15 * bAD + 0.1 * AP"}
+    ]},
+    {"when": "attack_hit", "if": "hp_pct < 0.5", "do": [
+      {"type": "heal", "to": "self", "amount": "(2.5 if hp_pct < 0.25 else 1.0) * post_dmg"}
+    ]}
+   ],
+   "assumptions": ["12→46 按 1–18 级线性插值", "Q 和 R 附带攻击特效，所以也会触发这个被动，未单独写事件"]
+  },
+  "Q": {
+   "name": "Jaws of the Beast", "kind": "active", "max_rank": 5,
+   "inputs": {"post_dmg": "Q 实际造成的（减免后）伤害", "target_is_monster": "目标是否是野怪（1/0）", "held": "是否按住技能键（1/0）"},
+   "cast": {"targeting": "unit", "range": 365, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 85, 90, 95, 100]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "duration": 0.264},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": 0.264}
+    ]},
+    {"when": "hit", "t": 0.264, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(min([0.06, 0.07, 0.08, 0.09, 0.10] * t_max_hp, [150, 165, 180, 195, 210]) if target_is_monster else [0.06, 0.07, 0.08, 0.09, 0.10] * t_max_hp) + 1.2 * AD + 1.0 * AP"},
+      {"type": "heal", "to": "self", "amount": "[0.25, 0.375, 0.50, 0.625, 0.75] * post_dmg"},
+      {"type": "special", "desc": "附带攻击特效并触发“攻击时”效果，按 100% 吃生命偷取"}
+    ]},
+    {"when": "hit", "t": 0.264, "if": "held", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "behind target", "duration": 0.5},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "没有施法前摇，0.264 秒是从施放到咬中的延迟",
+    "咬住期间沃里克免疫位移并跟随目标的一切移动；按住时咬完再蓄力 0.5 秒并跃到目标身后（目标处于位移中时会延长）",
+    "目标在咬中前死亡时（未按住）返还冷却，未建模"
+   ]
+  },
+  "W": {
+   "name": "Blood Hunt", "kind": "active", "max_rank": 5,
+   "inputs": {
+    "champion_in_range": "施放时 4000 范围内是否有敌方英雄（1/0）",
+    "following_trail": "是否正沿着血迹追向被标记的敌人，且加成已蓄满（1/0）",
+    "enemy_dropped_below_half": "有敌方英雄被沃里克或友方打到 50% 生命以下（1/0）"
+   },
+   "cast": {"targeting": "auto", "radius": 4000, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[55, 55, 55, 55, 55]"}, "cooldown": "[80, 70, 60, 50, 40]"},
+   "events": [
+    {"when": "damage_dealt", "if": "t_hp_pct < 0.5 or blood_hunt", "do": [
+      {"type": "state", "op": "set", "name": "frenzy"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.70, 0.80, 0.90, 1.00, 1.10] * (2 if t_hp_pct < 0.25 else 1)", "duration": 1.25}
+    ]},
+    {"when": "custom", "desc": "任何友方来源（含沃里克自己）把敌方英雄打到 50% 生命以下时，全图感知并标记", "if": "enemy_dropped_below_half", "do": [
+      {"type": "state", "op": "set", "name": "scent"}
+    ]},
+    {"when": "always", "if": "following_trail and (scent or blood_hunt)", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.35, 0.425, 0.50, 0.575, 0.65] * (2 if t_hp_pct < 0.25 else 1) * MS"}
+    ]},
+    {"when": "cast", "if": "champion_in_range", "do": [
+      {"type": "state", "op": "set", "name": "blood_hunt"}
+    ]},
+    {"when": "cast", "if": "not champion_in_range", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.3"}
+    ]}
+   ],
+   "derived": {
+    "Increased Attack Speed": "攻速加成 × 2（目标低于 25% 生命时翻倍），即 140/160/180/200/220%",
+    "Increased Movement Speed": "移速加成 × 2（目标低于 25% 生命时翻倍），即 70/85/100/115/130%"
+   },
+   "assumptions": [
+    "攻速：对生命低于 50% 的目标（或被主动标记的目标）用普攻或技能造成伤害时获得 1.25 秒，重复造成伤害时刷新；没有攻速时对这类目标开始普攻前摇也会获得，未单独建模",
+    "移速：进入与英雄的战斗时失去 0.5 秒，之后 3.5 秒内逐渐恢复，用输入 following_trail 概括；写成比例 × MS",
+    "主动在前摇开始时就锁定并标记最近的敌方英雄，持续 8 秒；被动标记在目标回到 50% 以上时消失"
+   ]
+  },
+  "E": {
+   "name": "Primal Howl", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 375, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[15, 14, 13, 12, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "howl"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.35, 0.40, 0.45, 0.50, 0.55]", "duration": 2.5}
+    ]},
+    {"when": "recast", "if": "howl", "window": [1, 2.5], "do": [
+      {"type": "state", "op": "clear", "name": "howl"},
+      {"type": "cc", "kind": "fear", "to": "enemies_in_area", "duration": 1},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.9", "duration": 1},
+      {"type": "lock", "what": ["attack", "abilities"], "duration": 0.25}
+    ]},
+    {"when": "expire", "state": "howl", "do": [
+      {"type": "cc", "kind": "fear", "to": "enemies_in_area", "duration": 1},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.9", "duration": 1},
+      {"type": "lock", "what": ["attack", "abilities"], "duration": 0.25}
+    ]}
+   ],
+   "assumptions": [
+    "持续时间结束时自动嚎叫，效果与手动再次施放相同",
+    "手动再次施放会提前结束减伤；例外：E 期间开始 R 的引导会触发嚎叫但不提前结束减伤，未建模"
+   ]
+  },
+  "R": {
+   "name": "Infinite Duress", "kind": "active", "max_rank": 3,
+   "inputs": {"post_dmg": "R 期间对目标实际造成的（减免后）伤害"},
+   "cast": {"targeting": "direction", "range": "2.5 * MS", "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 90, 70]"},
+   "events": [
+    {"when": "after", "t": 0.1, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": "2.5 * MS"},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": null}
+    ]},
+    {"when": "hit", "t": 0.1, "do": [
+      {"type": "cc", "kind": "knockdown", "to": "first_champion_hit", "duration": null},
+      {"type": "cc", "kind": "suppress", "to": "first_champion_hit", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "first_champion_hit", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "self", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "duress"},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 1.5}
+    ]},
+    {"when": "tick", "state": "duress", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([175, 350, 525] + 1.67 * bAD) / 6"}
+    ]},
+    {"when": "tick", "state": "duress", "every": 0.5, "do": [
+      {"type": "special", "desc": "附带一次攻击特效并触发“攻击时”效果（整个 R 共 3 次），按 100% 吃生命偷取"}
+    ]},
+    {"when": "damage_dealt", "if": "duress", "do": [
+      {"type": "heal", "to": "self", "amount": "1.0 * post_dmg"}
+    ]}
+   ],
+   "assumptions": [
+    "跃击距离资料正文没给，注释里的例子（移速 335 时 837.5，最低 275 对应移速 110）说明距离 = 2.5 × 移速",
+    "命中时间只算了 0.1 秒前摇，没算跃击途中的时间；免控持续整个跃击过程",
+    "总伤害分 6 段、每 0.25 秒一段：注释说第 1/3/5 段各占 2/9（其余注释被截断），这里平均为每段 1/6，总量与资料一致",
+    "攻击特效共触发 3 次，按每 0.5 秒一次近似",
+    "跃击途中可以施放 E"
+   ]
+  }
+ }
+}

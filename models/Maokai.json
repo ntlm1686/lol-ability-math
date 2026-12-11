@@ -1,0 +1,167 @@
+{
+ "champion": "Maokai",
+ "state": {
+  "sap_ready": {"kind": "flag", "on": "self", "duration": null, "desc": "被动冷却完毕，下一次普攻被强化"},
+  "sap_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "被动冷却，随等级 30→20 秒，具体数值写在 P 的 cooldown 效果里"},
+  "sapling": {"kind": "entity", "duration": 30, "desc": "E 扔出的树苗，原地停留 30 秒（草丛里为 30 + 1.5% 额外生命值 秒）"},
+  "sapling_chase": {"kind": "timer", "duration": 2.5, "desc": "树苗发现敌人后的追击时间"},
+  "sapling_burst": {"kind": "timer", "on": "target", "duration": 1.5, "desc": "草丛树苗爆炸后的后两段伤害（每 0.75 秒一段）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Sap Magic", "kind": "passive",
+   "inputs": {"hit_by_enemy_ability": "这次受到的伤害来自敌方技能（1/0）", "hit_by_large_monster": "这次伤害来自大型野怪的普攻或技能（1/0）"},
+   "events": [
+    {"when": "expire", "state": "sap_cd", "do": [
+      {"type": "state", "op": "set", "name": "sap_ready"}
+    ]},
+    {"when": "attack_hit", "if": "sap_ready and hp_pct <= 0.95", "do": [
+      {"type": "attack_reset"},
+      {"type": "heal", "to": "self", "amount": "lerp_level(0.04, 0.128) * HP", "delay": 0.25},
+      {"type": "state", "op": "clear", "name": "sap_ready"},
+      {"type": "state", "op": "set", "name": "sap_cd"},
+      {"type": "cooldown", "op": "set", "ability": "P", "amount": "per_level([30, 29.4118, 28.8235, 28.2353, 27.6471, 27.0588, 26.4706, 25.8824, 25.2941, 24.7059, 24.1176, 23.5294, 22.9412, 22.3529, 21.7647, 21.1765, 20.5882, 20])"}
+    ]},
+    {"when": "damage_taken", "if": "hit_by_enemy_ability and not hit_by_large_monster", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4"}
+    ]},
+    {"when": "damage_taken", "if": "hit_by_large_monster", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "1.5"}
+    ]}
+   ],
+   "assumptions": [
+    "回复量 4%→12.8% 最大生命值按 1–18 级线性插值，资料没给具体曲线",
+    "回复在普攻后 0.25 秒生效，用效果上的 delay 字段表示",
+    "每次施放技能减少 4 秒被动冷却写在 Q/W/E/R 各自的 cast 事件里；E 命中英雄或史诗野怪的减少写在 E 的爆炸事件里",
+    "被敌方技能命中即减冷却，这里用 damage_taken 近似（资料说的是被技能击中，且该技能要能触发法术效果）",
+    "强化普攻前摇不可取消、对建筑和守卫不触发，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Bramble Smash", "kind": "active", "max_rank": 5,
+   "inputs": {"is_monster": "目标是野怪（1/0）", "near_self": "目标在茂凯身边（1/0）", "proximity": "目标离茂凯的贴近程度 0–1，1 为贴身"},
+   "cast": {"targeting": "direction", "range": 600, "radius": 325, "speed": 1600, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[7, 6.5, 6, 5.5, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4"}
+    ]},
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[65, 110, 155, 200, 245] + [0.02, 0.025, 0.03, 0.035, 0.04] * t_max_hp + 0.4 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.99", "duration": 0.25}
+    ]},
+    {"when": "hit", "t": 0.3, "if": "is_monster", "do": [
+      {"type": "damage", "dtype": "magic", "to": "monsters_hit", "amount": "[120, 130, 140, 150, 160]"}
+    ]},
+    {"when": "hit", "t": 0.3, "if": "near_self", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_near_self", "duration": 0.5},
+      {"type": "move", "kind": "knockback", "who": "enemies_near_self", "distance": "300 * proximity"}
+    ]}
+   ],
+   "derived": {"Total Monster Damage": "魔法伤害 + 对野怪额外伤害，即 (65+120)/(110+130)/…=185/240/295/350/405，生命值和 AP 加成不变"},
+   "assumptions": [
+    "资料给的半径 325 没说明用途，这里记为 cast.radius；“身边”的判定范围资料没给",
+    "击退距离“最多 300，取决于贴近程度”按线性处理",
+    "命中时间只算施法前摇 0.3 秒，没算冲击波飞行时间",
+    "对非英雄的生命值比例伤害上限 9999 未建模"
+   ]
+  },
+  "W": {
+   "name": "Twisted Advance", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 525, "speed": 1300, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1300},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": "冲刺期间"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 85, 110, 135, 160] + 0.4 * AP"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": "[1, 1.1, 1.2, 1.3, 1.4]"}
+    ]}
+   ],
+   "derived": {"Root Duration": "不是推导值：1/1.1/1.2/1.3/1.4 秒已原样写在 hit 事件 root 效果的 duration 表达式里（检查器只扫描 amount/strength，不扫描 duration）"},
+   "assumptions": [
+    "命中时间 = 冲刺时间（距离 / 1300），取决于距离，这里 t 记 0",
+    "目标超出 2000 距离或到达时不可选中则不造成伤害和禁锢，未建模"
+   ]
+  },
+  "E": {
+   "name": "Sapling Toss", "kind": "active", "max_rank": 5,
+   "inputs": {"in_brush": "树苗落在草丛里（1/0）", "non_champion": "被炸目标不是英雄（1/0）", "non_minion": "被炸目标不是小兵（1/0）", "hit_champion_or_epic": "爆炸命中至少一名敌方英雄或史诗野怪（1/0）"},
+   "cast": {"targeting": "location", "range": 1100, "radius": 350, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[18, 17, 16, 15, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4"},
+      {"type": "vision", "duration": null, "at": "target_location"},
+      {"type": "spawn", "entity": "sapling", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "sapling"},
+      {"type": "special", "desc": "草丛里的树苗停留时间变为 30 + 1.5% 额外生命值 秒"}
+    ]},
+    {"when": "custom", "desc": "树苗落地后发现第一个靠近的可见敌人，开始追击", "do": [
+      {"type": "state", "op": "set", "name": "sapling_chase"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not (in_brush and non_minion)", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "min([50, 75, 100, 125, 150] + 0.05 * bHP + 0.25 * AP, 300) if non_champion else [50, 75, 100, 125, 150] + 0.05 * bHP + 0.25 * AP"},
+      {"type": "state", "op": "clear", "name": "sapling"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not in_brush", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.45", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "in_brush and non_minion", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "min(([50, 75, 100, 125, 150] + 0.05 * bHP + 0.25 * AP) * 2 / 3, 200) if non_champion else ([50, 75, 100, 125, 150] + 0.05 * bHP + 0.25 * AP) * 2 / 3"},
+      {"type": "state", "op": "set", "name": "sapling_burst"},
+      {"type": "state", "op": "clear", "name": "sapling"}
+    ]},
+    {"when": "tick", "state": "sapling_burst", "every": 0.75, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "min(([50, 75, 100, 125, 150] + 0.05 * bHP + 0.25 * AP) * 2 / 3, 200) if non_champion else ([50, 75, 100, 125, 150] + 0.05 * bHP + 0.25 * AP) * 2 / 3"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "in_brush", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.45 + 0.01 * bHP / 100 + 0.01 * AP / 100", "duration": 2},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 3}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "hit_champion_or_epic", "limit": "once_per_cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4"}
+    ]}
+   ],
+   "derived": {
+    "Total Enhanced Damage": "普通爆炸伤害 × 2，即 100/150/200/250/300 + 10% 额外生命值 + 50% AP",
+    "Enhanced Damage Per Tick": "强化总伤害 ÷ 3 = 普通伤害 × 2/3，即 33.33/50/66.67/83.33/100 + 3.33% 额外生命值 + 16.67% AP"
+   },
+   "assumptions": [
+    "hit 事件代表树苗爆炸：实际发生在树苗撞到敌人、追击 2.5 秒结束或停留时间到期时，t 只记了施法前摇 0.25 秒",
+    "资料给了三个半径 175/350/475 没说明各自用途，这里取 350 作为 cast.radius",
+    "强化树苗对非英雄总伤害上限 600，按三段平分为每段 200",
+    "草丛树苗对小兵按普通爆炸伤害处理（资料只说对非小兵目标双倍伤害分三段）",
+    "草丛树苗的减速持续时间资料没单独给，沿用 2 秒",
+    "视野持续时间资料没给；树苗之间互相挤开等宠物细节未建模"
+   ]
+  },
+  "R": {
+   "name": "Nature's Grasp", "kind": "active", "max_rank": 3,
+   "inputs": {"travel_frac": "荆棘命中前已飞行距离占最大距离的比例 0–1", "hit_champion": "至少命中一名敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "range": 3000, "width": 240, "speed": "100 / 400 / 700 / 750（随存在时间加速）", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 110, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "4"}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[150, 225, 300] + 0.75 * AP"},
+      {"type": "cc", "kind": "root", "to": "enemies_hit", "duration": "0.75 + 1.5 * travel_frac"}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "hit_champion", "limit": "once_per_cast", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.40, 0.50, 0.60]", "duration": 2, "decay": true}
+    ]}
+   ],
+   "assumptions": [
+    "禁锢 0.75–2.25 秒随飞行距离线性变化，资料没给曲线",
+    "命中时间只算施法前摇 0.5 秒，荆棘很慢，实际命中时间取决于距离",
+    "五道荆棘各自撞到英雄即停下；同一目标被多道荆棘命中时是否重复受伤资料没说，未建模",
+    "移速加成在 2 秒内衰减，用 decay 字段标注；MS_pct 表示百分比移速"
+   ]
+  }
+ }
+}

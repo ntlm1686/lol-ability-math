@@ -1,0 +1,181 @@
+{
+ "champion": "Briar",
+ "state": {
+  "bleed": {"kind": "stack", "on": "target", "max": 7, "duration": 5, "desc": "流血层数，每次施加刷新时间"},
+  "shredded": {"kind": "mark", "on": "target", "duration": 5, "desc": "Q 的护甲/魔抗削减"},
+  "blood_frenzy": {"kind": "buff", "on": "self", "duration": 5, "desc": "W 血之狂乱：被迫自动攻击最近的敌人"},
+  "snack_attack": {"kind": "flag", "on": "self", "duration": 5, "desc": "W2 强化的下一次普攻"},
+  "scream_charge": {"kind": "timer", "on": "self", "duration": 1, "desc": "E 蓄力中"},
+  "prey_mark": {"kind": "mark", "on": "target", "duration": null, "desc": "R 的猎物标记，带标记时目标暴露"},
+  "hematomania": {"kind": "buff", "on": "self", "duration": null, "desc": "R 的强化狂乱，持续到标记消失"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Crimson Curse", "kind": "passive",
+   "inputs": {"remaining_bleed": "目标死亡时还没跳完的流血伤害"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "heal_received_pct", "to": "self", "amount": "(0.4 + 0.025 * bHP / 100) * (1 - hp_pct)"},
+      {"type": "special", "desc": "贝蕾亚没有基础生命回复"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "bleed", "amount": "1"}
+    ]},
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "add", "name": "bleed", "amount": "1"}
+    ]},
+    {"when": "tick", "state": "bleed", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(lerp_level(1, 5) + 0.05 * bAD) * (1 + 0.25 * (bleed - 1))", "no_proc": true},
+      {"type": "heal", "to": "self", "amount": "0.25 * (lerp_level(1, 5) + 0.05 * bAD) * (1 + 0.25 * (bleed - 1))"}
+    ]},
+    {"when": "kill", "if": "bleed >= 1", "do": [
+      {"type": "heal", "to": "self", "amount": "1.25 * remaining_bleed"}
+    ]}
+   ],
+   "assumptions": ["流血按资料的“每 0.5 秒”写法：第一层 1→5（+5% 额外AD），之后每层加 25%，7 层时为 2.5 倍", "1→5 随等级的变化按 1–18 级线性插值，资料没给曲线", "治疗 = 流血减免前伤害的 25%", "治疗加成 0%–40%（每 100 额外生命值再加 0%–2.5%）随已损失生命比例线性增加，资料没给曲线", "W 狂乱普攻的周围溅射伤害不叠流血（资料备注），未单独排除"]
+  },
+  "Q": {
+   "name": "Head Rush", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_enemy": "目标是敌人（1），友军（0）"},
+   "cast": {"targeting": "unit", "range": 475, "speed": "600–900（随距离）", "cast_time": 0,
+            "cost": {"resource": "health", "amount": "[0, 0, 0, 0, 0] + 0.06 * cur_hp"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "hit", "t": 0, "if": "target_is_enemy", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 90, 120, 150, 180] + 0.8 * bAD + 0.6 * AP"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.85},
+      {"type": "state", "op": "set", "name": "shredded"},
+      {"type": "buff", "stat": "armor_pct", "to": "target", "amount": "-[0.10, 0.125, 0.15, 0.175, 0.20]", "duration": 5},
+      {"type": "buff", "stat": "MR_pct", "to": "target", "amount": "-[0.10, 0.125, 0.15, 0.175, 0.20]", "duration": 5},
+      {"type": "special", "desc": "命中时施加攻击特效并触发“攻击时”效果"}
+    ]}
+   ],
+   "assumptions": ["消耗：资料只写“6%”，当前版本数据里是 0；按消耗 6% 当前生命值写，是哪种生命值资料没说", "资料没给跳跃耗时，命中时间按 0 算（速度 600–900 随距离）", "削减的是目标护甲和魔抗的百分比"]
+  },
+  "W": {
+   "name": "Blood Frenzy", "kind": "active", "max_rank": 5,
+   "inputs": {"enemy_nearby": "冲刺落地时附近有敌人（1/0）"},
+   "cast": {"targeting": "location", "range": 300, "radius": 1000, "speed": 1200, "cast_time": 0,
+            "cost": {"resource": "health", "amount": "[0, 0, 0, 0, 0] + 0.06 * cur_hp"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": "75–300"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "enemy_nearby", "do": [
+      {"type": "state", "op": "set", "name": "blood_frenzy"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.55, 0.65, 0.75, 0.85, 0.95]", "duration": 5},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.24, 0.33, 0.42, 0.51, 0.60]", "duration": 5},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 5},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 5},
+      {"type": "lock", "what": ["move_command", "attack_command"], "duration": 5},
+      {"type": "special", "desc": "被迫自动普攻最近的敌人：优先英雄，其次大型野怪或小兵，再次其他单位；如果 Q 用在非英雄身上，优先级改为大型野怪/小兵先于英雄"}
+    ]},
+    {"when": "attack_hit", "if": "blood_frenzy or hematomania", "do": [
+      {"type": "damage", "dtype": "physical", "to": "目标周围的其他敌人", "amount": "[0.60, 0.70, 0.80, 0.90, 1.00] * AD"}
+    ]},
+    {"when": "custom", "desc": "附近不再有可攻击的目标，或施放了 E：狂乱提前结束", "do": [
+      {"type": "state", "op": "clear", "name": "blood_frenzy"}
+    ]}
+   ],
+   "assumptions": ["消耗同 Q：按 6% 当前生命值写，当前版本数据里是 0", "狂乱在冲刺落地时开始；冲刺最远 300、速度 1200，落地时间按 0.25 秒算", "资料给的范围 75–300 / 650 和半径 1000 / 275 没说明各自含义，推测 1000 是索敌范围、275 是溅射范围", "溅射伤害受暴击加成，未建模", "冲刺途中可以施放 Q 和 R，未建模"]
+  },
+  "W2": {
+   "name": "Snack Attack", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_non_champion": "目标是小兵或野怪（1/0）", "post_mitigation_dmg": "这一口造成的减免后伤害"},
+   "cast": {"targeting": "auto", "cast_time": 0, "cost": {"resource": "none", "amount": "0"}},
+   "events": [
+    {"when": "cast", "if": "blood_frenzy or hematomania", "do": [
+      {"type": "state", "op": "set", "name": "snack_attack"},
+      {"type": "attack_reset"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50", "duration": 5}
+    ]},
+    {"when": "attack_hit", "if": "snack_attack and (blood_frenzy or hematomania)", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([5, 20, 35, 50, 65] + 0.05 * AD + (0.09 + 0.025 * bAD / 100) * t_missing_hp) * (1.1 if target_is_non_champion else 1)"},
+      {"type": "heal", "to": "self", "amount": "0.05 * HP + [0.24, 0.28, 0.32, 0.36, 0.40] * post_mitigation_dmg"},
+      {"type": "state", "op": "clear", "name": "snack_attack"}
+    ]},
+    {"when": "expire", "state": "blood_frenzy", "do": [
+      {"type": "state", "op": "clear", "name": "snack_attack"}
+    ]}
+   ],
+   "derived": {"Non-Champion Bonus Damage": "对英雄的额外伤害 × 110%：5.5/22/38.5/55/71.5 + 5.5% AD + 9.9%（每 100 额外AD +2.75%）目标已损失生命值"},
+   "assumptions": ["只能在狂乱期间施放，狂乱结束强化普攻立即失效", "资料没给这一形态自己的冷却和消耗，这里没写冷却", "对小兵和野怪时按生命值计算的那部分伤害上限 400，未建模", "治疗里的百分比部分按这一口的减免后伤害算"]
+  },
+  "E": {
+   "name": "Chilling Scream", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "蓄力秒数（0–1）", "terrain_collision": "被击退的敌人撞到了地形（1/0）"},
+   "cast": {"targeting": "direction", "width": 380, "speed": 1900, "cast_time": 0,
+            "cost": {"resource": "health", "amount": "[0, 0, 0, 0, 0] + 0.06 * cur_hp"}, "cooldown": "[16, 16, 16, 16, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "scream_charge"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "0.35", "duration": 1},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 1},
+      {"type": "state", "op": "clear", "name": "blood_frenzy"},
+      {"type": "state", "op": "clear", "name": "hematomania"},
+      {"type": "state", "op": "clear", "name": "prey_mark"}
+    ]},
+    {"when": "tick", "state": "scream_charge", "every": 0.25, "do": [
+      {"type": "heal", "to": "self", "amount": "[0.025, 0.02875, 0.0325, 0.03625, 0.04] * HP"}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "state", "op": "clear", "name": "scream_charge"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "([80, 115, 150, 185, 220] + 1.0 * bAD + 1.0 * AP) * min(max(charge_time, 0.025), 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.8", "duration": 0.5}
+    ]},
+    {"when": "recast", "if": "charge_time >= 1", "do": [
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "distance": 575}
+    ]},
+    {"when": "recast", "if": "charge_time >= 1 and terrain_collision", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[140, 215, 290, 365, 440] + 2.4 * bAD + 2.4 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 0.5},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 1.5}
+    ]}
+   ],
+   "derived": {
+    "Maximum Heal": "蓄满 1 秒共跳 4 次：4 × 每跳治疗 = 10/11.5/13/14.5/16% 最大生命值",
+    "Minimum Magic Damage": "伤害每 0.025 秒增加一份最小值，1 秒共 40 份：最小值 = 最大伤害 × 0.025",
+    "Total Magic Damage": "最大伤害 + 撞墙额外伤害：80/115/150/185/220 + 140/215/290/365/440，系数 100% + 240%"
+   },
+   "assumptions": ["消耗同 Q：按 6% 当前生命值写，当前版本数据里是 0", "蓄满 1 秒会自动再次施放，和手动再次施放共用 recast 事件", "伤害随蓄力时间线性增加（资料备注：每 0.025 秒增加一份最小值）", "施放 E 会结束 W 的狂乱、移除 R 的标记并结束 R 的强化狂乱", "资料没给射程，尖啸飞行时间没算", "蓄力不会被控制打断，未建模"]
+  },
+  "R": {
+   "name": "Certain Death", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "range": "global", "radius": 575, "width": 320, "speed": 2000, "cast_time": 1,
+            "cost": {"resource": "health", "amount": "[0, 0, 0] + 0.06 * cur_hp"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "vision", "duration": null}
+    ]},
+    {"when": "hit", "t": 1, "do": [
+      {"type": "state", "op": "set", "name": "prey_mark"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": null},
+      {"type": "special", "desc": "标记施加时打断目标正在进行的引导；贝蕾亚净化自己身上所有控制"},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 1.25}
+    ]},
+    {"when": "after", "t": 2.25, "if": "prey_mark", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target（追踪，落在目标身前 100 处）"},
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 250, 350] + 0.5 * bAD + 1.2 * AP"},
+      {"type": "cc", "kind": "fear", "to": "others_hit", "duration": 1.5},
+      {"type": "cc", "kind": "slow", "to": "others_hit", "strength": "0.35", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "hematomania"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "0.2 * AD"},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "0.2 * AD"},
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "[0.10, 0.15, 0.20]"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.10, 0.20, 0.30]"},
+      {"type": "special", "desc": "获得 W 血之狂乱的全部效果（攻速、移速、幽灵、溅射、被迫自动攻击），并且无视距离优先攻击被标记的目标"}
+    ]},
+    {"when": "custom", "desc": "标记被任何方式移除（包括贝蕾亚或目标死亡、施放 E）", "do": [
+      {"type": "state", "op": "clear", "name": "prey_mark"},
+      {"type": "state", "op": "clear", "name": "hematomania"}
+    ]}
+   ],
+   "assumptions": ["消耗同 Q：按 6% 当前生命值写，当前版本数据里是 0", "资料给了两个施法时间 1 / 1.25，没说明各自对应什么；这里按踢出血石 1 秒、命中后准备冲刺 1.25 秒理解", "只有打中敌方英雄才有后续；血石飞行时间（速度 2000）和冲刺时间没算，所以 2.25 秒是最早的落地时间", "爆炸半径取资料半径栏里的 575", "强化狂乱期间的各项加成没有固定时长，持续到标记消失", "恐惧只作用于没被标记的敌人，被标记的目标只受伤害"]
+  }
+ }
+}

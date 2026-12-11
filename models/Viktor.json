@@ -1,0 +1,140 @@
+{
+ "champion": "Viktor",
+ "state": {
+  "hex_fragments": {"kind": "stack", "on": "self", "max": 100, "duration": null, "desc": "海克斯碎片，攒够 100 个可进化一个技能"},
+  "aug_q": {"kind": "flag", "on": "self", "duration": null, "desc": "Q 已进化（Turbocharge）"},
+  "aug_w": {"kind": "flag", "on": "self", "duration": null, "desc": "W 已进化（Magnetize）"},
+  "aug_e": {"kind": "flag", "on": "self", "duration": null, "desc": "E 已进化（Aftershock）"},
+  "aug_r": {"kind": "flag", "on": "self", "duration": null, "desc": "R 已进化（Perfect Storm），要求 Q/W/E 都已进化"},
+  "discharge": {"kind": "flag", "on": "self", "duration": 3.5, "desc": "Q 之后强化的下一次普攻"},
+  "field": {"kind": "entity", "duration": 4.5, "desc": "W 重力场"},
+  "gravity": {"kind": "stack", "on": "target", "max": 5, "duration": 1, "desc": "重力场叠在敌人身上的层数"},
+  "gravity_stunned": {"kind": "flag", "on": "target", "duration": 4.5, "desc": "本次重力场已经眩晕过该敌人（每次施放每个敌人只能被晕一次）"},
+  "storm": {"kind": "entity", "duration": 6.5, "desc": "R 奥术风暴"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Glorious Evolution", "kind": "passive",
+   "inputs": {"champion_takedown": "是否是英雄击杀/助攻（1/0）", "large_unit": "被击杀的是攻城兵、超级兵或史诗野怪（1/0）"},
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "state", "op": "add", "name": "hex_fragments", "amount": "20 if champion_takedown else (10 if large_unit else 1)"}
+    ]},
+    {"when": "state_max", "state": "hex_fragments", "do": [
+      {"type": "special", "desc": "消耗 100 个碎片，由玩家选择进化一个技能（设置 aug_q / aug_w / aug_e；三个基础技能都进化后才能进化 R，设置 aug_r）"},
+      {"type": "state", "op": "set", "name": "hex_fragments", "amount": "0"}
+    ]}
+   ],
+   "assumptions": ["超过 100 的碎片是否保留资料没写，这里假设进化后清零重新累计"]
+  },
+  "Q": {
+   "name": "Siphon Power", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 600, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[45, 50, 55, 60, 65]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 75, 90, 105, 120] + 0.4 * AP"},
+      {"type": "shield", "to": "self", "amount": "(lerp_level(64, 184) + 0.32 * AP) if aug_q else (lerp_level(40, 115) + 0.18 * AP)", "duration": 2.5},
+      {"type": "state", "op": "set", "name": "discharge"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "aug_q", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.3 * MS", "duration": 2.5}
+    ]},
+    {"when": "attack_hit", "if": "discharge", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 45, 70, 95, 120] + 1.0 * AD + 0.5 * AP"},
+      {"type": "state", "op": "clear", "name": "discharge"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "Q 伤害 + 强化普攻伤害，即 80/120/160/200/240 + 100% AD + 90% AP"},
+   "assumptions": [
+    "护盾 40→115（进化后 64→184）按 1–18 级线性插值",
+    "进化后的护盾资料有两种写法：“提高 60%”和“64→184 + 32% AP”；两者对 AP 系数不一致（18% × 1.6 = 28.8%），这里采用后者的具体数值",
+    "资料没说护盾和强化普攻是在施放时还是装置命中时获得，这里都放在命中时；命中时间只算了前摇，没算弹道（速度 2000）",
+    "强化普攻是“修改后的伤害”：整次普攻变为魔法伤害并取代普攻本身的伤害；变为非投射物",
+    "进化后的移速 30% 写成 0.3 * MS"
+   ]
+  },
+  "W": {
+   "name": "Gravity Field", "kind": "active", "max_rank": 5,
+   "inputs": {"from_w_or_storm_tick": "这次命中是否来自 W 本身或 R 的持续伤害（1/0）"},
+   "cast": {"targeting": "location", "range": 800, "radius": 340, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[65, 65, 65, 65, 65]"}, "cooldown": "[17, 16, 15, 14, 13]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "field", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "field"}
+    ]},
+    {"when": "tick", "state": "field", "every": 0.25, "window": [1.0, 4.75], "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.33, 0.36, 0.39, 0.42, 0.45]", "duration": 1},
+      {"type": "state", "op": "add", "name": "gravity", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "gravity", "if": "not gravity_stunned", "do": [
+      {"type": "cc", "kind": "knockdown", "to": "target", "duration": null},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "gravity_stunned"}
+    ]},
+    {"when": "state_max", "state": "gravity", "do": [
+      {"type": "state", "op": "clear", "name": "gravity"}
+    ]},
+    {"when": "ability_hit", "if": "aug_w and not from_w_or_storm_tick", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.2", "duration": 1}
+    ]}
+   ],
+   "assumptions": [
+    "重力场在前摇结束（0.25 秒）时出现，再过 0.75 秒激活；减速和叠层都从激活后开始、每 0.25 秒一次（资料没明说叠层是否也要等激活）",
+    "第 5 层总会消耗全部层数，但每次施放每个敌人只有第一次会被击倒并眩晕 1.5 秒",
+    "进化（Magnetize）：其他技能命中减速 20% 持续 1 秒，R 的持续伤害除外"
+   ]
+  },
+  "E": {
+   "name": "Hextech Ray", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "vector", "range": 550, "radius": 500, "width": 90, "speed": 1050, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 110, 150, 190, 230] + 0.5 * AP"},
+      {"type": "vision", "duration": null}
+    ]},
+    {"when": "hit", "t": 1, "if": "aug_e", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[20, 50, 80, 110, 140] + 0.8 * AP"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "光束伤害 + 进化后的余震伤害，即 90/160/230/300/370 + 130% AP"},
+   "assumptions": [
+    "射程 550 是光束起点可选的距离，半径一栏的 500 理解为光束扫过的长度",
+    "光束沿路径扫过需要时间（速度 1050，另一个速度 1500 含义不明），这里把命中写成 t=0；余震写成施放后 1 秒（实际是光束经过后 1 秒）",
+    "视野持续时间资料只说“短暂”"
+   ]
+  },
+  "R": {
+   "name": "Arcane Storm", "kind": "active", "max_rank": 3,
+   "inputs": {"damaged_by_storm": "被击杀的敌方英雄是否受过 R 的伤害（1/0）"},
+   "cast": {"targeting": "location", "range": 700, "radius": 325, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[100, 175, 250] + 0.5 * AP"},
+      {"type": "special", "desc": "打断范围内敌人的引导技能（以 0.25 秒“沉默”状态的形式施加，但并不真的沉默）"},
+      {"type": "spawn", "entity": "storm", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "storm"},
+      {"type": "vision", "duration": 6.5}
+    ]},
+    {"when": "tick", "state": "storm", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[65, 105, 145] + 0.35 * AP"}
+    ]},
+    {"when": "recast", "if": "storm", "do": [
+      {"type": "special", "desc": "指挥风暴移动到目标地点，或跟随指定的敌方英雄/维克托自己；被禁止施法的控制中也能使用"}
+    ]},
+    {"when": "kill", "if": "aug_r and storm and damaged_by_storm", "do": [
+      {"type": "special", "desc": "进化（Perfect Storm）：风暴半径扩大 40%（最多 6 次），持续时间延长 3 秒（剩余时间不超过原始的 6.5 秒）"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "初始伤害 + 每秒伤害 × 6 跳（6.5 秒内），即 490/805/1120 + 260% AP"},
+   "assumptions": [
+    "风暴会自动跟随初始伤害命中的最近的英雄；移动速度 200→300（离维克托越近越快），进化后快 25% 即 250→375，未写入事件",
+    "初始伤害在前摇结束时结算，之后每秒一跳，共 6 跳",
+    "进化的条件写成“风暴存在期间”，资料只说“受过 R 伤害的敌方英雄被击杀时”"
+   ]
+  }
+ }
+}

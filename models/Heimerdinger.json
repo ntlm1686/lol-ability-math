@@ -1,0 +1,163 @@
+{
+ "champion": "Heimerdinger",
+ "state": {
+  "turret": {"kind": "entity", "duration": null, "max": 3, "desc": "Q 的 H-28G 炮台，存在到被摧毁为止，最多同时 3 个"},
+  "apex_turret": {"kind": "entity", "duration": 8, "desc": "强化 Q 的 H-28Q 巅峰炮台，持续 8 秒"},
+  "beam_charge": {"kind": "stack", "on": "turret", "max": 1, "duration": null, "desc": "炮台的光束充能（0–1，1 = 100%）"},
+  "upgrade": {"kind": "flag", "on": "self", "duration": null, "desc": "R 的强化：下一个基础技能变为强化版"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Hextech Affinity", "kind": "passive",
+   "inputs": {"near_turret": "是否在友方防御塔或自己的炮台附近（半径 300）"},
+   "events": [
+    {"when": "always", "if": "near_turret", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.2"}
+    ]}
+   ],
+   "assumptions": ["300 取自资料的 radius 字段，当作“附近”的判定范围"]
+  },
+  "Q": {
+   "name": "H-28G Evolution Turret", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 350, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[1, 1, 1, 1, 1]",
+            "charges": {"max": 3, "recharge": "20"}},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not upgrade", "do": [
+      {"type": "spawn", "entity": "turret", "at": "target_location"},
+      {"type": "state", "op": "add", "name": "turret", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "炮台的生命值、普攻伤害和光束伤害在资料里只写了“见宠物页面”，没有数值，所以炮台的攻击没有建模",
+    "超过 3 个时最老的炮台被摧毁，用 turret 状态的上限 3 表示",
+    "充能时间 20 秒取自资料的 recharge 字段，受技能急速影响"
+   ]
+  },
+  "Q2": {
+   "name": "H-28Q Apex Turret", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 450, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "0"}, "cooldown": "[1, 1, 1]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "upgrade", "do": [
+      {"type": "spawn", "entity": "apex_turret", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "apex_turret"},
+      {"type": "state", "op": "clear", "name": "upgrade"},
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "[100, 85, 70]"}
+    ]}
+   ],
+   "assumptions": [
+    "强化技能按 R 的等级成长（max_rank 3），没有法力消耗，冷却与基础 Q 相同（1 秒）",
+    "巅峰炮台的属性资料里没有数值（见宠物页面），未建模",
+    "资料没说强化 Q 是否消耗炮台充能"
+   ]
+  },
+  "W": {
+   "name": "Hextech Micro-Rockets", "kind": "active", "max_rank": 5,
+   "inputs": {"rockets_hit": "打中同一目标的火箭数（1–5）", "champion_rockets": "打中敌方英雄的火箭数（0–5）"},
+   "cast": {"targeting": "location", "range": 1150, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not upgrade", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[40, 65, 90, 115, 140] + 0.55 * AP + (rockets_hit - 1) * ([10, 15, 20, 25, 30] + 0.12 * AP)"},
+      {"type": "state", "op": "add", "name": "beam_charge", "amount": "0.2 * champion_rockets", "desc": "1000 范围内的所有炮台"}
+    ]}
+   ],
+   "derived": {
+    "Total Subsequent Non-Minion Damage": "后续 4 枚火箭 × 后续单枚伤害 = 40/60/80/100/120 + 48% AP",
+    "Combined Total Non-Minion Damage": "第 1 枚 + 后续 4 枚 = 80/125/170/215/260 + 103% AP",
+    "Subsequent Rocket Minion Damage": "对小兵后续伤害提高 200%，即后续单枚伤害 × 3",
+    "Total Subsequent Minion Damage": "对小兵后续单枚伤害 × 4",
+    "Combined Total Minion Damage": "第 1 枚 + 对小兵后续 4 枚"
+   },
+   "assumptions": ["命中时间只算了施法前摇 0.25 秒，没算火箭飞行时间", "对小兵后续火箭伤害 +200% 未写入事件"]
+  },
+  "W2": {
+   "name": "Hextech Rocket Swarm", "kind": "active", "max_rank": 3,
+   "inputs": {"rockets_hit": "打中同一目标的火箭数（1–20）", "w_cooldown": "基础 W 当前等级的冷却（11/10/9/8/7 秒）"},
+   "cast": {"targeting": "location", "range": 1150, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "0"}, "cooldown": "w_cooldown"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "upgrade", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[135, 180, 225] + 0.45 * AP + min(rockets_hit - 1, 4) * ([32, 45, 58] + 0.12 * AP) + max(rockets_hit - 5, 0) * ([16, 22.5, 29] + 0.06 * AP)"},
+      {"type": "state", "op": "clear", "name": "upgrade"},
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "[100, 85, 70]"}
+    ]}
+   ],
+   "derived": {
+    "Combined Total Non-Minion Damage": "20 枚全中：第 1 枚 + 4 × 第 2–5 枚 + 15 × 第 6–20 枚 = 503/697.5/892 + 183% AP",
+    "Minion Damage per Rocket": "小兵每枚都受到第 1 枚的全额伤害（135/180/225 + 45% AP）",
+    "Combined Total Minion Damage": "20 × 第 1 枚伤害 = 2700/3600/4500 + 900% AP"
+   },
+   "assumptions": [
+    "4 波火箭“快速连续”发射，各波的间隔资料没给，这里合并成一次结算",
+    "冷却与基础 W 相同，取决于 W 的等级，而本技能按 R 的等级成长，所以冷却用输入 w_cooldown 表示",
+    "资料没说强化 W 的火箭是否给炮台充能，未建模；对小兵每枚全额伤害未写入事件"
+   ]
+  },
+  "E": {
+   "name": "CH-2 Electron Storm Grenade", "kind": "active", "max_rank": 5,
+   "inputs": {"in_center": "目标是否在爆炸中心", "hit_champion": "手雷是否打中了敌方英雄"},
+   "cast": {"targeting": "location", "range": 925, "radius": 250, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[85, 85, 85, 85, 85]"}, "cooldown": "[11, 11, 11, 11, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "not upgrade", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 100, 140, 180, 220] + 0.6 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.35", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not upgrade and in_center", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_in_inner", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not upgrade and hit_champion", "do": [
+      {"type": "state", "op": "set", "name": "beam_charge", "amount": "1", "desc": "落点 1000 范围内的所有炮台充能至 100%"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算了施法前摇 0.25 秒，没算手雷飞行时间（速度 1200）", "中心区域的大小资料没给"]
+  },
+  "E2": {
+   "name": "CH-3X Lightning Grenade", "kind": "active", "max_rank": 3,
+   "inputs": {"in_center": "目标是否在某次爆炸的中心"},
+   "cast": {"targeting": "location", "range": 925, "radius": 300, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "0"}, "cooldown": "[11, 11, 11]"},
+   "events": [
+    {"when": "cast", "if": "upgrade", "do": [
+      {"type": "state", "op": "clear", "name": "upgrade"},
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "[100, 85, 70]"}
+    ]},
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "desc": "手雷落地爆炸（之后沿施法方向弹跳 3 次，每次落地都爆炸）；每个敌方英雄每次施放只受一次伤害", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[100, 200, 300] + 0.6 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "desc": "每次爆炸都减速，可重复施加", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.35", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "in_center", "desc": "每次爆炸的中心都眩晕，可重复施加", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_in_inner", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "弹跳的距离和各次落地的间隔资料没给，这里只写了一组爆炸事件，时间只算施法前摇",
+    "冷却与基础 E 相同（各级都是 11 秒），无法力消耗",
+    "资料没说强化 E 是否给炮台充能，未建模"
+   ]
+  },
+  "R": {
+   "name": "UPGRADE!!!", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 85, 70]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "upgrade"}
+    ]},
+    {"when": "recast", "if": "upgrade", "window": [3, null], "do": [
+      {"type": "state", "op": "clear", "name": "upgrade"},
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "3"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 100/85/70；百科写的是 100/92.5/85/77.5/70（五个值，与 3 级大招不符）",
+    "完整冷却在强化技能施放（消耗强化）时才开始，写在 Q2/W2/E2 的事件里；主动取消则只有 3 秒冷却，且不返还法力",
+    "被限制施法的控制影响时也能使用，未建模"
+   ]
+  }
+ }
+}

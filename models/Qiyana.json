@@ -1,0 +1,153 @@
+{
+ "champion": "Qiyana",
+ "state": {
+  "elem_brush": {"kind": "flag", "on": "self", "duration": null, "desc": "持有草丛元素"},
+  "elem_river": {"kind": "flag", "on": "self", "duration": null, "desc": "持有河流元素"},
+  "elem_terrain": {"kind": "flag", "on": "self", "duration": null, "desc": "持有地形（岩石）元素"},
+  "privilege_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "被动对同一目标的内置冷却，资料只写了“几秒”"},
+  "grass_field": {"kind": "entity", "duration": 3, "desc": "草丛元素 Q 在 Qiyana 周围造出的草地"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Royal Privilege", "kind": "passive",
+   "inputs": {"basic_ability": "命中的是基础技能（Q/W/E）"},
+   "events": [
+    {"when": "attack_hit", "if": "not privilege_cd", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(15, 83) + 0.3 * bAD + 0.3 * AP"},
+      {"type": "state", "op": "set", "name": "privilege_cd"}
+    ]},
+    {"when": "ability_hit", "if": "basic_ability and not privilege_cd", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(15, 83) + 0.3 * bAD + 0.3 * AP"},
+      {"type": "state", "op": "set", "name": "privilege_cd"}
+    ]}
+   ],
+   "assumptions": ["15→83 随等级按 1–18 级线性插值",
+                   "用 W 采集元素会重置内置冷却（写在 W 里）；严格说只对“上次是用不同元素或无元素触发”的敌人重置，这个区分没有建模",
+                   "对建筑和守卫不生效，未建模"]
+  },
+  "Q": {
+   "name": "Edge of Ixtal", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 140, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[35, 35, 35, 35, 35]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[60, 90, 120, 150, 180] + 0.9 * bAD"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "0.75 * ([60, 90, 120, 150, 180] + 0.9 * bAD)"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "基础伤害 × 75%，即 45/67.5/90/112.5/135 + 67.5% 额外AD"},
+   "assumptions": ["没有持有元素时是这个形态；用 W 采集元素后 Q 冷却重置并变成 Elemental Wrath（Q2）",
+                   "资料没给射程；对野怪 175% 伤害未建模",
+                   "E 冲刺途中施放时会自动瞄准目标（目标在 150 范围内），未建模"]
+  },
+  "Q2": {
+   "name": "Elemental Wrath", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 250, "speed": 1600,
+            "cost": {"resource": "mana", "amount": "[35, 35, 35, 35, 35]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit",
+       "amount": "([60, 90, 120, 150, 180] + 0.9 * bAD) * ((1 + 0.6) if elem_terrain and t_hp_pct < 0.5 else 1)"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit",
+       "amount": "([60, 90, 120, 150, 180] + 0.9 * bAD) * ((1 + 0.35) if elem_terrain and t_hp_pct < 0.5 else 0.75)"}
+    ]},
+    {"when": "hit", "if": "elem_river", "do": [
+      {"type": "cc", "kind": "root", "to": "enemies_hit", "duration": 0.5},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.2", "duration": 1, "delay": 0.5, "desc": "禁锢结束后才开始减速"}
+    ]},
+    {"when": "hit", "if": "elem_brush", "do": [
+      {"type": "spawn", "entity": "grass_field", "at": "self"},
+      {"type": "state", "op": "set", "name": "grass_field"},
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 3, "desc": "隐形；攻击、施放 W 以外的技能或走出草地时结束"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.2", "duration": 3, "desc": "与隐形同时结束"}
+    ]},
+    {"when": "hit", "desc": "消耗当前元素", "do": [
+      {"type": "state", "op": "clear", "name": "elem_brush"},
+      {"type": "state", "op": "clear", "name": "elem_river"},
+      {"type": "state", "op": "clear", "name": "elem_terrain"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "基础伤害 × 75%（最近的敌人之后的目标）",
+               "Increased Damage": "地形元素、目标低于 50% 生命：基础伤害 × 1.6，即 96/144/192/240/288 + 144% 额外AD",
+               "Subsequent Increased Damage": "地形元素、后续目标低于 50% 生命：基础伤害 × 1.35，即 81/121.5/162/202.5/243 + 121.5% 额外AD"},
+   "assumptions": ["冷却和消耗与 Q 共用（7 秒、35 法力），资料对这个形态没有单独列出",
+                   "资料没给施法时间和射程，hit 事件没写延迟；宽度 250 / 200、速度 1600 / 2000 没说明区别，取前者",
+                   "草地是在刀刃爆开时生成还是施放时生成资料没说，这里放在命中时",
+                   "对野怪 175% 伤害未建模"]
+  },
+  "W": {
+   "name": "Terrashape", "kind": "active", "max_rank": 5,
+   "inputs": {"target_element": "采集的元素：'brush'、'river' 或 'terrain'", "basic_ability": "命中的是基础技能（Q/W/E）"},
+   "cast": {"targeting": "location", "range": 1100, "speed": "440 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[25, 30, 35, 40, 45]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "distance": 300},
+      {"type": "cooldown", "op": "reset", "ability": "Q", "amount": "0"},
+      {"type": "state", "op": "clear", "name": "privilege_cd"},
+      {"type": "state", "op": "clear", "name": "elem_brush"},
+      {"type": "state", "op": "clear", "name": "elem_river"},
+      {"type": "state", "op": "clear", "name": "elem_terrain"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.05, 0.10, 0.15, 0.20, 0.25]", "desc": "持有元素期间"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "desc": "持有元素期间"}
+    ]},
+    {"when": "cast", "if": "target_element == 'brush'", "do": [
+      {"type": "state", "op": "set", "name": "elem_brush"}
+    ]},
+    {"when": "cast", "if": "target_element == 'river'", "do": [
+      {"type": "state", "op": "set", "name": "elem_river"}
+    ]},
+    {"when": "cast", "if": "target_element == 'terrain'", "do": [
+      {"type": "state", "op": "set", "name": "elem_terrain"}
+    ]},
+    {"when": "attack_hit", "if": "elem_brush or elem_river or elem_terrain", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[8, 16, 24, 32, 40] + 0.2 * bAD + 0.45 * AP"}
+    ]},
+    {"when": "ability_hit", "if": "basic_ability and (elem_brush or elem_river or elem_terrain)", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[8, 16, 24, 32, 40] + 0.2 * bAD + 0.45 * AP"}
+    ]},
+    {"when": "custom", "if": "elem_brush or elem_river or elem_terrain", "desc": "脱离战斗并在所持元素对应的地形附近移动", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.03, 0.05, 0.07, 0.09, 0.11]"}
+    ]}
+   ],
+   "assumptions": ["必须指向一个元素才能施放；冲刺最多 300，数据里的半径 366 没说明含义",
+                   "攻速和射程加成只在持有元素期间存在，Q2 消耗元素后失去，这里没有单独写移除",
+                   "Q2 本身是否吃到这段额外魔法伤害（它命中时会消耗元素）资料没说",
+                   "学了 W 之后复活时自动获得地形元素；冲刺途中可施放其他技能；这两条未建模"]
+  },
+  "E": {
+   "name": "Audacity", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 650, "speed": "600 + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[11, 10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "desc": "朝目标方向冲刺固定距离；到达时目标在 250 范围内才造成伤害", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "朝目标方向的固定距离"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[50, 90, 130, 170, 210] + 0.5 * bAD"}
+    ]}
+   ],
+   "assumptions": ["冲刺的固定距离资料没给，所以 hit 事件没写延迟；250 的判定范围取自资料备注"]
+  },
+  "R": {
+   "name": "Supreme Display of Talent", "kind": "active", "max_rank": 3,
+   "inputs": {"shockwave_hit": "目标被沿河流、草丛或地形边缘扩散的冲击波打中", "proximity": "目标离地形的接近程度（0 = 最远，1 = 最近）",
+              "target_is_monster": "目标是野怪"},
+   "cast": {"targeting": "direction", "range": 875, "width": 280, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 120, 120]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "desc": "风墙：撞到地形时停下", "do": [
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "distance": 375}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "shockwave_hit", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target",
+       "amount": "[100, 200, 300] + 1.25 * bAD + (min(0.1 * t_max_hp, [500, 750, 1000]) if target_is_monster else 0.1 * t_max_hp)"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "0.5 + 0.5 * proximity"},
+      {"type": "vision", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": ["“对野怪的生命比例伤害上限 500/750/1000 + 125% 额外AD”理解为：生命比例部分最多 500/750/1000，125% 额外AD 就是技能本身的加成",
+                   "眩晕 0.5→1 秒随“接近程度”线性变化，资料没有定义这个量",
+                   "冲击波的扩散需要时间，这里统一写在施法前摇 0.25 秒处；击退不会穿过地形",
+                   "宽度 280 / 120、速度 2000 / 2840 没说明区别，取前者；视野 0.75 秒取自资料备注"]
+  }
+ }
+}

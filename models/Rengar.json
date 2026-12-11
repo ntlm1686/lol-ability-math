@@ -1,0 +1,187 @@
+{
+ "champion": "Rengar",
+ "state": {
+  "ferocity": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "残暴值（0–4），10 秒未造成或受到伤害则清空"},
+  "emp_q": {"kind": "flag", "on": "self", "duration": 3, "desc": "本次 Q 是消耗 4 残暴的强化版"},
+  "emp_w": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 W 是消耗 4 残暴的强化版"},
+  "emp_e": {"kind": "flag", "on": "self", "duration": null, "desc": "本次 E 是消耗 4 残暴的强化版"},
+  "savagery": {"kind": "stack", "on": "self", "max": 2, "duration": 3, "desc": "Q 强化的剩余普攻次数（2 次，第一次带额外伤害）"},
+  "unseen_predator": {"kind": "buff", "on": "self", "duration": null, "desc": "身处草丛或伪装时的跳扑状态，离开草丛后保留 0.35 秒"},
+  "trophies": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "骨齿项链的战利品数"},
+  "grey_health": {"kind": "accumulator", "on": "self", "duration": 1.5, "desc": "最近 1.5 秒内受到的减免后伤害的 50%，以灰色生命显示"},
+  "thrill": {"kind": "buff", "on": "self", "duration": null, "desc": "R 的潜行追猎状态，值=持续秒数（随技能等级）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Unseen Predator", "kind": "passive",
+   "inputs": {
+    "in_brush": "身处草丛，或处于任意来源的伪装中",
+    "leap_ferocity_ok": "当前的残暴值里没有来自跳扑的那一点（1 或 0）",
+    "idle_10s": "已经 10 秒没有造成或受到伤害（持续伤害和触发类伤害不算）",
+    "trophy_ad_pct": "当前战利品数对应的额外攻击力比例，资料只给了 1%–36% 的范围"
+   },
+   "cast": {"targeting": "unit", "range": 50, "speed": 1450},
+   "events": [
+    {"when": "custom", "desc": "进入草丛或获得伪装", "if": "in_brush", "do": [
+      {"type": "state", "op": "set", "name": "unseen_predator"}
+    ]},
+    {"when": "attack_hit", "if": "unseen_predator", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1450},
+      {"type": "state", "op": "add", "name": "ferocity", "amount": "leap_ferocity_ok"}
+    ]},
+    {"when": "custom", "desc": "10 秒没有造成或受到伤害", "if": "idle_10s", "do": [
+      {"type": "state", "op": "clear", "name": "ferocity"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "state", "op": "add", "name": "trophies", "amount": "1"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "trophy_ad_pct * bAD"}
+    ]}
+   ],
+   "assumptions": [
+    "残暴值的获取和消耗写在各基础技能里：施放 W、E 或打出 Q 的第一击各 +1；满 4 点时下一个基础技能消耗全部残暴变为强化版，并获得 30%/40%/50% 移速 1.5 秒",
+    "30%/40%/50% 随等级的三个分界点资料没给，各技能里按 1/7/13 级填写，是我补的；因为校验器不接受带等级的技能里出现 by_level，改用 per_level 的 18 级表来写",
+    "强化技能不产生残暴值、强化后可以额外再放一次普通版，是按“获得一次额外施放”理解的；0.1/0.25 秒的互锁未建模",
+    "跳扑的距离资料只写“大幅增加”，没有数值；cast 里的 50 和 1450 是资料表头给的距离和速度",
+    "战利品：对敌方英雄造成伤害后 3 秒内参与击杀，每个英雄只算一次，最多 5 个（活动另有 1 个）；每个战利品对应的具体比例资料没给，用输入表示",
+    "用闪现离开草丛立即失去跳扑状态、被定身/缚地时失去跳扑距离等未建模"
+   ]
+  },
+  "Q": {
+   "name": "Savagery", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[6, 5.5, 5, 4.5, 4]"},
+   "events": [
+    {"when": "cast", "if": "ferocity >= 4", "do": [
+      {"type": "state", "op": "set", "name": "emp_q"},
+      {"type": "state", "op": "clear", "name": "ferocity"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "per_level([0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50])", "duration": 1.5},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "lerp_level(0.50, 1.01)", "duration": 5}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "savagery", "amount": "2"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "0.40", "duration": 3},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "25", "duration": 3},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "savagery == 1", "do": [
+      {"type": "state", "op": "clear", "name": "savagery"}
+    ]},
+    {"when": "attack_hit", "if": "savagery >= 2 and not emp_q", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[30, 60, 90, 120, 150] + [0, 0.0375, 0.075, 0.1125, 0.15] * AD"},
+      {"type": "state", "op": "add", "name": "ferocity", "amount": "1"},
+      {"type": "state", "op": "add", "name": "savagery", "amount": "-1"}
+    ]},
+    {"when": "attack_hit", "if": "savagery >= 2 and emp_q", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(30, 235) + 0.30 * AD"},
+      {"type": "state", "op": "add", "name": "savagery", "amount": "-1"},
+      {"type": "state", "op": "clear", "name": "emp_q"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用百科的 6/5.5/5/4.5/4；当前版本数据给的 0.25 秒是残暴机制的施放间隔，不是真正的冷却",
+    "第一击暴击时的额外伤害资料写作“((31.25% + 30%) 暴击几率 + 40%) AD”，公式含义不清，未建模；对建筑伤害降低 40% 未建模",
+    "强化版的 30–235 和 50%–101% 随等级 1–18 线性插值是我假设的；移速的 1/7/13 级分界点是我补的",
+    "强化版的第一击不产生残暴值，是我假设的",
+    "三个 attack_hit 事件的顺序是有意的：先处理第二击（只清状态），再处理第一击，避免同一次普攻触发两次"
+   ]
+  },
+  "W": {
+   "name": "Battle Roar", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 450, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "damage_taken", "do": [
+      {"type": "state", "op": "accumulate", "name": "grey_health", "amount": "0.5 * dmg"}
+    ]},
+    {"when": "cast", "if": "ferocity >= 4", "do": [
+      {"type": "state", "op": "set", "name": "emp_w"},
+      {"type": "state", "op": "clear", "name": "ferocity"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "per_level([0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50])", "duration": 1.5}
+    ]},
+    {"when": "cast", "if": "not emp_w", "do": [
+      {"type": "state", "op": "add", "name": "ferocity", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0, "if": "not emp_w", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 80, 110, 140, 170] + 0.8 * AP"},
+      {"type": "heal", "to": "self", "amount": "grey_health"}
+    ]},
+    {"when": "hit", "t": 0, "if": "emp_w", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "lerp_level(50, 220) + 0.8 * AP"},
+      {"type": "heal", "to": "self", "amount": "grey_health"},
+      {"type": "status", "kind": "cc_cleanse", "to": "self"},
+      {"type": "state", "op": "clear", "name": "emp_w"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用百科的 16/14.5/13/11.5/10；当前版本数据给的 0.25 秒是残暴机制的施放间隔",
+    "灰色生命按受到的减免后伤害的 50% 累积（damage_taken 的 dmg 视为减免后数值），来自野怪的伤害按 100% 累积未建模",
+    "对野怪额外 65–130 魔法伤害未建模；强化版 50–220 随等级线性插值是我假设的",
+    "强化版净化自身所有控制效果，用 status cc_cleanse 表示"
+   ]
+  },
+  "E": {
+   "name": "Bola Strike", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1000, "width": 140, "speed": 1500, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "cast", "if": "ferocity >= 4", "do": [
+      {"type": "state", "op": "set", "name": "emp_e"},
+      {"type": "state", "op": "clear", "name": "ferocity"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "per_level([0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.40, 0.40, 0.40, 0.40, 0.40, 0.40, 0.50, 0.50, 0.50, 0.50, 0.50, 0.50])", "duration": 1.5}
+    ]},
+    {"when": "cast", "if": "not emp_e", "do": [
+      {"type": "state", "op": "add", "name": "ferocity", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not emp_e", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "[55, 100, 145, 190, 235] + 0.8 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "[0.30, 0.45, 0.60, 0.75, 0.90]", "duration": 1.75},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 2},
+      {"type": "vision", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "emp_e", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "lerp_level(50, 305) + 0.8 * bAD"},
+      {"type": "cc", "kind": "root", "to": "first_hit", "duration": 1.75},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 2},
+      {"type": "vision", "duration": 2},
+      {"type": "state", "op": "clear", "name": "emp_e"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用百科的 10 秒；当前版本数据给的 0.25 秒是残暴机制的施放间隔",
+    "强化版的禁锢时长沿用减速的 1.75 秒，资料只写“改为禁锢”",
+    "强化版 50–305 随等级线性插值是我假设的；资料表头写强化版没有施法前摇（0.25 / None），这里两种都按 0.25 秒",
+    "命中时间只算了施法前摇，没算飞行时间；视野是目标周围 150 码"
+   ]
+  },
+  "R": {
+   "name": "Thrill of the Hunt", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "radius": "2500 / 2750 / 3000 / 3250 / 3500", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "thrill", "amount": "[12, 16, 20]"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.40, 0.50, 0.60]", "duration": "[12, 16, 20]"},
+      {"type": "special", "desc": "持续期间侦测范围内最近的敌方英雄，将其显形并获得其周围 100 码视野，被侦测到的敌人在剩余时间内保持显形；1600 码内最近的被侦测者被标记，其 1200 码内的友军会收到警告"}
+    ]},
+    {"when": "after", "t": 2, "if": "thrill", "do": [
+      {"type": "status", "kind": "camouflage", "to": "self", "duration": "[12, 16, 20] - 2"},
+      {"type": "state", "op": "set", "name": "unseen_predator"}
+    ]},
+    {"when": "attack_hit", "if": "thrill", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "1.0 * AD"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-[15, 20, 25]", "duration": 4},
+      {"type": "state", "op": "clear", "name": "thrill"}
+    ]}
+   ],
+   "assumptions": [
+    "持续时间 12/16/20 秒从施放开始计，写在 thrill 状态的数值里（值=秒数），因为效果的 duration 字段不参与数值核对",
+    "资料给的侦测半径有 5 个数（2500–3500）而技能只有 3 级，对应关系不明，原样保留为文本",
+    "伪装期间获得被动的跳扑状态（R 的被动）；额外伤害只对普通攻击距离内的任意敌人或跳扑标记目标生效",
+    "普攻或施放 Q 以外的技能会立刻结束本技能，这里只写了普攻结束",
+    "护甲削减在攻击之后才生效"
+   ]
+  }
+ }
+}

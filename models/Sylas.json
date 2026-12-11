@@ -1,0 +1,143 @@
+{
+ "champion": "Sylas",
+ "state": {
+  "unshackled": {"kind": "stack", "on": "self", "max": 3, "duration": 4, "desc": "被动层数，每次施放技能 +1"},
+  "abscond": {"kind": "timer", "on": "self", "duration": 3.5, "desc": "E 之后可以施放 E2（Abduct）的窗口"},
+  "hijacked": {"kind": "flag", "on": "self", "duration": 90, "desc": "持有偷来的终极技能"},
+  "hijack_target_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "不能再次对同一英雄使用 R 的时间，资料没给数值"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Petricite Burst", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "1.25 if unshackled else 0"}
+    ]},
+    {"when": "attack_hit", "if": "unshackled", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "1.3 * AD + 0.3 * AP", "replaces_attack_damage": true},
+      {"type": "damage", "dtype": "magic", "to": "others_hit", "amount": "0.4 * AD + 0.2 * AP"},
+      {"type": "state", "op": "add", "name": "unshackled", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": [
+    "每次施放技能获得一层，写在各技能的 cast 事件里",
+    "强化普攻对主目标造成 130% AD + 30% AP 魔法伤害，这是这次普攻的全部伤害（替代普通的物理伤害），用 replaces_attack_damage 标注",
+    "others_hit 指周围 300 范围内的其他敌人；125% 额外攻速只在有层数时作用于下一次普攻",
+    "对主目标可暴击 (175% + 40%)、对次要目标的小兵斩杀（低于 25 生命）、前摇不可取消未建模；add −1 会重置 4 秒计时，实际消耗层数是否刷新时间资料没说"
+   ]
+  },
+  "Q": {
+   "name": "Chain Lash", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_minion": "目标是否为小兵（1/0）"},
+   "cast": {"targeting": "location", "range": 775, "radius": 180, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[55, 55, 55, 55, 55]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "unshackled", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[40, 60, 80, 100, 120] + 0.4 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.15, 0.20, 0.25, 0.30, 0.35]", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 1.0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([60, 115, 170, 225, 280] + 0.8 * AP) * (0.4 if target_is_minion else 1)"}
+    ]}
+   ],
+   "derived": {
+    "Total Magic Damage": "锁链伤害 + 爆炸伤害，即 100/175/250/325/400 + 120% AP",
+    "Minion Damage": "爆炸伤害 × 40%，即 24/46/68/90/112 + 32% AP",
+    "Total Minion Damage": "锁链伤害 + 爆炸伤害 × 40%，即 64/106/148/190/232 + 72% AP"
+   },
+   "assumptions": [
+    "锁链在施法前摇 0.4 秒结束时命中，交叉点再过 0.6 秒爆炸，所以第二段 t = 1.0",
+    "资料的射程 50 / 775 和半径 180 / 200 各给了两个值没说明，这里取最大射程 775 和 180"
+   ]
+  },
+  "W": {
+   "name": "Kingslayer", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_champion": "目标是否为英雄（1/0）", "missing_ratio": "治疗随塞拉斯已损生命获得的加成比例，0（满血）到 1（加成 100%）"},
+   "cast": {"targeting": "unit", "range": 400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80, 90]"}, "cooldown": "[12, 10.5, 9, 7.5, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "unshackled", "amount": "1"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "目标面前"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[75, 110, 145, 180, 215] + 0.6 * AP"}
+    ]},
+    {"when": "hit", "if": "target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "([20, 40, 60, 80, 100] + 0.2 * AP + 0.05 * bHP) * (1 + 1.0 * missing_ratio)"}
+    ]}
+   ],
+   "derived": {"Maximum Heal": "最小治疗 × 2（已损生命加成达到 100% 上限时），即 40/80/120/160/200 + 40% AP + 10% 额外生命"},
+   "assumptions": [
+    "冲刺耗时资料未给，hit 事件没写延迟",
+    "治疗加成 0%–100% 取决于塞拉斯的已损生命，资料没说损失多少时达到上限，用 missing_ratio 输入表示"
+   ]
+  },
+  "E": {
+   "name": "Abscond", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 400, "speed": 1450, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[65, 65, 65, 65, 65]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "unshackled", "amount": "1"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location"},
+      {"type": "state", "op": "set", "name": "abscond"}
+    ]}
+   ],
+   "assumptions": ["3.5 秒内可以施放 E2（Abduct），但要在施放 E 0.2 秒之后；冲刺中可以施放 W"]
+  },
+  "E2": {
+   "name": "Abduct", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 120, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "0"}, "window": [0.2, 3.5]},
+   "events": [
+    {"when": "cast", "if": "abscond", "do": [
+      {"type": "state", "op": "add", "name": "unshackled", "amount": "1"},
+      {"type": "state", "op": "clear", "name": "abscond"},
+      {"type": "lock", "what": ["Q"], "duration": null}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 130, 180, 230, 280] + 0.8 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 0.5},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 0.5},
+      {"type": "move", "kind": "dash", "who": "self", "to": "first_hit"},
+      {"type": "cc", "kind": "airborne", "to": "first_hit", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "没有独立冷却和消耗，只能在 E 之后的窗口内施放；资料把 E 的当前版本冷却/消耗重复列在这里，未采用",
+    "E2 算一次技能施放（资料备注），所以也给一层被动",
+    "命中时间只算了施法前摇 0.25 秒，没算锁链飞行；击飞在塞拉斯冲到目标身边时才生效，冲刺耗时资料未给",
+    "锁链飞行期间不能用 Q，时长取决于飞行距离，lock 的 duration 留空；射程资料未给",
+    "锁链被法术护盾挡住时不会冲刺，未建模"
+   ]
+  },
+  "R": {
+   "name": "Hijack", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 950, "speed": 2200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[75, 75, 75]"}, "cooldown": "[80, 55, 30]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "unshackled", "amount": "1"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 0.825}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "hijacked"},
+      {"type": "state", "op": "set", "name": "hijack_target_cd"}
+    ]},
+    {"when": "recast", "if": "hijacked", "do": [
+      {"type": "special", "desc": "免费施放偷来的终极技能，按 Hijack 的等级和塞拉斯自己的属性结算；不吃法强加成的技能把攻击力加成换算成法强加成：每 1% 总AD 换 0.6% AP，每 1% 额外AD 换 0.4% AP"},
+      {"type": "state", "op": "clear", "name": "hijacked"}
+    ]}
+   ],
+   "assumptions": [
+    "获得技能的时间只算了施法前摇 0.25 秒，没算锁链飞行；资料备注说被动层数在获得技能后才给，这里放在 cast",
+    "对同一英雄的再次使用间隔资料只说“一段时间”，没有数值",
+    "偷来的技能最多保留 90 秒；再次施放是否也给一层被动资料没说，未写"
+   ]
+  }
+ }
+}

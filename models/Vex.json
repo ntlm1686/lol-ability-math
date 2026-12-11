@@ -1,0 +1,135 @@
+{
+ "champion": "Vex",
+ "state": {
+  "doom_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "末日（Doom）的冷却；值 = 冷却秒数 25/22/19/16（随等级）；不在冷却中即表示下一个基础技能已被强化"},
+  "gloom": {"kind": "mark", "on": "target", "duration": 6, "desc": "阴郁标记：附近使用位移/闪现的敌方英雄和野怪被标记"},
+  "shadow_mark": {"kind": "mark", "on": "target", "duration": 4, "desc": "R 影子命中英雄后留下的标记，期间可再次施放"},
+  "surge_reset": {"kind": "timer", "on": "self", "duration": 12, "desc": "击杀被 R 标记的目标后，12 秒内可免费再放一次 R"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Doom 'n Gloom", "kind": "passive",
+   "inputs": {
+    "basic_ability": "这次命中来自基础技能 Q/W/E（1/0）",
+    "from_e": "这次命中来自 E（E 只会施加阴郁，不能引爆）（1/0）",
+    "target_is_champion": "目标是否是英雄（1/0）",
+    "doom_slow_frac": "末日减速在 60%→99% 之间的位置，0~1，取决于目标与薇古丝的距离",
+    "enemy_dashed_nearby": "1600 范围内的敌方英雄或野怪使用了位移或闪现（1/0）"
+   },
+   "events": [
+    {"when": "ability_hit", "if": "basic_ability and not doom_cd", "limit": "once_per_cast", "do": [
+      {"type": "cc", "kind": "knockdown", "to": "enemies_hit", "duration": null},
+      {"type": "cc", "kind": "fear", "to": "enemies_hit", "duration": "by_level([[1, 0.75], [6, 1], [11, 1.25], [16, 1.5]])"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.60 + 0.39 * doom_slow_frac", "duration": "by_level([[1, 0.75], [6, 1], [11, 1.25], [16, 1.5]])"},
+      {"type": "state", "op": "set", "name": "doom_cd", "amount": "by_level([[1, 25], [6, 22], [11, 19], [16, 16]])"}
+    ]},
+    {"when": "custom", "desc": "1600 范围内的敌方英雄或野怪使用位移或闪现时", "if": "enemy_dashed_nearby", "do": [
+      {"type": "state", "op": "set", "name": "gloom"}
+    ]},
+    {"when": "attack_hit", "if": "gloom and target_is_champion", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(40, 150) + 0.25 * AP"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "P", "amount": "0.25"},
+      {"type": "state", "op": "clear", "name": "gloom"}
+    ]},
+    {"when": "ability_hit", "if": "gloom and basic_ability and not from_e and target_is_champion", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(40, 150) + 0.25 * AP"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "P", "amount": "0.25"},
+      {"type": "state", "op": "clear", "name": "gloom"}
+    ]}
+   ],
+   "assumptions": [
+    "末日冷却 25/22/19/16 秒和恐惧 0.75/1/1.25/1.5 秒只写“随等级”，分界等级 1/6/11/16 是我补的",
+    "阴郁伤害 40→150 按 1–18 级线性插值",
+    "末日冷却在强化的基础技能施放时就开始（资料注释），这里简化为命中时设置；重生时冷却重置未建模",
+    "末日减速 60%→99% 取决于与薇古丝的距离，资料没写远近方向和曲线，用输入 doom_slow_frac 表示",
+    "E 触发末日时敌人从爆炸中心逃开而不是从薇古丝身边逃开；击倒没有持续时间数据",
+    "引爆阴郁“返还 25% 末日冷却”用 reduce_pct 作用在被动（P）的冷却上",
+    "对非英雄引爆只造成 40%–60%（随等级）伤害、返还 10% 冷却，未建模",
+    "引爆阴郁的那次普攻变为非投射物；阴郁标记有很短的内置冷却，未建模"
+   ]
+  },
+  "Q": {
+   "name": "Mistral Bolt", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 1200, "width": 360, "speed": 600, "cast_time": 0.15,
+            "cost": {"resource": "mana", "amount": "[45, 50, 55, 60, 65]"}, "cooldown": "[8, 7, 6, 5, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.15, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 115, 160, 205, 250] + 0.7 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "飞行 500 距离后加速并变窄：宽 360→160、速度 600→3200（按资料里两组数的先后顺序理解）",
+    "射程 1200 取自资料注释；命中时间只算了前摇，没算飞行时间"
+   ]
+  },
+  "W": {
+   "name": "Personal Space", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 475, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[75, 75, 75, 75, 75]"}, "cooldown": "[16, 15, 14, 13, 12]"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 120, 160, 200, 240] + 0.3 * AP"},
+      {"type": "shield", "to": "self", "amount": "[50, 75, 100, 125, 150] + 0.75 * AP", "duration": 2.5}
+    ]}
+   ],
+   "assumptions": [
+    "冲击波在前摇之前就放出，所以伤害和护盾在 t=0 生效；前摇期间可以移动",
+    "资料给了两个半径 475 / 550，没说明区别，取 475"
+   ]
+  },
+  "E": {
+   "name": "Looming Darkness", "kind": "active", "max_rank": 5,
+   "inputs": {"cast_distance": "施放距离（0–800）", "target_is_champion": "被击杀的是否是英雄（1/0）"},
+   "cast": {"targeting": "location", "range": 800, "radius": "200 + 100 * cast_distance / 800", "speed": 1300, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100, 110]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 70, 90, 110, 130] + [0.40, 0.45, 0.50, 0.55, 0.60] * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 2},
+      {"type": "state", "op": "set", "name": "gloom"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "P", "amount": "0.25 if target_is_champion else 0.10"}
+    ]}
+   ],
+   "assumptions": [
+    "爆炸半径 200→300 随施放距离线性变化",
+    "命中时间只算了前摇，没算影子飞行时间（速度 1300）",
+    "冷却用当前版本的 12 秒，百科写的是 13 秒"
+   ]
+  },
+  "R": {
+   "name": "Shadow Surge", "kind": "active", "max_rank": 3,
+   "inputs": {"takedown_within_6s": "被标记的目标是否在标记施加后 6 秒内被击杀/助攻（1/0）"},
+   "cast": {"targeting": "direction", "width": 260, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 120, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[75, 125, 175] + 0.2 * AP"},
+      {"type": "state", "op": "set", "name": "shadow_mark"},
+      {"type": "status", "kind": "revealed", "to": "first_champion_hit", "duration": 4},
+      {"type": "vision", "duration": 0.4}
+    ]},
+    {"when": "recast", "if": "shadow_mark", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 2200},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": null},
+      {"type": "lock", "what": ["attack", "abilities", "move", "movement_spells"], "duration": 0.25},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[150, 250, 350] + 0.5 * AP"},
+      {"type": "state", "op": "clear", "name": "shadow_mark"}
+    ]},
+    {"when": "kill", "if": "takedown_within_6s", "do": [
+      {"type": "state", "op": "set", "name": "surge_reset"},
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "0.5"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "影子命中伤害 + 再次施放伤害，即 225/375/525 + 70% AP"},
+   "assumptions": [
+    "影子射程资料没给（半径一栏写 650 / Global，含义不明）；影子撞到第一个敌方英雄即停下并标记",
+    "再次施放的伤害在冲到目标身边时才结算，冲刺会一直追踪目标，耗时取决于距离，未建模；免疫位移持续整个冲刺过程",
+    "冲刺期间不能普攻、放技能、移动；注释说前 0.25 秒禁用所有位移类技能，这里把 lock 统一写成 0.25 秒",
+    "击杀重置：0.5 秒后可在 12 秒内免费再放一次 R，用 surge_reset 状态 + 冷却设为 0.5 秒表示；免费这一点只写在状态说明里",
+    "被缚地或禁锢时、目标不可选取时不能再次施放"
+   ]
+  }
+ }
+}

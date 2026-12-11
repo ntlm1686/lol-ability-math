@@ -1,0 +1,127 @@
+{
+ "champion": "Annie",
+ "state": {
+  "pyromania": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "Pyromania 层数；开局和复活时满层，阵亡时清空"},
+  "energized": {"kind": "flag", "on": "self", "duration": null, "desc": "满 4 层后：下一次 Q / W / R 眩晕命中的敌人"},
+  "molten": {"kind": "buff", "on": "ally", "duration": 3, "desc": "E 的护盾生效中"},
+  "tibbers": {"kind": "entity", "duration": 45, "desc": "提伯斯，可操控的宠物"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Pyromania", "kind": "passive",
+   "events": [
+    {"when": "state_max", "state": "pyromania", "do": [
+      {"type": "state", "op": "set", "name": "energized"}
+    ]},
+    {"when": "custom", "desc": "游戏开始或复活时直接获得满层", "do": [
+      {"type": "state", "op": "set", "name": "pyromania", "amount": "4"},
+      {"type": "state", "op": "set", "name": "energized"}
+    ]}
+   ],
+   "assumptions": [
+    "叠层（Q 命中、施放其他技能各 +1）和消耗层数眩晕写在 Q / W / E / R 各自的事件里",
+    "眩晕 1.25 / 1.5 / 1.75 秒资料只写随等级变化，各技能里用的 1/6/11 级分界点是我补的",
+    "阵亡时失去全部层数未写入事件；游戏开始/复活没有对应触发器，用了 custom"
+   ]
+  },
+  "Q": {
+   "name": "Disintegrate", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 625, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[4, 4, 4, 4, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "energized", "do": [
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "by_level([[1, 1.25], [6, 1.5], [11, 1.75]])"},
+      {"type": "state", "op": "clear", "name": "pyromania"},
+      {"type": "state", "op": "clear", "name": "energized"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not energized", "do": [
+      {"type": "state", "op": "add", "name": "pyromania", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 120, 160, 200, 240] + 0.8 * AP"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.5"},
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "[60, 65, 70, 75, 80]"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算了 0.25 秒施法前摇，没算飞行时间",
+    "消耗层数的那一次施放不再叠新层，资料没明确说明",
+    "事件顺序上先判定眩晕/叠层再结算伤害，只是为了让两个互斥条件读到同一状态"
+   ]
+  },
+  "W": {
+   "name": "Incinerate", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "radius": 600, "angle": 49.52, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "if": "energized", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_in_cone", "duration": "by_level([[1, 1.25], [6, 1.5], [11, 1.75]])"},
+      {"type": "state", "op": "clear", "name": "pyromania"},
+      {"type": "state", "op": "clear", "name": "energized"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[70, 115, 160, 205, 250] + 0.8 * AP"}
+    ]},
+    {"when": "cast", "if": "not energized", "do": [
+      {"type": "state", "op": "add", "name": "pyromania", "amount": "1"}
+    ]}
+   ],
+   "assumptions": ["消耗层数的那一次施放不再叠新层，资料没明确说明"]
+  },
+  "E": {
+   "name": "Molten Shield", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "自己或目标友方英雄，以及提伯斯", "amount": "[60, 95, 130, 165, 200] + 0.4 * AP", "duration": 3},
+      {"type": "buff", "stat": "MS_pct", "to": "自己或目标友方英雄，以及提伯斯", "amount": "lerp_level(0.2, 0.5)", "duration": 1.5, "decay": "在 1.5 秒内衰减"},
+      {"type": "state", "op": "set", "name": "molten"},
+      {"type": "state", "op": "add", "name": "pyromania", "amount": "1"}
+    ]},
+    {"when": "damage_taken", "if": "molten", "limit": "once_per_target", "desc": "敌人对护盾造成伤害时受到反伤；每次施放、每个护盾对每个敌人只触发一次", "do": [
+      {"type": "damage", "dtype": "magic", "to": "attacker", "amount": "[25, 35, 45, 55, 65] + 0.4 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 10 秒，百科数据是 12/11.5/11/10.5/10",
+    "移速 20%→50% 按 1–18 级线性插值",
+    "护盾被打破后是否还反伤资料没说明，这里按 3 秒持续期间处理；防御塔攻击不触发反伤未建模"
+   ]
+  },
+  "R": {
+   "name": "Summon: Tibbers", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 600, "radius": 250, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 115, 100]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "magic_pen_pct", "to": "self", "amount": "[0.15, 0.175, 0.20]"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "energized", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "by_level([[1, 1.25], [6, 1.5], [11, 1.75]])"},
+      {"type": "state", "op": "clear", "name": "pyromania"},
+      {"type": "state", "op": "clear", "name": "energized"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 275, 400] + 0.75 * AP"},
+      {"type": "spawn", "entity": "tibbers", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "tibbers"}
+    ]},
+    {"when": "cast", "if": "not energized", "do": [
+      {"type": "state", "op": "add", "name": "pyromania", "amount": "1"}
+    ]},
+    {"when": "recast", "if": "tibbers", "desc": "提伯斯存活期间随时可用，被限制施法的控制时也能用", "do": [
+      {"type": "special", "desc": "指挥提伯斯前往目标位置"}
+    ]}
+   ],
+   "assumptions": [
+    "资料给了两个半径 250 / 350，没说明含义，这里取 250 为落地爆炸半径",
+    "提伯斯自身的属性、普攻和光环伤害资料里没有数值，未建模",
+    "消耗层数的那一次施放不再叠新层，资料没明确说明",
+    "指挥宠物移动没有对应效果，用了 special"
+   ]
+  }
+ }
+}

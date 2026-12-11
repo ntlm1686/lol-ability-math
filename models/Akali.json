@@ -1,0 +1,136 @@
+{
+ "champion": "Akali",
+ "state": {
+  "ring": {"kind": "entity", "duration": 4, "desc": "被动在目标周围生成的圆环（半径 500），同一时间只能有一个"},
+  "swinging_kama": {"kind": "flag", "on": "self", "duration": 4, "desc": "走出圆环后强化的下一次普攻"},
+  "shroud": {"kind": "timer", "on": "self", "duration": null, "desc": "W 烟雾存在的时间，数值为秒（5–7，按技能等级）"},
+  "flip_mark": {"kind": "mark", "on": "target", "duration": 3, "desc": "E 手里剑打上的标记"},
+  "r_recast": {"kind": "timer", "on": "self", "duration": 10, "desc": "R 的再次施放窗口"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Assassin's Mark", "kind": "passive",
+   "inputs": {"is_champion": "技能伤害到的是否为敌方英雄（1/0）"},
+   "events": [
+    {"when": "ability_hit", "if": "is_champion and not swinging_kama", "do": [
+      {"type": "spawn", "entity": "ring", "at": "target"},
+      {"type": "state", "op": "set", "name": "ring"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "by_level([[1, 0.3], [6, 0.4], [11, 0.5], [16, 0.6]])", "duration": 2, "condition": "仅在远离圆环中心移动时"}
+    ]},
+    {"when": "custom", "if": "ring", "desc": "阿卡丽走出圆环", "do": [
+      {"type": "state", "op": "clear", "name": "ring"},
+      {"type": "state", "op": "set", "name": "swinging_kama"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "by_level([[1, 0.3], [6, 0.4], [11, 0.5], [16, 0.6]])", "duration": 2, "condition": "仅在面向附近敌方英雄时"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "125", "duration": 4}
+    ]},
+    {"when": "attack_hit", "if": "swinging_kama", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(35, 182) + 0.6 * bAD + 0.55 * AP"},
+      {"type": "state", "op": "clear", "name": "swinging_kama"}
+    ]}
+   ],
+   "assumptions": [
+    "移速 30/40/50/60% 资料只写随等级变化，1/6/11/16 级这四个分界点是我补的",
+    "35→182 按 1–18 级线性插值，资料没给具体曲线",
+    "攻击距离翻倍：基础攻击距离 125，所以写成 +125",
+    "强化普攻期间（4 秒）不能生成新圆环，用条件 not swinging_kama 表达",
+    "“走出圆环”没有对应触发器，用了 custom"
+   ]
+  },
+  "Q": {
+   "name": "Five Point Strike", "kind": "active", "max_rank": 5,
+   "inputs": {"far": "目标是否在外圈距离之外（1/0）"},
+   "cast": {"targeting": "direction", "range": 500, "width": 350, "angle": 20, "cast_time": 0.25,
+            "cost": {"resource": "energy", "amount": "[110, 100, 90, 80, 70]"}, "cooldown": "[1.5, 1.5, 1.5, 1.5, 1.5]"},
+   "events": [
+    {"when": "hit", "t": 0.188, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[45, 70, 95, 120, 145] + 0.65 * AD + 0.6 * AP"}
+    ]},
+    {"when": "hit", "t": 0.188, "if": "far", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_cone", "strength": "0.5", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "施法时间随英雄等级为 0.25 / 0.225 / 0.2 / 0.175，资料没给等级分界，这里取 1 级的 0.25",
+    "伤害在施法时间的 75% 处生效（0.188 / 0.169 / 0.15 / 0.131 秒），这里取 1 级的 0.188",
+    "资料给了两个距离 500 / 120，没说明含义；减速只对“一定距离之外”的目标生效，用输入 far 表示"
+   ]
+  },
+  "W": {
+   "name": "Twilight Shroud", "kind": "active", "max_rank": 5,
+   "inputs": {"in_shroud": "阿卡丽是否在烟雾内且没有在冲刺（1/0）"},
+   "cast": {"targeting": "direction", "range": 250, "radius": 350, "cast_time": 0.25,
+            "cost": {"resource": "energy", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[20, 19, 18, 17, 16]"},
+   "events": [
+    {"when": "cast", "desc": "效果在施法时间开始时就生效", "do": [
+      {"type": "resource", "op": "restore", "resource": "energy", "amount": "100", "duration": 0.4},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 2, "decay": "在 2 秒内衰减"},
+      {"type": "spawn", "entity": "shroud", "at": "目标方向固定距离 250 处"},
+      {"type": "state", "op": "set", "name": "shroud", "amount": "[5, 5.5, 6, 6.5, 7]"},
+      {"type": "buff", "stat": "max_energy", "to": "self", "amount": "100", "duration": "[5, 5.5, 6, 6.5, 7]"}
+    ]},
+    {"when": "custom", "if": "shroud and in_shroud", "desc": "阿卡丽进入烟雾（冲刺中除外）", "do": [
+      {"type": "status", "kind": "stealth", "to": "self", "duration": null},
+      {"type": "special", "desc": "宣告普攻或施放技能会打破隐身，并在 1→0.625 秒（随游戏分钟数递减）内无法再次隐身，后续攻击和施法会刷新这段时间"}
+    ]}
+   ],
+   "assumptions": [
+    "烟雾持续时间写在计时状态 shroud 的数值里（5–7 秒）",
+    "烟雾在 5 秒内从圆（半径 350）扩张成环（资料给的另一个半径 1175）、不穿墙、朝附近敌方英雄扩张，未建模",
+    "被 E 标记的烟雾段会保留到标记结束，未建模",
+    "破隐后的锁定时间按游戏分钟变化，现有变量里没有游戏时间，放在 special 里",
+    "进入烟雾没有对应触发器，用了 custom"
+   ]
+  },
+  "E": {
+   "name": "Shuriken Flip", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 825, "width": 120, "speed": 1800, "cast_time": 0.4,
+            "cost": {"resource": "energy", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "向后翻", "distance": 400}
+    ]},
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[21, 42, 63, 84, 105] + 0.3 * AD + 0.33 * AP"},
+      {"type": "state", "op": "set", "name": "flip_mark"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 3}
+    ]},
+    {"when": "recast", "if": "flip_mark", "window": [0.4, 3.4], "do": [
+      {"type": "state", "op": "clear", "name": "flip_mark"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1500},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[49, 98, 147, 196, 245] + 0.7 * AD + 0.77 * AP"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "手里剑伤害 + 再次施放的伤害"},
+   "assumptions": [
+    "后翻距离 400 取自资料备注（最多 400）；被定身或禁锢时不会后翻，未建模",
+    "手里剑命中时间只算了 0.4 秒施法时间，没算飞行时间；再次施放的伤害在冲刺到达时才结算，这里记在再次施放时刻",
+    "资料的两个施法时间 0.4 / 0.25 和两个速度 1800 / 1500：分别取作第一段施法/手里剑速度和再次施放/冲刺速度",
+    "手里剑也可以标记烟雾段并冲向它（无伤害），未建模"
+   ]
+  },
+  "R": {
+   "name": "Perfect Execution", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 675, "speed": 1500, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[0, 0, 0]"}, "cooldown": "[120, 90, 60]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "r_recast"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "朝目标英雄方向", "distance": 750, "speed": 1500},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[110, 220, 330] + 0.5 * bAD + 0.3 * AP"}
+    ]},
+    {"when": "recast", "if": "r_recast", "window": [2.5, 10], "do": [
+      {"type": "state", "op": "clear", "name": "r_recast"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction", "distance": 800, "speed": 3000},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "([70, 140, 210] + 0.3 * AP) * (1 + 2.0 * (1 - t_hp_pct))"}
+    ]}
+   ],
+   "derived": {"Maximum Magic Damage": "最低伤害 × 300%（已损生命值带来的增幅达到上限 200% 时）"},
+   "assumptions": [
+    "0%→200% 的增幅按目标已损生命值比例线性计算、在 100% 已损时达到上限；资料没给达到上限的生命值比例",
+    "第一段命中敌人后会翻过对方并至少再冲 150 单位（最远共 900），未建模",
+    "资料没给施法时间，按 0 处理；两个速度 1500 / 3000 分别取作第一段和第二段的冲刺速度",
+    "伤害记在施放时刻，没算冲刺途中的时间"
+   ]
+  }
+ }
+}

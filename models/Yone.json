@@ -1,0 +1,137 @@
+{
+ "champion": "Yone",
+ "state": {
+  "attack_count": {"kind": "stack", "on": "self", "duration": null, "desc": "普攻计数：奇数次用钢剑，偶数次用妖剑（Azakana）；E 施放时归零"},
+  "gathering_storm": {"kind": "stack", "on": "self", "max": 2, "duration": 6, "desc": "Q 命中积累的层数，2 层时下一次 Q 变成突进+旋风"},
+  "whirlwind": {"kind": "flag", "on": "self", "duration": null, "desc": "这一次 Q 是消耗了 2 层的强化版"},
+  "spirit_form": {"kind": "buff", "on": "self", "duration": 5, "desc": "E 的灵体形态"},
+  "body": {"kind": "entity", "duration": 5, "desc": "E 留在后方的肉身（不可被选中）"},
+  "stored": {"kind": "accumulator", "on": "target", "desc": "灵体形态期间对该英雄造成的减免后伤害的一部分（印记）"},
+  "fate_mark": {"kind": "mark", "on": "target", "duration": null, "desc": "R 第一段命中的标记，只有带标记且仍在区域内的敌人会被第二段影响"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Way of the Hunter", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "50 * max(0, 2 * crit - 1)"},
+      {"type": "buff", "stat": "crit", "to": "self", "amount": "crit"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "attack_count", "amount": "1"}
+    ]},
+    {"when": "attack_hit", "if": "attack_count >= 1 and attack_count - 2 * floor(attack_count / 2) == 0", "desc": "偶数次普攻（妖剑）", "do": [
+      {"type": "special", "desc": "这次普攻的伤害改为 50% AD 物理伤害 + 50% AD 魔法伤害（两段同时结算，攻击特效只触发一次）"}
+    ]}
+   ],
+   "assumptions": ["crit 取其他来源的暴击率（0–1）；翻倍写成再加一份 crit，超过 100% 的部分每 1% 换 0.5 攻击力（即每 100% 换 50）", "两把剑的交替实际在出手时（on-attack）切换，这里用命中计数近似", "妖剑普攻是把原本的普攻伤害拆成一半物理一半魔法，不是额外伤害，现有词汇只能写成 special"]
+  },
+  "Q": {
+   "name": "Mortal Steel", "kind": "active", "max_rank": 5,
+   "inputs": {"bonus_as_pct": "额外攻击速度的百分数（例如 50 表示 +50%）", "n_hit": "这一下打中的敌人数", "is_crit": "这一下是否暴击（1/0）", "bonus_crit_damage": "额外暴击伤害加成（1/0，资料写作 175% + 40%）", "disarmed": "施法前摇期间是否被缴械（1/0）"},
+   "cast": {"targeting": "direction", "width": 80, "whirlwind_width": 160, "speed": 1500, "cast_time": 0.35,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"},
+            "cooldown": "[4, 4, 4, 4, 4] * (1 - min(0.67, 0.01 * bonus_as_pct / 1.67))"},
+   "events": [
+    {"when": "cast", "if": "gathering_storm >= 2", "do": [
+      {"type": "state", "op": "clear", "name": "gathering_storm"},
+      {"type": "state", "op": "set", "name": "whirlwind"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "disarmed", "do": [
+      {"type": "cooldown", "op": "set", "ability": "Q", "amount": "0.1"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "not whirlwind and not disarmed", "desc": "普通突刺", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[20, 45, 70, 95, 120] + 1.05 * AD * ((1.75 + 0.4 * bonus_crit_damage) if is_crit else 1)"},
+      {"type": "special", "desc": "对第一个命中的敌人施加攻击特效（on-hit），并触发一次出手特效（on-attack）"},
+      {"type": "state", "op": "add", "name": "gathering_storm", "amount": "1 if n_hit >= 1 else 0"}
+    ]},
+    {"when": "hit", "t": 0.35, "if": "whirlwind", "desc": "强化版：向前突进固定距离并放出旋风，两者对路径上的敌人造成同样伤害并击飞，同一目标只受一次", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[20, 45, 70, 95, 120] + 1.05 * AD * ((1.75 + 0.4 * bonus_crit_damage) if is_crit else 1)"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 0.75},
+      {"type": "state", "op": "clear", "name": "whirlwind"}
+    ]}
+   ],
+   "assumptions": ["冷却按百科公式：4 秒 ×（1 − 每 1.67% 额外攻速减 1%），最多减 67%（111.1% 额外攻速）", "施法前摇随额外攻速从 0.35 秒降到 0.175 秒，这里固定取 0.35", "资料没给突刺射程、突进距离的数值", "（175% + 40%）理解为暴击造成 175% 伤害、有额外暴击伤害加成时再 +40%，只作用在 AD 系数部分", "被缴械时突刺打不中人、冷却变成 0.1 秒", "命中时间没算旋风的飞行时间"]
+  },
+  "W": {
+   "name": "Spirit Cleave", "kind": "active", "max_rank": 5,
+   "inputs": {"bonus_as_pct": "额外攻击速度的百分数（例如 50 表示 +50%）", "n_hit": "打中的敌人数", "champions_hit": "打中的敌方英雄数"},
+   "cast": {"targeting": "direction", "radius": 600, "angle": 80, "cast_time": 0.5,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"},
+            "cooldown": "[14, 14, 14, 14, 14] * (1 - min(0.625, 0.01 * bonus_as_pct / 1.51))"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[5, 10, 15, 20, 25] + [0.04, 0.045, 0.05, 0.055, 0.06] * t_max_hp"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[5, 10, 15, 20, 25] + [0.04, 0.045, 0.05, 0.055, 0.06] * t_max_hp"}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "n_hit >= 1", "do": [
+      {"type": "shield", "to": "self", "amount": "(lerp_level(40, 90) + 0.65 * bAD) * (1 + ((1 + 0.5 * (champions_hit - 1)) if champions_hit >= 1 else 0))", "duration": 1.5}
+    ]}
+   ],
+   "derived": {"Total Mixed Damage": "物理 + 魔法两部分相加，即 10/20/30/40/50 + 8/9/10/11/12% 目标最大生命"},
+   "assumptions": ["冷却按百科公式：14 秒 ×（1 − 每 1.51% 额外攻速减 1%），最多减 62.5%（94.6% 额外攻速）", "施法前摇随额外攻速从 0.5 秒降到 0.19 秒，这里固定取 0.5", "护盾 40→90 按 1–18 级线性插值，资料没给具体曲线", "对小兵的最低伤害 40→410、对野怪的最高伤害 150→320（随等级）未建模"]
+  },
+  "E": {
+   "name": "Soul Unbound", "kind": "active", "max_rank": 5,
+   "inputs": {"form_time": "灵体形态已经持续的秒数（0–5）"},
+   "cast": {"targeting": "direction", "speed": 1200, "cast_time": 0, "recast_cast_time": 0.225,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[22, 19, 16, 13, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "朝目标方向的固定距离（可穿墙）"},
+      {"type": "spawn", "entity": "body", "at": "施法位置后方相同距离（不能穿墙）"},
+      {"type": "state", "op": "set", "name": "body"},
+      {"type": "state", "op": "set", "name": "spirit_form"},
+      {"type": "state", "op": "set", "name": "stored", "amount": "0"},
+      {"type": "state", "op": "set", "name": "attack_count", "amount": "0"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 5},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.1 + 0.2 * min(form_time / 5, 1)", "duration": 5}
+    ]},
+    {"when": "damage_dealt", "if": "spirit_form", "desc": "普攻和技能对敌方英雄造成伤害时", "do": [
+      {"type": "state", "op": "accumulate", "name": "stored", "amount": "[0.25, 0.275, 0.30, 0.325, 0.35] * dmg"}
+    ]},
+    {"when": "recast", "if": "spirit_form", "window": [0.5, 5], "do": [
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": null},
+      {"type": "move", "kind": "dash", "who": "self", "to": "body"},
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "stored", "no_proc": true},
+      {"type": "state", "op": "clear", "name": "stored"},
+      {"type": "state", "op": "clear", "name": "body"},
+      {"type": "state", "op": "clear", "name": "spirit_form"}
+    ]},
+    {"when": "expire", "state": "spirit_form", "desc": "5 秒到时自动再次施放", "do": [
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": null},
+      {"type": "move", "kind": "dash", "who": "self", "to": "body"},
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "stored", "no_proc": true},
+      {"type": "state", "op": "clear", "name": "stored"},
+      {"type": "state", "op": "clear", "name": "body"}
+    ]}
+   ],
+   "assumptions": ["储存的是减免后的伤害（物理、魔法、真实都算），这里的 dmg 是减免前的，会偏高", "移速 10%→30% 资料只说“取决于已激活秒数”，按 5 秒内线性增长是我补的", "冲刺距离资料只说“固定距离”，没有数值", "正在普攻前摇或无法行动时自动返回会顺延；死亡时立即返回；游戏前 15 秒不可用——均未建模", "免疫位移只在返回的施法时间内生效，持续多久资料没给"]
+  },
+  "R": {
+   "name": "Fate Sealed", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 225, "cast_time": 0.75,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.75, "do": [
+      {"type": "state", "op": "set", "name": "fate_mark"},
+      {"type": "cc", "kind": "knockdown", "to": "enemies_hit", "duration": null},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": 1}
+    ]},
+    {"when": "after", "t": 0.8, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "最后一个被命中的敌方英雄身后 200 码；没打中英雄则到最大距离", "distance": 200}
+    ]},
+    {"when": "after", "t": 1.05, "if": "fate_mark", "desc": "第一段之后 0.3 秒，疾风扫过同一区域", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[100, 200, 300] + 0.4 * bAD"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[100, 200, 300] + 0.4 * bAD"},
+      {"type": "move", "kind": "pull", "who": "enemies_hit", "to": "永恩闪现到的位置", "speed": 3000},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 0.75},
+      {"type": "state", "op": "clear", "name": "fate_mark"}
+    ]}
+   ],
+   "derived": {"Total Mixed Damage": "物理 + 魔法两部分相加，即 200/400/600 + 80% 额外AD"},
+   "assumptions": ["资料没给射程数值", "闪现发生在施法前摇结束后 0.05 秒（来自备注）", "击倒没有持续时间；眩晕 1 秒，但在被拉扯时提前结束", "第二段只影响带标记且仍在区域内的敌人"]
+  }
+ }
+}

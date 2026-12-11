@@ -1,0 +1,151 @@
+{
+ "champion": "Thresh",
+ "state": {
+  "souls": {"kind": "accumulator", "on": "self", "duration": null, "desc": "已收集的灵魂数，无上限"},
+  "soul_drop": {"kind": "entity", "duration": 8, "desc": "掉在地上的灵魂，8 秒后消失"},
+  "shackled": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "被 Q 钩中的目标，期间可再次施放 Q"},
+  "lantern": {"kind": "entity", "duration": 6, "desc": "W 的灯笼，锤石离得太远会立刻飞回"},
+  "box": {"kind": "entity", "duration": 5, "desc": "R 的五面幽冥墙"},
+  "first_wall_broken": {"kind": "flag", "on": "self", "duration": 5, "desc": "已经有一面墙被撞破，其余墙不再造成伤害"},
+  "wall_immune": {"kind": "timer", "on": "target", "duration": 1, "desc": "撞破一面墙后 1 秒内不能再撞破别的墙"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Damnation", "kind": "passive",
+   "inputs": {"souls_dropped": "这次死亡掉落的灵魂数：敌方英雄/大型小兵/大型野怪 1，史诗野怪 2，小兵和小野怪有 33.3% 概率掉 1"},
+   "cast": {"radius": 1900},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "special", "desc": "锤石的护甲不随等级成长"},
+      {"type": "buff", "stat": "AP", "to": "self", "amount": "1 * souls"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "1 * souls"}
+    ]},
+    {"when": "kill", "if": "souls_dropped >= 1", "do": [
+      {"type": "spawn", "entity": "soul_drop", "at": "死亡单位的位置", "count": "souls_dropped"},
+      {"type": "state", "op": "set", "name": "soul_drop"}
+    ]},
+    {"when": "custom", "desc": "锤石本人或已放出的灯笼靠近地上的灵魂", "if": "soul_drop", "do": [
+      {"type": "state", "op": "add", "name": "souls", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "kill 事件在这里指“附近有敌方单位死亡”，不要求是锤石击杀；半径 1900 取自数据栏",
+    "33.3% 的掉落概率写在 inputs 的说明里，没有写成表达式",
+    "拾取范围资料没给；多个灵魂各自计时，soul_drop 只表示“地上有灵魂”"
+   ]
+  },
+  "Q": {
+   "name": "Death Sentence", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 140, "speed": 1900, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[19, 16.5, 14, 11.5, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack"], "duration": null}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[100, 150, 200, 250, 300] + 0.9 * AP"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 1.5},
+      {"type": "cc", "kind": "airborne", "to": "first_hit", "duration": 0.4},
+      {"type": "cooldown", "op": "reduce", "ability": "Q", "amount": "2"},
+      {"type": "state", "op": "set", "name": "shackled"},
+      {"type": "lock", "what": ["attack"], "duration": 1.5},
+      {"type": "cc", "kind": "slow", "to": "self", "strength": "0.2", "duration": 1}
+    ]},
+    {"when": "after", "t": 0.6, "if": "shackled", "do": [
+      {"type": "move", "kind": "pull", "who": "first_hit", "to": "self", "desc": "第一次拉扯，短距离"}
+    ]},
+    {"when": "after", "t": 1.2, "if": "shackled", "do": [
+      {"type": "move", "kind": "pull", "who": "first_hit", "to": "self", "desc": "第二次拉扯，短距离"}
+    ]},
+    {"when": "recast", "if": "shackled", "window": [1.0, 2.0], "do": [
+      {"type": "state", "op": "clear", "name": "shackled"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "first_hit"}
+    ]}
+   ],
+   "assumptions": [
+    "射程资料没给；命中时间只算了 0.5 秒施法时间，没算钩子飞行时间，后面的拉扯和再次施放窗口都以此为基准",
+    "钩子飞行期间不能移动和攻击，飞行时长取决于距离，没写数值",
+    "钩中后 1.5 秒内锤石不能下达普攻指令，且锤石自己被减速 20% 持续 1 秒（按资料原文理解为减速的是锤石）",
+    "两次拉扯分别在命中后 0.1 秒和再过 0.6 秒；每次拉扯的距离资料只说“一小段”",
+    "钩中英雄 0.5 秒后才能再次施放，钩中小兵/野怪可立即再次施放（后者未建模）",
+    "再次施放后停止拉扯并冲向目标，到达后才能普攻；冲刺中可以放 W 和 E",
+    "数据栏的两个速度 1900/1400：1900 当作钩子速度，1400 应为冲刺速度，未使用"
+   ]
+  },
+  "W": {
+   "name": "Dark Passage", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 950, "radius": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[21, 20, 19, 18, 17]"},
+   "events": [
+    {"when": "after", "t": 0.5, "do": [
+      {"type": "spawn", "entity": "lantern", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "lantern"},
+      {"type": "vision", "duration": 6}
+    ]},
+    {"when": "custom", "desc": "锤石本人、或第一个友方英雄靠近灯笼", "if": "lantern", "limit": "once_per_target", "do": [
+      {"type": "shield", "to": "self_or_first_ally", "amount": "[50, 70, 90, 110, 130] + 2 * souls", "duration": 4}
+    ]},
+    {"when": "custom", "desc": "灯笼附近的友方英雄点击灯笼（被定身、缚地或沉默时不行）", "if": "lantern", "do": [
+      {"type": "move", "kind": "dash", "who": "ally", "to": "self"},
+      {"type": "shield", "to": "ally", "amount": "[50, 70, 90, 110, 130] + 2 * souls", "duration": 4}
+    ]}
+   ],
+   "assumptions": [
+    "灯笼飞行 0.5 秒落地，落地后存在 6 秒；锤石离得太远灯笼会立刻飞回（用 Q 的冲刺时除外），距离资料没给",
+    "资料给了两个半径 350/150，没说明区别，这里记 350",
+    "护盾每个单位只得一次；友军只有第一个靠近的能得到",
+    "灯笼被靠近和被点击都没有对应触发器，用 custom 表示"
+   ]
+  },
+  "E": {
+   "name": "Flay", "kind": "active", "max_rank": 5,
+   "inputs": {"flay_charge": "被动充能比例 0–1：距上次普攻敌人的时间 ÷ 10 秒，最多 1"},
+   "cast": {"targeting": "direction", "width": 220, "radius": 270, "speed": 2000, "cast_time": 0.3889,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[13, 12.25, 11.5, 10.75, 10]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "1.7 * souls + min(flay_charge, 1) * [0.90, 1.20, 1.50, 1.80, 2.10] * AD"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[75, 120, 165, 210, 255] + 0.7 * AP"},
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "distance": 200, "to": "target_direction"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.20, 0.25, 0.30, 0.35, 0.40]", "duration": 1, "starts": "击退结束后"},
+      {"type": "lock", "what": ["attack", "move", "mobility_spells"], "duration": 0.3889}
+    ]}
+   ],
+   "derived": {
+    "Minimum Bonus Magic Damage": "充能比例为 0 时：只剩每个灵魂 1.7，AD 加成为 0%"
+   },
+   "assumptions": [
+    "被动的 AD 加成“在 10 秒不普攻敌人的过程中逐渐增加”，这里按线性增长处理，资料没给曲线",
+    "主动效果从施法时间一开始就生效（依据资料备注），所以 t = 0",
+    "锁定时间按施法时间 0.3889 秒记；备注说要到锁链完全扫完才能移动和普攻，可能更长",
+    "击退的击飞状态持续时间资料没给"
+   ]
+  },
+  "R": {
+   "name": "The Box", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "width": 30, "cast_time": 0.45,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.45, "do": [
+      {"type": "spawn", "entity": "box", "at": "self", "count": 5},
+      {"type": "state", "op": "set", "name": "box"}
+    ]},
+    {"when": "custom", "desc": "敌方英雄碰到一面墙，墙破碎", "if": "box and not wall_immune", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0 if first_wall_broken else [250, 400, 550] + 1.0 * AP"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.99", "duration": "1 if first_wall_broken else 2"},
+      {"type": "state", "op": "set", "name": "wall_immune"},
+      {"type": "state", "op": "set", "name": "first_wall_broken"}
+    ]}
+   ],
+   "assumptions": [
+    "墙在 0.45 秒施法时间结束时出现并存在 5 秒",
+    "第一面墙破碎后，其余墙伤害为 0、减速只持续 1 秒；first_wall_broken 的 5 秒是跟墙的持续时间取的",
+    "墙被撞破没有对应触发器，用 custom 表示",
+    "备注里墙的几何尺寸（顶点距锤石 400、每面墙长约 470）未写入"
+   ]
+  }
+ }
+}

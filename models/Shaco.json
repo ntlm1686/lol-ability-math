@@ -1,0 +1,166 @@
+{
+ "champion": "Shaco",
+ "state": {
+  "deceive_invis": {"kind": "buff", "on": "self", "duration": null, "desc": "Q 的隐身；数值 = 隐身秒数（随技能等级 2.5–3.5）"},
+  "deceive_empower": {"kind": "flag", "on": "self", "duration": 0.25, "desc": "隐身被打破后 0.25 秒内的下一次强化普攻"},
+  "box": {"kind": "entity", "duration": null, "desc": "W 的盒子，最多存在 40 + 10% AP 秒"},
+  "box_active": {"kind": "entity", "duration": 5, "desc": "已弹出的盒子，持续攻击 5 秒"},
+  "box_fear": {"kind": "timer", "on": "target", "duration": null, "desc": "盒子恐惧；数值 = 恐惧秒数（随技能等级）"},
+  "box_root": {"kind": "timer", "on": "target", "duration": null, "desc": "盒子禁锢；数值 = 禁锢秒数（随技能等级）"},
+  "clone": {"kind": "entity", "duration": 18, "desc": "R 的分身"},
+  "mini_boxes": {"kind": "entity", "duration": 5, "desc": "分身爆炸后留下的三个小盒子"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Backstab", "kind": "passive",
+   "inputs": {"from_behind": "是否从目标背后命中（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "from_behind", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(20, 35) + 0.3 * bAD"}
+    ]}
+   ],
+   "assumptions": [
+    "20→35 按 1–18 级线性插值，资料没给曲线",
+    "额外伤害并入普攻本身的伤害并受暴击系数影响，暴击部分未建模",
+    "对建筑无效未建模；Q、E 的背刺加成写在各自技能里"
+   ]
+  },
+  "Q": {
+   "name": "Deceive", "kind": "active", "max_rank": 5,
+   "inputs": {"from_behind": "是否从目标背后命中（1/0）"},
+   "cast": {"targeting": "location", "range": 400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[13, 12.5, 12, 11.5, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "stealth", "to": "self", "duration": "[2.5, 2.75, 3, 3.25, 3.5]"},
+      {"type": "state", "op": "set", "name": "deceive_invis", "amount": "[2.5, 2.75, 3, 3.25, 3.5]"}
+    ]},
+    {"when": "after", "t": 0.125, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location"}
+    ]},
+    {"when": "attack_hit", "if": "(deceive_invis or deceive_empower) and from_behind", "do": [
+      {"type": "special", "desc": "背刺加成：这次攻击必定暴击，暴击伤害为 (155% + 40%)；如果本来就掷出了暴击则为 (175% + 40%)。括号里的 +40% 是资料原文的附加暴击伤害项"}
+    ]},
+    {"when": "attack_hit", "if": "deceive_invis or deceive_empower", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[25, 35, 45, 55, 65] + 0.65 * bAD"},
+      {"type": "state", "op": "clear", "name": "deceive_invis"},
+      {"type": "state", "op": "clear", "name": "deceive_empower"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 13/12.5/12/11.5/11，百科写的是 12/11.5/11/10.5/10",
+    "隐身时长随等级变化，除了写在 status 的 duration 里，还存进 deceive_invis 的数值（校验器不读 duration 字段）",
+    "普攻在前摇结束时打破隐身，随后 0.25 秒内的这次普攻获得强化，所以隐身中出手的那次普攻就是强化普攻；施放 E 打破隐身的情况写在 E 里",
+    "额外伤害并入普攻伤害并受暴击系数影响，未单独建模",
+    "W 和 R 不打破隐身，无需事件"
+   ]
+  },
+  "W": {
+   "name": "Jack in the Box", "kind": "active", "max_rank": 5,
+   "inputs": {"box_single_target": "盒子这一轮是否只攻击一个目标（1/0）", "target_is_monster": "目标是否为野怪（1/0）"},
+   "cast": {"targeting": "location", "range": 500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 65, 60, 55, 50]"}, "cooldown": "[15, 15, 15, 15, 15]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "box", "at": "target_location", "lifetime": "40 + 0.1 * AP"},
+      {"type": "state", "op": "set", "name": "box"}
+    ]},
+    {"when": "after", "t": 2.25, "do": [
+      {"type": "status", "kind": "stealth", "to": "box"},
+      {"type": "status", "kind": "invulnerable", "to": "box"},
+      {"type": "status", "kind": "untargetable", "to": "box"}
+    ]},
+    {"when": "custom", "desc": "敌人碰到盒子，盒子弹出", "if": "box", "do": [
+      {"type": "state", "op": "clear", "name": "box"},
+      {"type": "state", "op": "set", "name": "box_active"},
+      {"type": "cc", "kind": "fear", "to": "enemies_in_area", "duration": "[0.5, 0.75, 1, 1.25, 1.5]"},
+      {"type": "state", "op": "set", "name": "box_fear", "amount": "[0.5, 0.75, 1, 1.25, 1.5]"},
+      {"type": "cc", "kind": "root", "to": "enemies_in_area", "duration": "[0.5, 0.75, 1, 1, 1]"},
+      {"type": "state", "op": "set", "name": "box_root", "amount": "[0.5, 0.75, 1, 1, 1]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "delay": 0.15, "set_ms_to": 100, "duration": "[0.5, 0.75, 1, 1.25, 1.5] + 0.3"}
+    ]},
+    {"when": "tick", "state": "box_active", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(([25, 40, 55, 70, 85] + 0.18 * AP) if box_single_target else ([10, 15, 20, 25, 30] + 0.12 * AP)) + [20, 35, 50, 65, 80] * target_is_monster"}
+    ]}
+   ],
+   "derived": {
+    "Slow Duration": "恐惧时长 + 0.3 秒，即 0.8/1.05/1.3/1.55/1.8",
+    "Total Monster Damage": "普通伤害 + 对野怪额外伤害，即 10/15/20/25/30 + 20/35/50/65/80",
+    "Increased Monster Damage": "单目标伤害 + 对野怪额外伤害，即 25/40/55/70/85 + 20/35/50/65/80"
+   },
+   "assumptions": [
+    "盒子在施法前摇 0.25 秒后出现，再经 2 秒布置后隐身，所以隐身事件写在 2.25 秒",
+    "恐惧和禁锢的时长随等级变化，除了写在 cc 的 duration 里，还存进 box_fear / box_root 的数值（校验器不读 duration 字段）",
+    "减速不是百分比：弹出 0.15 秒后把敌方英雄的移速固定为 100（非英雄为 60），用 set_ms_to 表示",
+    "对非英雄恐惧 2.2 秒、禁锢 1 秒、移速固定 60，以及对建筑伤害减半未建模",
+    "恐惧和禁锢同时生效，禁锢期间不会被恐惧强制移动；禁锢最初 0.1 秒目标仍可移动，未建模",
+    "盒子的生命值等宠物属性资料指向另一页，未建模；盒子弹出的触发范围和攻击范围资料未给"
+   ]
+  },
+  "E": {
+   "name": "Two-Shiv Poison", "kind": "active", "max_rank": 5,
+   "inputs": {"from_behind": "是否从目标背后命中（1/0）", "e_ready": "E 当前是否不在冷却中（1/0）"},
+   "cast": {"targeting": "unit", "range": 625, "speed": 1500, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[75, 75, 75, 75, 75]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "attack_hit", "if": "e_ready", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.20, 0.225, 0.25, 0.275, 0.30]", "duration": 2}
+    ]},
+    {"when": "cast", "if": "deceive_invis", "do": [
+      {"type": "state", "op": "clear", "name": "deceive_invis"},
+      {"type": "state", "op": "set", "name": "deceive_empower"}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([70, 95, 120, 145, 170] + 0.8 * bAD + 0.6 * AP) * (1.5 if t_hp_pct < 0.3 else 1)"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.20, 0.225, 0.25, 0.275, 0.30]", "duration": 3}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "from_behind", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(lerp_level(15, 50) + 0.1 * AP) * (1.5 if t_hp_pct < 0.3 else 1)"}
+    ]}
+   ],
+   "derived": {"Increased Damage": "目标生命低于 30% 时伤害 × 1.5，即 105/142.5/180/217.5/255 + 120% 额外AD + 90% AP"},
+   "assumptions": [
+    "命中时间只算了施法前摇 0.25 秒，没算飞镖飞行时间",
+    "背刺额外伤害 15→50 按 1–18 级线性插值；低血量时的 22.5→75 + 15% AP 正好是它的 1.5 倍，所以用同一个系数",
+    "施法前摇期间目标死亡/不可选中/超出范围时技能取消且不进冷却、不耗蓝，未建模"
+   ]
+  },
+  "R": {
+   "name": "Hallucinate", "kind": "active", "max_rank": 3,
+   "inputs": {"box_single_target": "小盒子这一轮是否只攻击一个目标（1/0）"},
+   "cast": {"targeting": "direction", "radius": 250, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 0.5},
+      {"type": "move", "kind": "blink", "who": "self", "to": "目标方向"},
+      {"type": "spawn", "entity": "clone", "at": "萨科的反方向"},
+      {"type": "state", "op": "set", "name": "clone"}
+    ]},
+    {"when": "recast", "if": "clone", "do": [
+      {"type": "special", "desc": "命令分身移动到目标位置；分身存活期间可随时再次施放，被限制施法的控制影响时也能用"}
+    ]},
+    {"when": "expire", "state": "clone", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[150, 225, 300] + 0.7 * AP"},
+      {"type": "spawn", "entity": "mini_boxes", "at": "分身位置", "count": 3},
+      {"type": "state", "op": "set", "name": "mini_boxes"},
+      {"type": "status", "kind": "invulnerable", "to": "mini_boxes", "duration": 0.5},
+      {"type": "cc", "kind": "fear", "to": "enemies_in_area", "duration": 1},
+      {"type": "cc", "kind": "root", "to": "enemies_in_area", "duration": 0.5},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "delay": 0.15, "set_ms_to": 100, "duration": 1.3}
+    ]},
+    {"when": "tick", "state": "mini_boxes", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([25, 50, 75] + 0.15 * AP) if box_single_target else ([10, 20, 30] + 0.1 * AP)"}
+    ]}
+   ],
+   "assumptions": [
+    "“消失 0.5 秒”按不可被选中处理；消失、闪现和分身出现放在施法前摇 0.25 秒结束时，闪现距离资料未给",
+    "分身死亡和到时间都会爆炸，这里统一用 clone 状态结束（expire）表示",
+    "小盒子沿用 W 的规则：存在 5 秒、每 0.5 秒攻击一次；减速时长 = 恐惧 1 秒 + 0.3 秒，移速固定为 100",
+    "对非英雄恐惧 2.2 秒、对野怪禁锢 0.6 秒、对小兵禁锢 1 秒、非英雄移速固定 60 未建模",
+    "分身的普攻伤害等宠物属性资料指向另一页，未建模；小盒子生命翻倍且共享未建模",
+    "radius 250 资料未说明含义，按爆炸半径填写"
+   ]
+  }
+ }
+}

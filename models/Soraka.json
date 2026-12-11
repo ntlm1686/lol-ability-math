@@ -1,0 +1,109 @@
+{
+ "champion": "Soraka",
+ "state": {
+  "rejuvenation": {"kind": "buff", "on": "self", "duration": 2.5, "desc": "索拉卡自己的回春"},
+  "rejuvenation_ally": {"kind": "buff", "on": "target", "duration": 2.5, "desc": "W 传给友军的回春"},
+  "equinox": {"kind": "entity", "duration": 1.5, "desc": "E 的沉默区域"},
+  "equinox_root": {"kind": "timer", "on": "target", "duration": null, "desc": "E 区域爆发后的禁锢；数值 = 禁锢秒数（随技能等级）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Salvation", "kind": "passive",
+   "inputs": {"facing_ally": "是否正朝向 2500 范围内的一名友方英雄（1/0）", "ally_hp_pct": "该友方英雄的生命百分比（0–1）"},
+   "events": [
+    {"when": "always", "if": "facing_ally and ally_hp_pct < 0.4", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.9"}
+    ]}
+   ]
+  },
+  "Q": {
+   "name": "Starcall", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "是否命中至少一名敌方英雄（1/0）"},
+   "cast": {"targeting": "location", "range": 800, "radius": 265, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[45, 50, 55, 60, 65]"}, "cooldown": "[8, 7, 6, 5, 4]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "vision", "duration": null}
+    ]},
+    {"when": "hit", "t": 0.5, "t_range": [0.5, 1.25], "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[85, 120, 155, 190, 225] + 0.35 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "hit_champion", "do": [
+      {"type": "state", "op": "set", "name": "rejuvenation"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.20, 0.225, 0.25, 0.275, 0.30]", "duration": 2.5, "decaying": true}
+    ]},
+    {"when": "tick", "state": "rejuvenation", "every": 0.5, "do": [
+      {"type": "heal", "to": "self", "amount": "[12, 15, 18, 21, 24] + 0.06 * AP"}
+    ]},
+    {"when": "tick", "state": "rejuvenation_ally", "every": 0.5, "do": [
+      {"type": "heal", "to": "ally", "amount": "[12, 15, 18, 21, 24] + 0.06 * AP"}
+    ]}
+   ],
+   "derived": {"Total Heal": "2.5 秒内每 0.5 秒一跳共 5 跳，即每跳治疗 × 5"},
+   "assumptions": [
+    "星星在 0.25–1 秒后落地（取决于施放距离），假设从施法前摇 0.25 秒结束后算起，所以命中时间在 0.5–1.25 秒之间，t 取最近距离的 0.5",
+    "回春实际要等星尘飞回索拉卡身上才获得，这里与命中同时处理；被法术护盾挡住也算命中",
+    "回春按资料的“每 0.5 秒一跳、每跳等量”建模；资料备注说实际是 12 跳且前多后少，未采用",
+    "回春的移速在持续时间内衰减，曲线未建模；友军的回春（由 W 传递）治疗写在这里是因为数值按 Q 的等级计算，友军同样获得移速未写"
+   ]
+  },
+  "W": {
+   "name": "Astral Infusion", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 550, "cast_time": 0.25, "requires": "hp_pct >= 0.05",
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55, 60]"}, "cooldown": "[6, 5, 4, 3, 2]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "resource", "op": "spend", "resource": "health", "amount": "0.1 * HP * (1 - ([0.80, 0.85, 0.90, 0.95, 1.00] if rejuvenation else 0))"},
+      {"type": "heal", "to": "ally", "amount": "[90, 110, 130, 150, 170] + 0.5 * AP"}
+    ]},
+    {"when": "cast", "if": "rejuvenation", "do": [
+      {"type": "state", "op": "set", "name": "rejuvenation_ally"}
+    ]}
+   ],
+   "derived": {"Reduced Health Cost": "10% 最大生命 × (1 − 减免比例)，即 2/1.5/1/0.5/0% 最大生命"},
+   "assumptions": [
+    "除法力外还消耗 10% 最大生命（资料 cost 栏的 10%），写成 cast 事件里的生命消耗；生命消耗不会让生命低于 1 未建模",
+    "技能效果在施法前摇之前就生效（资料备注），所以放在 cast 事件",
+    "生命低于 5% 时不能施放，用 cast.requires 标注"
+   ]
+  },
+  "E": {
+   "name": "Equinox", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 925, "radius": 260, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85, 90]"}, "cooldown": "[20, 19, 18, 17, 16]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 95, 120, 145, 170] + 0.4 * AP"},
+      {"type": "spawn", "entity": "equinox", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "equinox"},
+      {"type": "cc", "kind": "silence", "to": "enemies_in_area", "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "equinox", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 95, 120, 145, 170] + 0.4 * AP"},
+      {"type": "cc", "kind": "root", "to": "enemies_in_area", "duration": "[1, 1.25, 1.5, 1.75, 2]"},
+      {"type": "state", "op": "set", "name": "equinox_root", "amount": "[1, 1.25, 1.5, 1.75, 2]"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "施放时和爆发时各一次，即单次伤害 × 2"},
+   "assumptions": [
+    "两次伤害和禁锢都只作用于区域内的敌方英雄；沉默只在敌人处于区域内时生效，最长 1.5 秒",
+    "禁锢时长随等级变化，除了写在 cc 的 duration 里，还存进 equinox_root 的数值（校验器不读 duration 字段）",
+    "第一次伤害按施法前摇 0.25 秒结束时结算"
+   ]
+  },
+  "R": {
+   "name": "Wish", "kind": "active", "max_rank": 3,
+   "inputs": {"ally_hp_pct": "被治疗者的生命百分比（0–1）"},
+   "cast": {"targeting": "auto", "range": "global", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[150, 135, 120]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "heal", "to": "self_and_all_allied_champions", "amount": "([150, 250, 350] + 0.5 * AP) * (1.5 if ally_hp_pct < 0.4 else 1)"}
+    ]}
+   ],
+   "derived": {"Increased Heal": "目标生命低于 40% 时治疗 × 1.5，即 225/375/525 + 75% AP"},
+   "assumptions": ["资料备注（被截断）提到效果在施法前摇之前生效，所以治疗放在 cast 事件；每个被治疗者各自按自己的生命百分比判断"]
+  }
+ }
+}

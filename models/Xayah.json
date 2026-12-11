@@ -1,0 +1,132 @@
+{
+ "champion": "Xayah",
+ "state": {
+  "feathers": {"kind": "entity", "duration": 6, "desc": "插在地上的羽毛；值 = 羽毛数量（每根各自存在 6 秒）"},
+  "clean_cuts": {"kind": "stack", "on": "self", "max": 5, "duration": 8, "desc": "被动层数：每层强化一次普攻"},
+  "plumage": {"kind": "buff", "on": "self", "duration": 4, "desc": "W 状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Clean Cuts", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "clean_cuts", "do": [
+      {"type": "state", "op": "add", "name": "clean_cuts", "amount": "-1"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "by_level([[1, 0.30], [7, 0.40], [13, 0.50]]) * AD", "range": 1000, "width": 120, "speed": 4000},
+      {"type": "spawn", "entity": "feathers", "at": "max range of the attack line"},
+      {"type": "state", "op": "add", "name": "feathers", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "每次施放技能获得 3 层（最多 5 层，持续 8 秒并刷新），写在 Q/W/E/R 各自的 cast 事件里",
+    "层数实际在普攻出手时（on-attack）消耗，这里用 attack_hit 近似；主目标受到的就是这次普攻本身的伤害",
+    "穿透伤害 30%/40%/50% AD 只写“随等级”，分界等级 1/7/13 是我补的；触发的普攻暴击时穿透伤害也暴击（175% + 40%），未建模",
+    "羽毛飞到最大距离（1000）后插在地上 6 秒；feathers 的值按数量累计，每根各自计时这一点无法精确表达",
+    "Lover's Leap（与洛一起回城）未建模"
+   ]
+  },
+  "Q": {
+   "name": "Double Daggers", "kind": "active", "max_rank": 5,
+   "inputs": {"feathers_hit": "两根羽毛里打中该目标的数量（0~2）"},
+   "cast": {"targeting": "direction", "width": 100, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[35, 35, 35, 35, 35]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "clean_cuts", "amount": "3"},
+      {"type": "lock", "what": ["attack"], "duration": 0.25}
+    ]},
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit", "amount": "feathers_hit * ([45, 60, 75, 90, 105] + 0.5 * bAD)"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit", "amount": "feathers_hit * 0.5 * ([45, 60, 75, 90, 105] + 0.5 * bAD)"},
+      {"type": "spawn", "entity": "feathers", "at": "max range of each dagger"},
+      {"type": "state", "op": "add", "name": "feathers", "amount": "2"}
+    ]}
+   ],
+   "derived": {
+    "Total Physical Damage": "单根伤害 × 2 根，即 90/120/150/180/210 + 100% 额外AD",
+    "Reduced Damage per Hit": "单根伤害 × 50%（每根羽毛第一个目标之后的敌人），即 22.5/30/37.5/45/52.5 + 25% 额外AD",
+    "Total Reduced Damage": "单根伤害 × 50% × 2 根，即 45/60/75/90/105 + 50% 额外AD"
+   },
+   "assumptions": [
+    "耗蓝用当前版本的 35，百科写的是 50",
+    "羽毛的射程资料没给；两根从左右两侧先后射出，这里把两根的命中合在一个事件里，没算飞行时间",
+    "施法前摇随额外攻速从 0.25 秒缩短到 0.1 秒，这里取 0.25；前摇期间不能普攻（锁定时间也随攻速缩短）"
+   ]
+  },
+  "W": {
+   "name": "Deadly Plumage", "kind": "active", "max_rank": 5,
+   "inputs": {"attack_dmg": "触发这次效果的那一下普攻的伤害", "target_is_champion": "普攻目标是否是敌方英雄（1/0）"},
+   "cast": {"targeting": "self", "speed": 3000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 55, 50, 45, 40]"}, "cooldown": "[18, 17, 16, 15, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "clean_cuts", "amount": "3"},
+      {"type": "state", "op": "set", "name": "plumage"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.35, 0.40, 0.45, 0.50, 0.55]", "duration": 4},
+      {"type": "special", "desc": "如果洛在附近，他也获得同样的强化，并且在霞获得移速时同时获得移速"}
+    ]},
+    {"when": "attack_hit", "if": "plumage", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.25 * attack_dmg"}
+    ]},
+    {"when": "attack_hit", "if": "plumage and target_is_champion", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.3 * MS", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 18/17/16/15/14，百科写的是 20/19/18/17/16",
+    "额外的小羽毛在普攻命中时射出（速度 3000），伤害 = 触发它的那次普攻伤害的 25%（普攻暴击时随之提高，但小羽毛自身不能暴击）；它不算被动的羽毛",
+    "移速写成比例 × MS"
+   ]
+  },
+  "E": {
+   "name": "Bladecaller", "kind": "active", "max_rank": 5,
+   "inputs": {"n": "打中该目标的羽毛数量", "target_is_minion": "目标是否是小兵（1/0）"},
+   "cast": {"targeting": "auto", "width": 160, "speed": 4000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[20, 20, 20, 20, 20]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "cast", "if": "feathers >= 1", "do": [
+      {"type": "state", "op": "add", "name": "clean_cuts", "amount": "3"}
+    ]},
+    {"when": "hit", "t": 0, "if": "feathers >= 1", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([55, 65, 75, 85, 95] + 0.6 * bAD) * (1 + 0.75 * crit) * (0.5 if target_is_minion else 1) * ((n - 0.05 * (n - 1) / 2 * n) if n <= 19 else (19 - 0.05 * (19 - 1) / 2 * 19 + 0.1 * (n - 19)))"}
+    ]},
+    {"when": "hit", "t": 0, "if": "n >= 3", "do": [
+      {"type": "cc", "kind": "root", "to": "enemies_hit", "duration": 1.25}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "state", "op": "clear", "name": "feathers"}
+    ]}
+   ],
+   "derived": {"Minion Damage Per Feather": "单根伤害 × 50%（对小兵），即 27.5/32.5/37.5/42.5/47.5 + 30% 额外AD"},
+   "assumptions": [
+    "耗蓝用当前版本的 20，百科写的是 30",
+    "必须有插在地上的羽毛才能施放（全图范围召回）",
+    "多根羽毛的递减（每根比前一根少 5%，最低 10%）用资料注释里的公式：n ≤ 19 时倍率 = n − 0.05 × (n − 1) ÷ 2 × n，之后每根 10%",
+    "伤害随暴击率线性 +0%→75%（crit 为 0~1）",
+    "羽毛飞回霞身边需要时间（速度 4000），这里把命中写成 t=0"
+   ]
+  },
+  "R": {
+   "name": "Featherstorm", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "radius": 1060, "angle": 30, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 120, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "clean_cuts", "amount": "3"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 1.5},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 1.5},
+      {"type": "lock", "what": ["attack", "abilities"], "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 1, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[200, 300, 400] + 1.0 * bAD"},
+      {"type": "spawn", "entity": "feathers", "at": "end of each of the 5 feather lines"},
+      {"type": "state", "op": "add", "name": "feathers", "amount": "5"}
+    ]}
+   ],
+   "assumptions": [
+    "资料给了两个半径 1060 / 1000，没说明区别，取 1060 作为锥形长度；5 根羽毛的飞行时间未计入",
+    "一个敌人被多根羽毛打中是否重复受伤资料没写，这里按只结算一次",
+    "5 根羽毛会像被动的羽毛一样插在地上（资料被动一栏说霞射出的羽毛都会留下）；期间可以移动"
+   ]
+  }
+ }
+}

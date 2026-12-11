@@ -1,0 +1,152 @@
+{
+ "champion": "Belveth",
+ "state": {
+  "death_in_lavender": {"kind": "stack", "on": "self", "max": 6, "duration": 5, "desc": "薰衣草之死层数：施放技能 +2，普攻消耗 1 层并刷新时间"},
+  "lavender": {"kind": "accumulator", "on": "self", "desc": "永久的薰衣草层数（参与击杀获得）"},
+  "tail_slow": {"kind": "timer", "on": "target", "duration": null, "desc": "W 的减速计时，数值=持续秒数（随技能等级 1.25–2.25）"},
+  "maelstrom": {"kind": "buff", "on": "self", "duration": 1.5, "desc": "E 的防御姿态"},
+  "banquet_mark": {"kind": "mark", "on": "target", "duration": 5, "desc": "R 被动：普攻给目标挂的标记，换目标时消失"},
+  "banquet_hits": {"kind": "stack", "on": "target", "max": 2, "duration": 5, "desc": "对带标记目标的普攻计数，每第二下触发"},
+  "banquet_stacks": {"kind": "accumulator", "on": "target", "desc": "无尽盛宴层数，每层让额外真实伤害多一份（对史诗野怪最多 5 层）"},
+  "void_coral": {"kind": "entity", "duration": 15, "desc": "敌方英雄或史诗野怪尸体上留下的虚空珊瑚"},
+  "true_form": {"kind": "buff", "on": "self", "duration": 60, "desc": "真身形态（强化珊瑚时为 180 秒）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Death in Lavender", "kind": "passive",
+   "inputs": {"takedown_big": "参与击杀的是英雄或史诗野怪（1），大型小兵或普通野怪（0）"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "basic_attack_damage_pct", "to": "self", "amount": "-0.25", "note": "普攻造成的所有伤害（含攻击特效）降到 75%"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "lerp_level(0.0028, 0.011) * lavender"},
+      {"type": "special", "desc": "攻击速度比中位英雄快 36%，攻速上限改为 9999，攻速不随等级成长"}
+    ]},
+    {"when": "always", "if": "death_in_lavender >= 1", "do": [
+      {"type": "status", "kind": "ghost", "to": "self"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "lerp_level(0.2, 0.4)"}
+    ]},
+    {"when": "attack_hit", "if": "death_in_lavender >= 1", "do": [
+      {"type": "state", "op": "add", "name": "death_in_lavender", "amount": "-1"}
+    ]},
+    {"when": "kill", "window": [0, 3], "do": [
+      {"type": "state", "op": "add", "name": "lavender", "amount": "2 if takedown_big else 1"}
+    ]}
+   ],
+   "assumptions": ["施放技能获得 2 层薰衣草之死的效果写在 Q/W/E/R 各自的 cast 事件里", "20%→40% 和 0.28%→1.1% 随等级的变化按 1–18 级线性插值，资料没给曲线", "击杀事件的窗口 [0, 3] 表示对目标造成伤害后 3 秒内参与击杀", "“比中位英雄快 36%”资料没给可计算的基准，放在 special 里"]
+  },
+  "Q": {
+   "name": "Void Surge", "kind": "active", "max_rank": 5,
+   "inputs": {"bonus_as": "额外攻击速度（小数，1.0 = 100%）", "target_is_minion": "目标是小兵（1/0）", "target_is_monster": "目标是野怪（1/0）"},
+   "cast": {"targeting": "direction", "speed": "[800, 850, 900, 950, 1000] + 1.0 * MS", "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[4, 3.25, 2.5, 1.75, 1]",
+            "charges": {"max": 4, "recharge": "[4, 3.25, 2.5, 1.75, 1]"}},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "Q_ability_haste", "to": "self", "amount": "25 * bonus_as", "note": "每 1% 额外攻速相当于 0.25 技能急速，只作用于 Q 各方向的冷却"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_direction（不能穿墙，真身形态下可以）"},
+      {"type": "attack_reset"},
+      {"type": "state", "op": "add", "name": "death_in_lavender", "amount": "2"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([0, 5, 10, 15, 20] + 1.0 * AD) * ([0.60, 0.70, 0.80, 0.90, 1.00] if target_is_minion else 1) + ([55, 65, 75, 85, 95] if target_is_monster else 0)"},
+      {"type": "special", "desc": "对第一个目标：可以暴击（175% + 40%），并施加攻击特效，攻击特效伤害为 75%，生命偷取 100% 生效"}
+    ]}
+   ],
+   "derived": {"Total Monster Damage": "基础伤害 + 对野怪额外伤害：0/5/10/15/20 + 55/65/75/85/95 = 55/70/85/100/115，加 100% AD"},
+   "assumptions": ["四个基本方向各有独立冷却，用 4 层充能表示，每个方向的冷却取当前版本的 4/3.25/2.5/1.75/1 秒", "百科 cd 栏写的 1 秒没有说明，推测是两次施放之间的间隔，没有写进模型", "资料没给冲刺距离和持续时间，伤害按施放瞬间结算", "暴击倍率“175% + 40%”资料没解释后面 40% 的来源，放在 special 里", "各方向冷却在复活时重置，未建模"]
+  },
+  "W": {
+   "name": "Above and Below", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_champion": "命中了敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "width": 200, "cast_time": 0.5,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "death_in_lavender", "amount": "2"}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[70, 110, 150, 190, 230] + 1.0 * bAD + 1.25 * AP"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": 0.75},
+      {"type": "state", "op": "set", "name": "tail_slow", "amount": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.5", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "hit_champion", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "Q（被命中英雄所在方向的那一段冲刺）", "amount": "0"}
+    ]}
+   ],
+   "assumptions": ["资料没给射程", "减速持续时间随技能等级变化；检查程序不读 duration 字段，所以同一个列表也写进了 tail_slow 计时器的数值里", "多个方向都命中英雄时可以重置多个方向的 Q"]
+  },
+  "E": {
+   "name": "Royal Maelstrom", "kind": "channel", "max_rank": 5,
+   "inputs": {"target_is_monster": "目标是野怪（1/0）"},
+   "cast": {"targeting": "auto", "radius": 500, "cast_time": 0,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[24, 21, 18, 15, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "death_in_lavender", "amount": "2"},
+      {"type": "state", "op": "set", "name": "maelstrom"},
+      {"type": "lock", "what": ["move"], "duration": 1.5},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.35, 0.40, 0.45, 0.50, 0.55]", "duration": 1.5},
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "0.2", "duration": 1.5}
+    ]},
+    {"when": "tick", "state": "maelstrom", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([6, 7, 8, 9, 10] + 0.08 * AD) * (1 + 3 * (1 - t_hp_pct)) * (1.5 if target_is_monster else 1)"},
+      {"type": "special", "desc": "每次斩击触发“攻击时”效果，并施加攻击特效和法术效果，这两类伤害只有 8%–32%（随目标已损失生命值）；生命偷取 100% 生效，受暴击加成"}
+    ]},
+    {"when": "recast", "if": "maelstrom", "window": [0.75, 1.5], "do": [
+      {"type": "state", "op": "clear", "name": "maelstrom"}
+    ]}
+   ],
+   "derived": {
+    "Maximum Physical Damage per hit": "最小伤害 × (1 + 300%)，目标生命值为 0 时：24/28/32/36/40 + 32% AD",
+    "Minimum Monster Damage per hit": "最小伤害 × 150%：9/10.5/12/13.5/15 + 12% AD",
+    "Maximum Monster Damage per hit": "最大伤害 × 150%：36/42/48/54/60 + 48% AD"
+   },
+   "assumptions": ["冷却用当前版本的 24/21/18/15/12，百科是 20/19/18/17/16", "斩击目标是 500 范围内当前生命百分比最低的敌人", "1.5 秒内基础斩 6 次，按每 0.25 秒一次；每 33.3% 额外攻速多 1 次，那时间隔应为 1.5 / 次数，tick 的间隔没法写成表达式", "伤害加成 0%–300% 按目标已损失生命比例线性计算，资料没给曲线", "0.75 秒后可以手动再次施放提前结束；时间到或施放其他技能时自动结束", "不能普攻时无法斩击，未建模"]
+  },
+  "R": {
+   "name": "Endless Banquet", "kind": "active", "max_rank": 3,
+   "inputs": {"cast_elapsed": "吞噬珊瑚的施法已经过去的秒数（0–1）", "corals_consumed": "这次一并吞掉的虚空珊瑚数量", "champion_or_epic": "参与击杀的是敌方英雄或史诗野怪（1/0）"},
+   "cast": {"targeting": "unit", "radius": 500, "cast_time": 1,
+            "cost": {"resource": "none", "amount": "[0, 0, 0]"}, "cooldown": "[1, 1, 1]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "set", "name": "banquet_mark"},
+      {"type": "state", "op": "add", "name": "banquet_hits", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "banquet_hits", "do": [
+      {"type": "state", "op": "add", "name": "banquet_stacks", "amount": "1"},
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "([6, 8, 10] + 0.12 * bAD) * banquet_stacks"},
+      {"type": "state", "op": "clear", "name": "banquet_hits"}
+    ]},
+    {"when": "kill", "if": "champion_or_epic", "do": [
+      {"type": "spawn", "entity": "void_coral", "at": "target_corpse"},
+      {"type": "state", "op": "set", "name": "void_coral"}
+    ]},
+    {"when": "cast", "if": "void_coral", "do": [
+      {"type": "state", "op": "add", "name": "death_in_lavender", "amount": "2"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "void_coral"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "min(0.25 + 0.71 * cast_elapsed, 0.96)", "duration": 1}
+    ]},
+    {"when": "hit", "t": 1, "if": "void_coral and true_form", "do": [
+      {"type": "heal", "to": "self", "amount": "[100, 150, 200] + 1.2 * bAD + 0.9 * AP"}
+    ]},
+    {"when": "hit", "t": 1, "if": "void_coral", "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_area", "amount": "[150, 200, 250] + 1.0 * AP + 0.25 * t_missing_hp"},
+      {"type": "state", "op": "add", "name": "lavender", "amount": "corals_consumed"},
+      {"type": "state", "op": "set", "name": "true_form"},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "[100, 150, 200] + 1.2 * bAD + 0.9 * AP", "duration": 60},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[10, 45, 80]", "duration": 60, "note": "仅脱离战斗时"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75", "duration": 60},
+      {"type": "buff", "stat": "AS_total_pct", "to": "self", "amount": "[0.10, 0.15, 0.20]", "duration": 60},
+      {"type": "state", "op": "clear", "name": "void_coral"},
+      {"type": "special", "desc": "真身形态下 Q 可以穿墙；吞下强化珊瑚（男爵、峡谷先锋、虚空幼虫）时真身持续 180 秒，并让附近死亡的双方小兵生成虚空鳐"}
+    ]}
+   ],
+   "derived": {"Maximum Monster Damage": "对史诗野怪最多 5 层，5 × 基础额外真实伤害 = 30/40/50 + 60% 额外AD"},
+   "assumptions": ["从“最多 5 层时伤害为 30/40/50 + 60% 额外AD”反推：每第二下普攻先加一层，再造成 层数 × (6/8/10 + 12% 额外AD) 的真实伤害", "标记和层数在换目标时消失，未写成事件", "施法期间的减速 25%→96% 随时间线性增长是我补的，资料只说随经过的秒数", "爆炸伤害里“目标已损失生命值的 25%”在基础伤害结算前计算；对野怪上限 1500 未建模", "已处于真身形态时吞珊瑚会刷新持续时间并回复生命，条件里的 true_form 指吞之前的状态", "真身各项加成的持续时间跟随 true_form（60 秒）；额外移速 10/45/80 只在脱战时生效", "被动的额外真实伤害会受到 P、Q、E 的攻击特效倍率影响，未建模"]
+  }
+ }
+}

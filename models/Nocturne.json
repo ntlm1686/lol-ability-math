@@ -1,0 +1,123 @@
+{
+ "champion": "Nocturne",
+ "state": {
+  "umbra_cd": {"kind": "timer", "on": "self", "duration": 13, "desc": "被动的冷却；冷却结束后下一次普攻被强化"},
+  "dusk_trail": {"kind": "entity", "duration": 5, "desc": "暮光小径：沿 Q 的弹道留下，被命中的英雄和大型野怪移动时也会拖出"},
+  "shroud": {"kind": "buff", "on": "self", "duration": 1.5, "desc": "W 的法术护盾"},
+  "horror_tether": {"kind": "mark", "on": "target", "duration": 2, "desc": "E 的连线"},
+  "paranoia": {"kind": "timer", "on": "self", "duration": 6, "desc": "R 第一段后可再次施放的时间"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Umbra Blades", "kind": "passive",
+   "inputs": {"n_hit": "这次环形斩击打中的敌人数", "target_is_champion_or_monster": "普攻目标是敌方英雄或野怪"},
+   "events": [
+    {"when": "attack_hit", "if": "umbra_cd", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "P", "amount": "3 if target_is_champion_or_monster else 1"}
+    ]},
+    {"when": "attack_hit", "if": "not umbra_cd", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "(1.2 - 1.0) * AD", "desc": "主目标：这次普攻总伤害从 100% 提高到 120% AD，这里只写多出的部分"},
+      {"type": "damage", "dtype": "physical", "to": "other_enemies_in_area", "amount": "1.2 * AD"},
+      {"type": "heal", "to": "self", "amount": "(lerp_level(13, 30) + 0.3 * AP) * n_hit"},
+      {"type": "state", "op": "set", "name": "umbra_cd"}
+    ]}
+   ],
+   "assumptions": ["13→30 的治疗随等级按 1–18 级线性插值",
+                   "环形半径 360；冷却 13 秒取自百科",
+                   "对小兵：次要目标伤害和治疗减半、攻击特效对所有目标生效，未建模",
+                   "暴击时主目标伤害的修正未建模",
+                   "强化普攻本身是否也缩短冷却资料没说，这里只在冷却中才缩短"]
+  },
+  "Q": {
+   "name": "Duskbringer", "kind": "active", "max_rank": 5,
+   "inputs": {"on_trail": "Nocturne 是否站在暮光小径上（只在小径上时才有加成）"},
+   "cast": {"targeting": "direction", "width": 120, "speed": 1600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[8, 8, 8, 8, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[65, 110, 155, 200, 245] + 0.85 * bAD"},
+      {"type": "spawn", "entity": "dusk_trail", "at": "弹道经过的路径，以及被命中的英雄/大型野怪身后"},
+      {"type": "state", "op": "set", "name": "dusk_trail"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "on_trail", "desc": "站在小径上期间生效，最长到小径消失", "do": [
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 5},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[20, 30, 40, 50, 60]", "duration": 5},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.15, 0.20, 0.25, 0.30, 0.35]", "duration": 5}
+    ]}
+   ],
+   "assumptions": ["资料没给射程；命中时间只算了施法前摇 0.25 秒，没算飞行时间",
+                   "小径 5 秒后“慢慢消失”的额外时间资料没给",
+                   "Q 的伤害不吃自己小径提供的攻击力（资料注明），这里靠事件先后顺序体现",
+                   "数据里的半径 150 没说明含义，未使用"]
+  },
+  "W": {
+   "name": "Shroud of Darkness", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[20, 18, 16, 14, 12]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.30, 0.35, 0.40, 0.45, 0.50]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "shroud"},
+      {"type": "status", "kind": "spell_shield", "to": "self", "duration": 1.5}
+    ]},
+    {"when": "custom", "if": "shroud", "desc": "法术护盾成功挡下一个敌方技能效果", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.60, 0.70, 0.80, 0.90, 1.00] - [0.30, 0.35, 0.40, 0.45, 0.50]", "duration": 5,
+       "desc": "被动攻速翻倍：在被动的基础上再加同样多"},
+      {"type": "state", "op": "clear", "name": "shroud"}
+    ]}
+   ],
+   "assumptions": ["R 冲刺期间护盾持续时间每 0.25 秒刷新一次，未建模"]
+  },
+  "E": {
+   "name": "Unspeakable Horror", "kind": "active", "max_rank": 5,
+   "inputs": {"tether_broken": "连线在 2 秒内被拉断", "facing_feared": "Nocturne 是否面朝附近被恐惧的目标"},
+   "cast": {"targeting": "unit", "range": 425, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[15, 14, 13, 12, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "horror_tether"}
+    ]},
+    {"when": "tick", "state": "horror_tether", "every": 0.5, "if": "not tether_broken", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[20, 31.25, 42.5, 53.75, 65] + 0.25 * AP"}
+    ]},
+    {"when": "expire", "state": "horror_tether", "if": "not tether_broken", "do": [
+      {"type": "cc", "kind": "fear", "to": "target", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.9", "duration": "[1.25, 1.5, 1.75, 2, 2.25]"}
+    ]},
+    {"when": "expire", "state": "horror_tether", "if": "not tether_broken and facing_feared", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.9", "duration": "[1.25, 1.5, 1.75, 2, 2.25]", "desc": "被动：面朝附近被恐惧的目标时生效"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "2 秒内每 0.5 秒一跳，共 4 跳：每跳伤害 × 4",
+               "Disable Duration": "就是恐惧/减速效果 duration 字段里的 1.25/1.5/1.75/2/2.25 秒（已写进模型，但校验器不扫描 duration 字段）"},
+   "assumptions": ["数据里的半径 1000 按连线被拉断的距离理解，资料没明说",
+                   "被动的 90% 移速对任何来源的恐惧目标都生效，这里只接在自己 E 的恐惧上"]
+  },
+  "R": {
+   "name": "Paranoia", "kind": "active", "max_rank": 3,
+   "inputs": {"target_escaped": "冲刺途中目标离得太远（超过 3500/4250/5000）"},
+   "cast": {"targeting": "auto", "range": "[2500, 3250, 4000]", "speed": 1800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[160, 130, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cc", "kind": "nearsight", "to": "all_enemy_champions", "duration": 6},
+      {"type": "state", "op": "set", "name": "paranoia"}
+    ]},
+    {"when": "recast", "if": "paranoia", "window": [0.25, 6], "desc": "对射程内的一名敌方英雄再次施放；伤害在冲刺到达时结算", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1800},
+      {"type": "status", "kind": "displacement_immune", "to": "self", "duration": null},
+      {"type": "state", "op": "clear", "name": "paranoia"}
+    ]},
+    {"when": "recast", "if": "not target_escaped", "window": [0.25, 6], "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[150, 275, 400] + 1.2 * bAD"}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 160/130/100，百科旧数据是 140/115/90",
+                   "再次施放的窗口按“0.25 秒后可用，到 6 秒结束”理解，资料的说法是“同样的持续时间”",
+                   "冲刺耗时 = 距离 / 1800，没有写成固定延迟；免疫位移只在冲刺途中",
+                   "冲刺途中可以施放其他技能；位移技能会打断飞行，未建模"]
+  }
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "champion": "Karthus",
+ "state": {
+  "death_defied": {"kind": "buff", "on": "self", "duration": 7, "desc": "受到致命伤害后的僵尸状态"},
+  "requiem_window": {"kind": "timer", "on": "self", "duration": 4, "desc": "僵尸状态前 4 秒，期间还能放 R"},
+  "wall_of_pain": {"kind": "entity", "duration": 5, "desc": "W 的痛苦之墙"},
+  "defile": {"kind": "flag", "on": "self", "duration": null, "desc": "E 光环开启中"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Death Defied", "kind": "passive",
+   "events": [
+    {"when": "damage_taken", "if": "dmg >= cur_hp and not death_defied", "do": [
+      {"type": "state", "op": "set", "name": "death_defied"},
+      {"type": "state", "op": "set", "name": "requiem_window"},
+      {"type": "state", "op": "set", "name": "defile"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 7},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 7},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 7},
+      {"type": "lock", "what": ["move", "attack", "summoner_spells", "items"], "duration": 7}
+    ]},
+    {"when": "expire", "state": "requiem_window", "do": [
+      {"type": "lock", "what": ["R"], "duration": 3}
+    ]},
+    {"when": "expire", "state": "death_defied", "do": [
+      {"type": "state", "op": "clear", "name": "defile"},
+      {"type": "special", "desc": "僵尸状态结束，卡尔萨斯真正死亡"}
+    ]}
+   ],
+   "assumptions": [
+    "僵尸状态期间技能不耗蓝，写在各技能的消耗表达式里",
+    "如果已学 E，E 会在整个僵尸状态期间保持开启且不能关闭；没学 E 时不会开启，这里未区分",
+    "“免疫所有伤害”用 invulnerable 表示；R 在 4 秒后禁用，即最后 3 秒不能放 R"
+   ]
+  },
+  "Q": {
+   "name": "Lay Waste", "kind": "active", "max_rank": 5,
+   "inputs": {"single_target": "这次爆炸只打中一个目标（1/0）"},
+   "cast": {"targeting": "location", "range": 875, "radius": 160, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[20, 25, 30, 35, 40] * (0 if death_defied else 1)"}, "cooldown": "[1, 1, 1, 1, 1]"},
+   "events": [
+    {"when": "hit", "t": 0.528, "do": [
+      {"type": "vision", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([40, 59, 78, 97, 116] + 0.35 * AP) * (2 if single_target else 1)"}
+    ]}
+   ],
+   "derived": {"Enhanced Damage": "只命中一个目标时伤害翻倍，即 2 × (40–116 + 35% AP)"},
+   "assumptions": [
+    "当前版本数据里的冷却是 0（无效值），这里用百科的 1 秒",
+    "爆炸延迟在施放后 0.528–0.759 秒之间不固定（资料说是 bug），这里取 0.528 秒"
+   ]
+  },
+  "W": {
+   "name": "Wall of Pain", "kind": "active", "max_rank": 5,
+   "inputs": {"decay_pct": "减速已经过去的时间比例 0–1（5 秒内从初始值衰减）"},
+   "cast": {"targeting": "location", "range": 1000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70] * (0 if death_defied else 1)"}, "cooldown": "[15, 15, 15, 15, 15]"},
+   "events": [
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "wall_of_pain", "at": "target_location, perpendicular to facing", "length": "[800, 900, 1000, 1100, 1200]", "amount": "[800, 900, 1000, 1100, 1200]"},
+      {"type": "state", "op": "set", "name": "wall_of_pain"},
+      {"type": "vision", "duration": 5}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "wall_of_pain", "limit": "once_per_target", "do": [
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "0 - 0.25 * t_MR", "duration": 5},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.40, 0.50, 0.60, 0.70, 0.80] - ([0.40, 0.50, 0.60, 0.70, 0.80] - [0.20, 0.25, 0.30, 0.35, 0.40]) * decay_pct", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "hit 事件表示敌人碰到墙，时间取决于敌人；每次施放每个敌人只生效一次",
+    "减速在 5 秒内从初始值衰减到“Reduced Slow”，按线性衰减，资料没给曲线",
+    "墙的长度随等级变化，写在 spawn 的 length 里；校验器不检查这个字段，所以在 amount 里重复了一份",
+    "25% 魔抗削减按目标当前魔抗的百分比计算，资料没说明是总值还是基础值"
+   ]
+  },
+  "E": {
+   "name": "Defile", "kind": "toggle", "max_rank": 5,
+   "cast": {"targeting": "self_area", "radius": 550, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 42, 54, 66, 78] * (0 if death_defied else 1)"}, "cooldown": "[0.5, 0.5, 0.5, 0.5, 0.5]"},
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[10, 20, 30, 40, 50]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "defile"}
+    ]},
+    {"when": "tick", "state": "defile", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[7.5, 12.5, 17.5, 22.5, 27.5] + 0.05 * AP"}
+    ]},
+    {"when": "recast", "if": "defile and not death_defied", "do": [
+      {"type": "state", "op": "clear", "name": "defile"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[7.5, 12.5, 17.5, 22.5, 27.5] + 0.05 * AP"}
+    ]}
+   ],
+   "derived": {"Damage Per Second": "每 0.25 秒一跳，每秒 4 跳 = 每跳伤害 × 4"},
+   "assumptions": [
+    "法力消耗 30/42/54/66/78 按开启期间每秒消耗理解，资料没写明，事件里没有写持续扣蓝",
+    "击杀任何敌人（包括摧毁建筑）都回蓝，是被动效果，不需要开启光环",
+    "关闭时会立刻再结算一跳伤害；僵尸状态下不能关闭"
+   ]
+  },
+  "R": {
+   "name": "Requiem", "kind": "channel", "max_rank": 3,
+   "cast": {"targeting": "auto", "range": "global", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100] * (0 if death_defied else 1)"}, "cooldown": "[200, 180, 160]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E"], "duration": 3.25}
+    ]},
+    {"when": "hit", "t": 3.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "all_enemy_champions", "amount": "[200, 350, 500] + 0.7 * AP"}
+    ]}
+   ],
+   "assumptions": [
+    "引导 3 秒在 0.25 秒施法前摇之后开始，所以伤害在 3.25 秒结算；也可能 3 秒已包含前摇，资料没说清",
+    "只伤害可被选中的敌方英雄；引导被打断则不造成伤害"
+   ]
+  }
+ }
+}

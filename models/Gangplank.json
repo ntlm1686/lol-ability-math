@@ -1,0 +1,124 @@
+{
+ "champion": "Gangplank",
+ "state": {
+  "trial_ready": {"kind": "flag", "on": "self", "duration": null, "desc": "被动就绪：下一次普攻点燃目标"},
+  "trial_cd": {"kind": "timer", "on": "self", "duration": 15, "desc": "被动冷却 15 秒"},
+  "burning": {"kind": "mark", "on": "target", "duration": 2.5, "desc": "被动的灼烧"},
+  "keg_charges": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "火药桶充能数，上限随技能等级 3/3/4/4/5"},
+  "keg": {"kind": "entity", "duration": 25, "desc": "火药桶，初始 3 点生命"},
+  "barrage": {"kind": "entity", "duration": 8, "desc": "R 的炮击区域"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Trial by Fire", "kind": "passive",
+   "events": [
+    {"when": "expire", "state": "trial_cd", "do": [
+      {"type": "state", "op": "set", "name": "trial_ready"}
+    ]},
+    {"when": "attack_hit", "if": "trial_ready", "do": [
+      {"type": "state", "op": "set", "name": "burning"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "lerp_level(0.15, 0.30)", "duration": 2},
+      {"type": "state", "op": "clear", "name": "trial_ready"},
+      {"type": "state", "op": "set", "name": "trial_cd"}
+    ]},
+    {"when": "tick", "state": "burning", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "lerp_level(5, 25) + 0.1 * bAD + 0.2 * 100 * min(crit, 1)", "no_proc": true}
+    ]}
+   ],
+   "assumptions": ["5→25 和 15%→30% 按 1–18 级线性插值", "灼烧 2.5 秒每 0.25 秒一跳共 10 跳，合计 50–250 + 100% 额外AD + 每 1% 暴击率 2 点", "crit 按 0–1 的小数理解（所以乘 100 换成百分点），暴击率部分最多算到 100%", "灼烧未结束时再次触发会叠加全额伤害而不是刷新，未建模", "Q 和火药桶不能触发被动；对防御塔 50% 伤害未建模", "火药桶爆炸重置被动冷却并给移速，写在 E 的爆炸事件里"]
+  },
+  "Q": {
+   "name": "Parrrley", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 625, "speed": 2600, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 45, 40, 35, 30]"}, "cooldown": "[4.5, 4.5, 4.5, 4.5, 4.5]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[10, 40, 70, 100, 130] + 1.0 * AD"},
+      {"type": "special", "desc": "这次伤害按远程普攻附带攻击特效（on-hit）并触发 on-attack 效果，可以暴击（175% + 40%）"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "resource", "op": "restore", "resource": "gold", "amount": "[3, 4, 5, 6, 7]"},
+      {"type": "resource", "op": "restore", "resource": "silver_serpents", "amount": "[4, 5, 6, 7, 8]"}
+    ]}
+   ],
+   "assumptions": ["命中时间只算施法前摇，没算飞行时间", "由 Q 引爆的火药桶炸死的每个敌人也各算一次掠夺", "银蛇币在商店里用来升级 R（每项 500）"]
+  },
+  "W": {
+   "name": "Remove Scurvy", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[22, 20, 18, 16, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "status", "kind": "cleanse", "to": "self", "desc": "清除身上所有控制效果"},
+      {"type": "heal", "to": "self", "amount": "[45, 70, 95, 120, 145] + 0.9 * AP + 0.13 * missing_hp"}
+    ]}
+   ],
+   "assumptions": ["只清除控制效果，不清除其他减益", "净化和治疗按 0.25 秒施法时间结束时生效处理"]
+  },
+  "E": {
+   "name": "Powder Keg", "kind": "active", "max_rank": 5,
+   "inputs": {"trigger_dmg": "打爆火药桶的那一击（普攻或 Q）本身的伤害", "trigger_crit": "那一击是暴击", "target_is_champion": "被炸到的是英雄"},
+   "cast": {"targeting": "location", "range": 1000, "radius": 345, "cast_time": 0.25,
+            "cost": {"resource": "none", "amount": "[0, 0, 0, 0, 0]"}, "cooldown": "[0.5, 0.5, 0.5, 0.5, 0.5]",
+            "charges": {"max": "[3, 3, 4, 4, 5]", "recharge": "[17, 16, 15, 14, 13]"}},
+   "events": [
+    {"when": "custom", "desc": "每过一个充能时间（17/16/15/14/13 秒）", "if": "keg_charges < [3, 3, 4, 4, 5]", "do": [
+      {"type": "state", "op": "add", "name": "keg_charges", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "keg_charges >= 1", "do": [
+      {"type": "state", "op": "add", "name": "keg_charges", "amount": "-1"},
+      {"type": "spawn", "entity": "keg", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "keg"},
+      {"type": "special", "desc": "火药桶初始 3 点生命，每 2/1/0.5 秒（按等级）掉 1 点直到剩 1 点；敌人或普朗克的普攻（含 Q）每次打掉 1 点；连接半径重叠的桶之间由火药线相连；被敌人打掉则安全拆除不爆炸"}
+    ]},
+    {"when": "custom", "desc": "普朗克用普攻或 Q 打掉火药桶的最后一点生命：爆炸，并以 0.33 秒的间隔依次引爆相连的桶", "if": "keg", "limit": "每个敌人在一次连环爆炸中只受一次伤害", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "trigger_dmg * (1.05 if trigger_crit else 1) + ([75, 105, 135, 165, 195] if target_is_champion else 0)", "ignore_armor_pct": 0.4},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.50, 0.60, 0.70, 0.80]", "duration": 2},
+      {"type": "vision", "duration": 2},
+      {"type": "state", "op": "clear", "name": "keg"},
+      {"type": "cooldown", "op": "reset", "ability": "P", "amount": "0"},
+      {"type": "state", "op": "set", "name": "trial_ready"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "lerp_level(0.15, 0.30)", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["当前版本数据里冷却和消耗都是 0，因为这是充能技能；这里冷却用百科的 0.5 秒（两次放桶的间隔），所以检查器会提醒；消耗是 1 个充能，写在 charges 和 keg_charges 里", "爆炸伤害无视目标 40% 护甲，写在伤害效果的 ignore_armor_pct 字段（格式里没有对应写法）", "触发那一击的伤害可以包含 Q 的基础伤害；暴击时爆炸在暴击伤害之上再多 5%，对英雄的额外伤害不吃这 5%", "资料给了两个半径 345/360，没说明哪个是爆炸半径、哪个是连接半径，取 345", "火药桶掉血间隔 2/1/0.5 秒的等级分界资料没给", "爆炸给的移速加成沿用被动的数值和 2 秒"]
+  },
+  "R": {
+   "name": "Cannon Barrage", "kind": "active", "max_rank": 3,
+   "inputs": {"has_deaths_daughter": "已购买升级“死亡之女”", "has_fire_at_will": "已购买升级“火力全开”", "has_raise_morale": "已购买升级“鼓舞士气”"},
+   "cast": {"targeting": "location", "range": "global", "radius": 580, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[160, 140, 120]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "barrage", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "barrage"},
+      {"type": "vision", "duration": 8}
+    ]},
+    {"when": "tick", "state": "barrage", "every": 0.6667, "if": "not has_fire_at_will", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[40, 70, 100] + 0.1 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 0.5}
+    ]},
+    {"when": "tick", "state": "barrage", "every": 0.4444, "if": "has_fire_at_will", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[40, 70, 100] + 0.1 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.3", "duration": 0.5}
+    ]},
+    {"when": "after", "t": 2.25, "if": "has_deaths_daughter", "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_center", "amount": "3 * ([40, 70, 100] + 0.1 * AP)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_center", "strength": "0.75", "duration": 1}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "has_raise_morale", "do": [
+      {"type": "buff", "stat": "MS", "to": "allies_in_area", "amount": "0.4", "duration": 8, "desc": "在区域内时生效，离开后还保留 2 秒"}
+    ]}
+   ],
+   "derived": {
+    "Magic Damage Per Cluster": "每波伤害 × 3 波，即 120/210/300 + 30% AP",
+    "Total Magic Damage": "8 秒 12 波 × 每波伤害，即 480/840/1200 + 120% AP",
+    "True Damage with Death's Daughter": "一组（3 波）的伤害量，改为真实伤害，即 120/210/300 + 30% AP",
+    "Total Mixed Damage with Death's Daughter": "12 波 + 死亡之女的 3 波 = 15 × 每波伤害",
+    "Total Magic Damage with Fire at Will": "18 波 × 每波伤害，即 720/1260/1800 + 180% AP",
+    "Maximum Mixed Total Damage with Fire at Will and Death's Daughter": "18 波 + 死亡之女的 3 波 = 21 × 每波伤害"
+   },
+   "assumptions": ["资料写的是 12 波、每 2 秒一组 3 波：这里把每波平均摊开，0.6667 秒一波（火力全开时 18 波、0.4444 秒一波），组内 3 波的实际间隔资料没给", "死亡之女在第一组炮弹之后落下，时间按施法 0.25 + 2 秒估计；中心范围大小资料没给", "鼓舞士气的移速写成覆盖整个 8 秒，离开区域后保留 2 秒", "减速在离开区域后还保留 0.25 秒", "两个 tick 事件靠 if 区分有没有火力全开，同一时间只有一个生效"]
+  }
+ }
+}

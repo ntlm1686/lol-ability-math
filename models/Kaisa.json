@@ -1,0 +1,129 @@
+{
+ "champion": "Kaisa",
+ "state": {
+  "plasma": {"kind": "stack", "on": "target", "max": 5, "duration": 4, "desc": "电浆层数，第 5 层时全部引爆"},
+  "supercharge": {"kind": "buff", "on": "self", "duration": 4, "desc": "E 蓄力完成后的攻速加成"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Second Skin", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(4, 24) + lerp_level(1, 6) * plasma + (0.12 + 0.03 * plasma) * AP"},
+      {"type": "state", "op": "add", "name": "plasma", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "plasma", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(0.15 + 0.06 * AP / 100) * t_missing_hp"},
+      {"type": "state", "op": "clear", "name": "plasma"}
+    ]},
+    {"when": "custom", "desc": "卡莎或附近友军对敌方英雄施加定身类控制或变形", "do": [
+      {"type": "state", "op": "add", "name": "plasma", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "从装备和成长获得的永久属性达到要求时进化对应技能（Q：100 攻击力；W：100 法术强度；E：100% 攻速）", "do": [
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "E", "R"], "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "4→24 和每层 1→6 随等级按 1–18 级线性插值，资料没给具体曲线",
+    "法强系数 12%→24% 按施加前层数 0–4 线性增长（每层 +3%）是我补的",
+    "W 施加电浆时的腐蚀伤害和层数写在 W 的事件里",
+    "进化时进入 2 秒施法，期间不能做别的是我补的；属性不再满足时失去进化未建模",
+    "已损生命值伤害对野怪上限 400 未建模"
+   ]
+  },
+  "Q": {
+   "name": "Icathian Rain", "kind": "active", "max_rank": 5,
+   "inputs": {"missiles_on_target": "打在同一目标上的飞弹数（共 6 枚，进化后 12 枚，平均分给附近敌人）"},
+   "cast": {"targeting": "auto", "range": 600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[55, 55, 55, 55, 55]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([40, 55, 70, 85, 100] + 0.55 * bAD + 0.2 * AP) * (1 + 0.25 * (missiles_on_target - 1))"}
+    ]}
+   ],
+   "derived": {
+    "Reduced Damage Per Missile": "同一非小兵目标第一枚之后的飞弹只造成 25% 伤害",
+    "Total Single-Target Damage": "6 枚全中一个目标 = 单枚 × (1 + 5 × 25%) = × 2.25",
+    "Total Evolved Single-Target Damage": "进化后 12 枚全中一个目标 = 单枚 × (1 + 11 × 25%) = × 3.75"
+   },
+   "assumptions": [
+    "每枚飞弹发出后 0.4 秒命中；所有飞弹打同一目标共需 1 秒发射完，这里合并在 0.4 秒一次结算",
+    "附近必须有敌人才能施放",
+    "生命值低于 35% 的小兵受到双倍伤害、小兵不受 25% 衰减，未建模",
+    "进化条件（100 攻击力）不是技能数值，只在被动里说明"
+   ]
+  },
+  "W": {
+   "name": "Void Seeker", "kind": "active", "max_rank": 5,
+   "inputs": {"w_evolved": "W 已进化（1/0）", "hit_champion": "命中的是敌方英雄（1/0）"},
+   "cast": {"targeting": "direction", "range": 3000, "width": 200, "speed": 1750, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[55, 60, 65, 70, 75]"}, "cooldown": "[20, 18.5, 17, 15.5, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "vision", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[30, 55, 80, 105, 130] + 1.3 * AD + 0.45 * AP"},
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "lerp_level(4, 24) + lerp_level(1, 6) * plasma + (0.12 + 0.03 * plasma) * AP"},
+      {"type": "state", "op": "add", "name": "plasma", "amount": "3 if w_evolved else 2"},
+      {"type": "status", "kind": "revealed", "to": "first_hit", "duration": 4}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "w_evolved and hit_champion", "do": [
+      {"type": "cooldown", "op": "reduce_pct", "ability": "W", "amount": "0.75"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 20/18.5/17/15.5/14，百科数据是 22/20/18/16/14",
+    "W 一次施加 2（进化 3）层电浆，只结算一次被动腐蚀伤害（按施加前层数），这是我的理解",
+    "命中时间只算施法前摇 0.4 秒，没算飞行时间；飞行途中短暂提供视野，时长资料没给"
+   ]
+  },
+  "E": {
+   "name": "Supercharge", "kind": "active", "max_rank": 5,
+   "inputs": {"as_effect": "按额外攻速得到的效果比例 0–1（决定移速加成和蓄力时间）", "e_evolved": "E 已进化（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 1.2,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[16, 14.5, 13, 11.5, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 1.2},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.55, 0.60, 0.65, 0.70, 0.75] * (1 + as_effect)", "duration": 1.2},
+      {"type": "lock", "what": ["attack"], "duration": 1.2}
+    ]},
+    {"when": "cast", "if": "e_evolved", "do": [
+      {"type": "status", "kind": "stealth", "to": "self", "duration": 0.5}
+    ]},
+    {"when": "after", "t": 1.2, "do": [
+      {"type": "state", "op": "set", "name": "supercharge"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.40, 0.50, 0.60, 0.70, 0.80]", "duration": 4},
+      {"type": "special", "desc": "持续期间普攻前摇缩短 6.44%，普攻弹道速度提高"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "cooldown", "op": "reduce", "ability": "E", "amount": "0.5"}
+    ]}
+   ],
+   "derived": {"Maximum Movement Speed": "额外攻速使效果 +100% 时 = 最低移速加成 × 2"},
+   "assumptions": [
+    "蓄力时间随额外攻速从 1.2 秒缩短到 0.6 秒，这里取 1.2 秒；移速加成的 0%→100% 增幅曲线资料没给，用输入 as_effect 表示",
+    "蓄力期间可以移动但攻击指令变成移动指令，用 lock attack 表示",
+    "冷却缩短 0.5 秒是在普攻出手时（on-attack）触发，这里挂在 attack_hit 上",
+    "进化后的隐身是“不可见”，用 stealth 表示"
+   ]
+  },
+  "R": {
+   "name": "Killer Instinct", "kind": "active", "max_rank": 3,
+   "inputs": {"plasma_recent": "范围内有最近 4 秒内受过电浆影响的可见敌方英雄（1/0）"},
+   "cast": {"targeting": "location", "range": 2000, "radius": 525, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 100, 70]"},
+   "events": [
+    {"when": "cast", "if": "plasma_recent", "do": [
+      {"type": "shield", "to": "self", "amount": "[70, 90, 110] + [0.90, 1.35, 1.80] * AD + 1.2 * AP", "duration": 2},
+      {"type": "move", "kind": "dash", "who": "self", "to": "location within 525 of marked enemy champion"},
+      {"type": "attack_reset"}
+    ]}
+   ],
+   "assumptions": [
+    "冷却用当前版本的 130/100/70，百科数据是 120/90/60",
+    "资料给的射程是 2000 / 2250 / 2500 / 2750 / 3000 五个值而技能只有 3 级，对应关系不明，这里写 2000",
+    "护盾持续 2 秒，冲刺结束时刷新持续时间；冲刺时长资料没给"
+   ]
+  }
+ }
+}

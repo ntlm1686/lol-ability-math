@@ -1,0 +1,172 @@
+{
+ "champion": "Pantheon",
+ "state": {
+  "mortal_will": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "凡人意志层数；满 5 层时下一个基础技能消耗全部层数获得强化"},
+  "q_charge": {"kind": "timer", "on": "self", "duration": 4, "desc": "Q 的蓄力"},
+  "w_empowered": {"kind": "flag", "on": "self", "duration": 4, "desc": "强化 W 之后的三连击普攻"},
+  "aegis": {"kind": "timer", "on": "self", "duration": 1.5, "desc": "E 举盾的引导"},
+  "e_empowered": {"kind": "flag", "on": "self", "duration": null, "desc": "这次 E 是凡人意志强化的"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Mortal Will", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "mortal_will", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "游戏开始、回城引导完成、复活", "do": [
+      {"type": "state", "op": "set", "name": "mortal_will", "amount": "5"}
+    ]}
+   ],
+   "assumptions": ["“施放技能时获得一层”写在每个技能自己的 cast 事件里",
+                   "消耗层数的那次强化施放本身不再获得层数，资料没有明说"]
+  },
+  "Q": {
+   "name": "Comet Spear", "kind": "charged", "max_rank": 5,
+   "inputs": {"charge_time": "松手前蓄力了多少秒"},
+   "cast": {"targeting": "direction", "width": 120, "speed": 2700, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[25, 25, 25, 25, 25]"}, "cooldown": "[11, 10.25, 9.5, 8.75, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "mortal_will", "amount": "1"},
+      {"type": "state", "op": "set", "name": "q_charge"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "-0.1", "duration": 4, "desc": "蓄力期间自身减速，松手即结束"}
+    ]},
+    {"when": "recast", "t": 0.2, "if": "q_charge and charge_time < 0.35", "desc": "0.35 秒内松手：近身突刺，对所有命中的敌人伤害不衰减", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit",
+       "amount": "(([155, 230, 305, 380, 455] + 2.3 * bAD) if t_hp_pct < 0.2 else ([70, 100, 130, 160, 190] + 1.15 * bAD)) + ((lerp_level(20, 240) + 1.15 * bAD) if mortal_will >= 5 else 0)"},
+      {"type": "cooldown", "op": "reduce_pct", "ability": "Q", "amount": "0.6"}
+    ]},
+    {"when": "recast", "t": 0.2, "if": "q_charge and charge_time >= 0.35", "desc": "蓄力 0.35 秒以上松手：投出长矛", "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_hit",
+       "amount": "(([155, 230, 305, 380, 455] + 2.3 * bAD + 1.0 * AP) if t_hp_pct < 0.2 else ([70, 100, 130, 160, 190] + 1.15 * bAD + 0.5 * AP)) + ((lerp_level(20, 240) + 1.15 * bAD) if mortal_will >= 5 else 0)"},
+      {"type": "damage", "dtype": "physical", "to": "others_hit",
+       "amount": "0.5 * ((([155, 230, 305, 380, 455] + 2.3 * bAD + 1.0 * AP) if t_hp_pct < 0.2 else ([70, 100, 130, 160, 190] + 1.15 * bAD + 0.5 * AP)) + ((lerp_level(20, 240) + 1.15 * bAD) if mortal_will >= 5 else 0))"}
+    ]},
+    {"when": "recast", "if": "q_charge and mortal_will >= 5", "do": [
+      {"type": "state", "op": "clear", "name": "mortal_will"}
+    ]},
+    {"when": "recast", "if": "q_charge", "do": [
+      {"type": "state", "op": "clear", "name": "q_charge"}
+    ]},
+    {"when": "expire", "state": "q_charge", "desc": "蓄满 4 秒没有松手，或蓄力被打断：技能取消，进入完整冷却", "do": [
+      {"type": "resource", "op": "refund", "resource": "mana", "amount": "0.5 * 25"}
+    ]}
+   ],
+   "derived": {"Hurl Secondary Physical Damage": "投矛伤害 × 50%（第一个之后的敌人）",
+               "Increased Hurl Secondary Damage": "对 20% 生命以下目标的投矛伤害 × 50%"},
+   "assumptions": ["蓄力 0.35 秒后射程开始增加，但射程数值资料没给",
+                   "凡人意志的额外伤害 20→240 随等级按 1–18 级线性插值；它吃“第二个目标起 50%”的衰减，但不吃对低血量目标的增伤——后一点资料没明说",
+                   "对野怪总伤害 90%、对小兵 70%，未建模",
+                   "宽度 120 / 110 没说明哪个对应突刺、哪个对应投矛，取 120",
+                   "松手后还有 0.2 秒施法时间，没算长矛飞行时间"]
+  },
+  "W": {
+   "name": "Shield Vault", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[55, 55, 55, 55, 55]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "cast", "if": "mortal_will >= 5", "do": [
+      {"type": "state", "op": "set", "name": "w_empowered"},
+      {"type": "state", "op": "clear", "name": "mortal_will"},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "cast", "if": "not w_empowered", "do": [
+      {"type": "state", "op": "add", "name": "mortal_will", "amount": "1"}
+    ]},
+    {"when": "hit", "desc": "跳到目标身前；到达时目标仍在 800 范围内才生效", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "front of target"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([0.06, 0.065, 0.07, 0.075, 0.08] + 0.015 * AP / 100 + 0.004 * bHP / 100) * t_max_hp"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1}
+    ]},
+    {"when": "attack_hit", "if": "w_empowered", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "3 * lerp_level(0.40, 0.55) * AD", "replaces_attack": true, "desc": "短时间内连打 3 下，每下都吃暴击并附带攻击特效"},
+      {"type": "state", "op": "clear", "name": "w_empowered"}
+    ]}
+   ],
+   "assumptions": ["跳跃耗时资料没给，所以 hit 事件没有写延迟",
+                   "三连击整体替换这次普攻的伤害（replaces_attack）；每下 40%→55% AD 随等级按 1–18 级线性插值，合计 120%→165% AD",
+                   "对小兵和野怪最低 60、最高 200 伤害，未建模",
+                   "跳跃结束后会自动尝试普攻目标，未建模"]
+  },
+  "E": {
+   "name": "Aegis Assault", "kind": "channel", "max_rank": 5,
+   "cast": {"targeting": "direction", "radius": 525, "angle": 60, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[80, 80, 80, 80, 80]"}, "cooldown": "[22, 21, 20, 19, 18]"},
+   "events": [
+    {"when": "cast", "if": "mortal_will >= 5", "do": [
+      {"type": "state", "op": "set", "name": "e_empowered"},
+      {"type": "state", "op": "clear", "name": "mortal_will"}
+    ]},
+    {"when": "cast", "if": "not e_empowered", "do": [
+      {"type": "state", "op": "add", "name": "mortal_will", "amount": "1"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "aegis"},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 1.5, "desc": "只对来自举盾方向的敌方非防御塔伤害无敌"},
+      {"type": "lock", "what": ["attack", "Q", "W", "R"], "duration": 1.5}
+    ]},
+    {"when": "tick", "state": "aegis", "every": 0.125, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "0.083 * AD"}
+    ]},
+    {"when": "recast", "t": 0.25, "if": "aegis", "window": [0.3, 1.5], "desc": "手动盾击；1.5 秒引导结束时也会自动触发", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "[55, 105, 155, 205, 255] + 1.5 * bAD"},
+      {"type": "state", "op": "clear", "name": "aegis"}
+    ]},
+    {"when": "recast", "if": "e_empowered", "window": [0.3, 1.5], "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "lerp_level(5, 30) + 0.025 * bHP", "duration": 4},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "lerp_level(5, 30) + 0.025 * bHP", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.6", "duration": 1.5},
+      {"type": "state", "op": "clear", "name": "e_empowered"}
+    ]}
+   ],
+   "assumptions": ["每 0.125 秒 8.3% AD，1.5 秒共 12 下，合计约 100% AD；对小兵减半，未建模",
+                   "盾击有 0.25 秒施法时间，期间仍然保持无敌",
+                   "引导不会被控制打断，未单独建模",
+                   "5→30 的双抗随等级按 1–18 级线性插值"]
+  },
+  "R": {
+   "name": "Grand Starfall", "kind": "active", "max_rank": 3,
+   "inputs": {"q_rank": "Q 的等级（1–5）", "edge_frac": "目标在冲击波范围里的位置：0 = 中心，1 = 边缘"},
+   "cast": {"targeting": "location", "range": 5500, "radius": 450, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[180, 165, 150]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor_pen_pct", "to": "self", "amount": "[0.10, 0.20, 0.30]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "add", "name": "mortal_will", "amount": "1"},
+      {"type": "lock", "what": ["attack", "move", "Q", "W", "E"], "duration": 2}
+    ]},
+    {"when": "custom", "desc": "第一段 2 秒引导被取消", "do": [
+      {"type": "cooldown", "op": "set", "ability": "R", "amount": "30"}
+    ]},
+    {"when": "after", "t": 2, "desc": "跃入空中并消失，开始第二段 2.25 秒引导", "do": [
+      {"type": "status", "kind": "vanished", "to": "self", "duration": 2.25},
+      {"type": "status", "kind": "cc_immune", "to": "self", "duration": 2.25}
+    ]},
+    {"when": "after", "t": 2.5, "do": [
+      {"type": "vision", "duration": 1.75}
+    ]},
+    {"when": "hit", "t": 3.0, "desc": "第二段引导 0.8 秒时掷出长矛，0.2 秒后落地", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_near_spear", "amount": "40 + 37.5 * (q_rank - 1) + 1.15 * bAD + 0.5 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_near_spear", "strength": "0.5", "duration": 2}
+    ]},
+    {"when": "hit", "t": 4.25, "desc": "3.55 秒时砸落，冲击波在 0.7 秒内扫向目标位置", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "([300, 500, 700] + 1.0 * AP) * (1 - 0.5 * edge_frac)"}
+    ]},
+    {"when": "after", "t": 4.25, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location"},
+      {"type": "state", "op": "set", "name": "mortal_will", "amount": "5"}
+    ]}
+   ],
+   "derived": {"Reduced Damage": "魔法伤害 × 50%（处于范围边缘的敌人），即 150/250/350 + 50% AP"},
+   "assumptions": ["时间轴从第一段引导开始算起，没有加 0.1 秒施法时间",
+                   "长矛伤害 40→190 取决于 Q 的等级，假设每级 +37.5 线性增长；Q 未学时的数值资料没给",
+                   "冲击波在 3.55–4.25 秒之间扫过，这里统一在 4.25 秒结算；边缘减伤按位置线性变化，最多 50%",
+                   "视野从第二段引导 0.5 秒开始，持续到落地是我补的",
+                   "射程 5500、半径 450 取自数据；另外的 1350 + 450 / 125 没说明含义（可能是冲击波长度和长矛范围）",
+                   "空中“消失”期间有最低 1 点生命的保护（资料备注），未建模"]
+  }
+ }
+}

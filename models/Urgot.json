@@ -1,0 +1,156 @@
+{
+ "champion": "Urgot",
+ "state": {
+  "leg_cd": {"kind": "timer", "on": "self", "duration": null, "desc": "刚开过火的那条腿的霰弹枪冷却（六条腿各自独立计时，资料没给时长）"},
+  "purge_mark": {"kind": "mark", "on": "target", "duration": 5, "desc": "W 被动：其他技能命中的敌方英雄被标记，同一时间只能标记一人，W 优先射击他"},
+  "purging": {"kind": "buff", "on": "self", "duration": 4, "desc": "W 机枪扫射状态（满级后无限持续）"},
+  "leash": {"kind": "mark", "on": "target", "duration": 4, "desc": "R 钻头钉住目标的锁链"},
+  "mercy_channel": {"kind": "timer", "on": "self", "duration": 1.5, "desc": "R 再次施放后锁链勾住目标、把目标拖回的引导"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Echoing Flames", "kind": "passive",
+   "inputs": {"leg_ready": "普攻目标所在方向的那条腿的霰弹枪是否就绪（1/0）"},
+   "events": [
+    {"when": "attack_hit", "if": "leg_ready", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "lerp_level(0.40, 1.00) * AD + lerp_level(0.02, 0.06) * t_max_hp", "radius": 700, "angle": 60},
+      {"type": "state", "op": "set", "name": "leg_cd"}
+    ]}
+   ],
+   "assumptions": [
+    "40%→100% AD 和 2%→6% 最大生命值随等级的变化按 1–18 级线性插值，资料没给具体曲线",
+    "每条腿的冷却时长资料没有给，leg_cd 的 duration 留空；六条腿各自独立，用输入 leg_ready 表示目标方向的那条腿是否可用",
+    "对野怪的伤害上限 100→360 未建模",
+    "不吃生命偷取、法术吸血按 33% 生效等交互未建模"
+   ]
+  },
+  "Q": {
+   "name": "Corrosive Charge", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 800, "radius": 210, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["W_fire"], "duration": 0.3}
+    ]},
+    {"when": "hit", "t": 0.55, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[25, 70, 115, 160, 205] + 0.7 * AD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.45, 0.50, 0.55, 0.60, 0.65]", "duration": 1.25},
+      {"type": "state", "op": "set", "name": "purge_mark"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间 = 施法前摇 0.25 秒 + 落地后 0.3 秒引爆，弹体飞行时间资料没给，未计入",
+    "标记（purge_mark）只对命中的敌方英雄生效，同一时间只保留一个"
+   ]
+  },
+  "W": {
+   "name": "Purge", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "auto", "radius": 490, "speed": 2500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 30, 20, 10, 0]"}, "cooldown": "[12, 9, 6, 3, 0]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "purging"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "buff", "stat": "slow_resist", "to": "self", "amount": "0.4", "duration": 4},
+      {"type": "buff", "stat": "b_MS", "to": "self", "amount": "-125", "duration": 4}
+    ]},
+    {"when": "cast", "if": "rank >= 5", "do": [
+      {"type": "special", "desc": "满级时 W 变为开关技能，扫射无限持续，直到再次施放才结束"}
+    ]},
+    {"when": "tick", "state": "purging", "every": 0.3333, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "12 + [0.20, 0.235, 0.27, 0.305, 0.34] * AD"},
+      {"type": "special", "desc": "每发子弹附带攻击特效（特效伤害只有 50%）并触发“攻击时”效果，不能暴击"}
+    ]},
+    {"when": "tick", "state": "purging", "every": 0.3333, "if": "purge_mark", "do": [
+      {"type": "state", "op": "set", "name": "purge_mark"}
+    ]},
+    {"when": "recast", "if": "purging", "window": [0.5, 4], "do": [
+      {"type": "state", "op": "clear", "name": "purging"}
+    ]}
+   ],
+   "assumptions": [
+    "固定 3.0 攻速按每 1/3 秒一发建模",
+    "自动射击最近的敌人，优先射被标记的英雄，并且每发刷新标记；模型里用 target 代表被射击者",
+    "幽灵（穿人）只对小兵和非史诗野怪有效",
+    "对小兵和野怪每发至少 50 伤害未建模；不能普攻时停止射击、Q/E 期间短暂停火（写在 Q/E 的 lock 里）",
+    "满级冷却和耗蓝为 0 是当前版本数据本身（此时为开关技能）"
+   ]
+  },
+  "E": {
+   "name": "Disdain", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "range": 450, "speed": "1200 + MS", "cast_time": 0.45,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90, 100]"}, "cooldown": "[16, 15.5, 15, 14.5, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "self", "amount": "[55, 75, 95, 115, 135] + 1.35 * bAD + 0.135 * bHP", "duration": 4},
+      {"type": "lock", "what": ["W_fire"], "duration": 1.25}
+    ]},
+    {"when": "after", "t": 0.45, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 450, "speed": "1200 + MS"}
+    ]},
+    {"when": "hit", "t": 0.45, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[90, 120, 150, 180, 210] + 1.0 * bAD"},
+      {"type": "move", "kind": "knockback", "who": "non_champions_hit", "to": "aside"},
+      {"type": "cc", "kind": "stun", "to": "non_champions_hit", "duration": 1},
+      {"type": "cc", "kind": "stun", "to": "first_champion_hit", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "purge_mark"}
+    ]},
+    {"when": "hit", "t": 0.7, "do": [
+      {"type": "move", "kind": "knockback", "who": "first_champion_hit", "to": "100 units behind self", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "指示器长度 475，实际冲刺 450，这里取 450",
+    "命中时间只算了 0.45 秒前摇，没算冲刺路上的时间；把英雄甩到身后发生在撞到英雄 0.25 秒之后，这里写成 0.45 + 0.25",
+    "撞到第一个敌方英雄即停下；不能穿墙，也不会把目标甩过墙",
+    "冲刺途中可以施放 W"
+   ]
+  },
+  "R": {
+   "name": "Fear Beyond Death", "kind": "active", "max_rank": 3,
+   "inputs": {"would_kill": "钻头伤害会直接击杀目标，或持续期间目标被打到 25% 以下且之前已按过再次施放（1/0）"},
+   "cast": {"targeting": "direction", "range": 2500, "width": 160, "speed": 3200, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[100, 85, 70]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "physical", "to": "first_champion_hit", "amount": "[100, 225, 350] + 0.5 * bAD"},
+      {"type": "state", "op": "set", "name": "leash"},
+      {"type": "cc", "kind": "slow", "to": "first_champion_hit", "strength": "0.75 * (1 - t_hp_pct)", "duration": 4},
+      {"type": "status", "kind": "revealed", "to": "first_champion_hit", "duration": 4},
+      {"type": "state", "op": "set", "name": "purge_mark"}
+    ]},
+    {"when": "recast", "if": "leash and t_hp_pct < 0.25", "do": [
+      {"type": "state", "op": "set", "name": "mercy_channel"},
+      {"type": "state", "op": "clear", "name": "leash"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": "up to 1000 (only if target is near self)"},
+      {"type": "move", "kind": "pull", "who": "target", "to": "self", "duration": 1.5},
+      {"type": "cc", "kind": "suppress", "to": "target", "duration": 1.5},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 1.5},
+      {"type": "status", "kind": "untargetable", "to": "target", "duration": 1.5},
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": 1.5},
+      {"type": "lock", "what": ["move", "attack", "abilities"], "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "leash", "if": "t_hp_pct < 0.25", "do": [
+      {"type": "special", "desc": "锁链持续时间结束时目标仍在 25% 以下：自动进行再次施放（效果同 recast 事件）"}
+    ]},
+    {"when": "hit", "t": 0.5, "if": "would_kill", "do": [
+      {"type": "special", "desc": "钻头伤害足以击杀，或已预先按过再次施放而目标随后跌到 25% 以下：自动进行再次施放（效果同 recast 事件）"}
+    ]},
+    {"when": "expire", "state": "mercy_channel", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "t_cur_hp", "no_proc": true}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cc", "kind": "fear", "to": "nearby_enemies", "duration": 1.5, "radius": 600},
+      {"type": "cc", "kind": "slow", "to": "nearby_enemies", "strength": "0.75", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "减速 0%→75% 取决于目标已损失生命值，按损失比例线性计算",
+    "命中时间只算了 0.5 秒前摇，没算钻头飞行时间；再次施放后锁链飞到目标身上的时间资料没给，引导 1.5 秒从 recast 起算",
+    "处决写成等于目标当前生命值的真实伤害（资料说是 raw damage），被拖回期间目标不可被选取、不受其他来源伤害",
+    "恐惧范围取资料里的 600 半径；只有处决成功才触发，用 kill 事件表示",
+    "引导不会被控制打断，写成 unstoppable；被禁止施法的控制中也能再次施放；锁链期间厄加特自身也会暴露，未建模"
+   ]
+  }
+ }
+}

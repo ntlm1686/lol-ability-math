@@ -1,0 +1,109 @@
+{
+ "champion": "Lux",
+ "state": {
+  "illumination": {"kind": "mark", "on": "target", "duration": 6, "desc": "被动的光芒印记，再次命中刷新"},
+  "barrier": {"kind": "stack", "on": "target", "max": 2, "duration": 2.5, "desc": "W 护盾的叠加次数（最多 2 次）"},
+  "singularity": {"kind": "entity", "duration": 5, "desc": "E 停留在目标位置的光球"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Illumination", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "illumination", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(30, 200) + 0.3 * AP"},
+      {"type": "state", "op": "clear", "name": "illumination"}
+    ]},
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "set", "name": "illumination"}
+    ]}
+   ],
+   "assumptions": ["30–200 按等级 1–18 线性插值，资料没给曲线",
+                   "R 终极闪光引爆印记的伤害写在 R 的事件里",
+                   "印记即将过期时开始普攻前摇会把持续时间刷新到 0.25 秒、施放 R 会把快过期的印记刷新到 1.25 秒（备注），未建模"]
+  },
+  "Q": {
+   "name": "Light Binding", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 140, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 50, 50, 50, 50]"}, "cooldown": "[10, 10, 10, 10, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "max_targets": 2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[80, 120, 160, 200, 240] + 0.65 * AP"},
+      {"type": "cc", "kind": "root", "to": "enemies_hit", "duration": 2}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 10 秒（各级相同），百科写的是 11/10.5/10/9.5/9",
+                   "只打最先碰到的 2 个敌人（事件上的 max_targets=2）；射程资料没给；命中时间只算了 0.25 秒前摇，没算飞行时间"]
+  },
+  "W": {
+   "name": "Prismatic Barrier", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 220, "speed": 2400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "desc": "法杖掷出：拉克丝自己和去程经过的友方英雄", "do": [
+      {"type": "shield", "to": "self", "amount": "[40, 55, 70, 85, 100] + 0.4 * AP", "duration": 2.5},
+      {"type": "shield", "to": "allies_hit", "amount": "[40, 55, 70, 85, 100] + 0.4 * AP", "duration": 2.5},
+      {"type": "state", "op": "add", "name": "barrier", "amount": "1"}
+    ]},
+    {"when": "hit", "desc": "法杖到达最大距离后返回：回程经过的友方英雄，以及接回法杖时的拉克丝自己", "do": [
+      {"type": "shield", "to": "allies_hit", "amount": "[40, 55, 70, 85, 100] + 0.4 * AP", "duration": 2.5},
+      {"type": "shield", "to": "self", "amount": "[40, 55, 70, 85, 100] + 0.4 * AP", "duration": 2.5},
+      {"type": "state", "op": "add", "name": "barrier", "amount": "1"}
+    ]}
+   ],
+   "derived": {"Maximum Shield": "去程和回程各一层护盾叠加：40×2=80 … 100×2=200，40%×2=80% AP"},
+   "assumptions": ["冷却用当前版本的 12/11.5/11/10.5/10，百科写的是 14/13/12/11/10",
+                   "第二层护盾与第一层叠加并刷新 2.5 秒持续时间；最多叠 2 层",
+                   "射程资料没给，所以回程的时间没有写 t；拉克丝在法杖返回前死亡则法杖不返回，未建模"]
+  },
+  "E": {
+   "name": "Lucent Singularity", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 1100, "radius": 310, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100, 110]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "spawn", "entity": "singularity", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "singularity"},
+      {"type": "vision", "duration": 5}
+    ]},
+    {"when": "tick", "state": "singularity", "every": 0.25, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.25, 0.30, 0.35, 0.40, 0.45]", "duration": 1}
+    ]},
+    {"when": "recast", "if": "singularity", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[65, 115, 165, 215, 265] + 0.8 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.25, 0.30, 0.35, 0.40, 0.45]", "duration": 1},
+      {"type": "state", "op": "clear", "name": "singularity"}
+    ]},
+    {"when": "expire", "state": "singularity", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[65, 115, 165, 215, 265] + 0.8 * AP"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.25, 0.30, 0.35, 0.40, 0.45]", "duration": 1}
+    ]}
+   ],
+   "assumptions": ["光球到达时间只算了 0.25 秒前摇，没算飞行时间（速度 1200）；飞行中就再次施放的话，会在到达时引爆",
+                   "区域内的减速是光环，离开后残留 1 秒；这里写成每 0.25 秒刷新一次 1 秒的减速，刷新间隔是我补的",
+                   "5 秒后自动引爆（expire 事件）；资料给了两个半径 310 / 650，310 取作效果范围，650 没有说明（可能是视野范围）"]
+  },
+  "R": {
+   "name": "Final Spark", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "width": 200, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[60, 50, 40]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "W"], "duration": 1},
+      {"type": "vision", "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 1, "if": "illumination", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "lerp_level(30, 200) + 0.3 * AP"},
+      {"type": "state", "op": "clear", "name": "illumination"}
+    ]},
+    {"when": "hit", "t": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[300, 400, 500] + 1.2 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 1.5},
+      {"type": "state", "op": "set", "name": "illumination"}
+    ]}
+   ],
+   "assumptions": ["R 先引爆目标身上已有的被动印记（伤害与被动相同），随后作为技能命中再施加新的印记；资料只写“终极闪光会消耗印记”，重新施加是按“技能命中施加印记”的被动规则推出的",
+                   "射程资料没给；1 秒前摇期间不能移动、普攻、施放 Q 和 W（E 只能引爆），取自资料备注",
+                   "视野在前摇期间和之后 0.5 秒提供，合计写 1.5 秒；法术护盾会阻止 R 消耗印记，未建模"]
+  }
+ }
+}

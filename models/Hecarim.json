@@ -1,0 +1,134 @@
+{
+ "champion": "Hecarim",
+ "state": {
+  "rampage": {"kind": "stack", "on": "self", "max": 3, "duration": 8, "desc": "Q 命中敌人获得的层数，每层提高 Q 伤害并减少 Q 基础冷却"},
+  "dread": {"kind": "buff", "on": "self", "duration": 4, "desc": "W 激活期间"},
+  "dread_capped_heal": {"kind": "accumulator", "on": "self", "desc": "本次 W 期间从小兵和野怪身上已获得的治疗量（有上限）"},
+  "charge": {"kind": "buff", "on": "self", "duration": 4, "desc": "E 激活期间：幽灵、加速，下一次普攻变为冲撞"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Warpath", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "lerp_level(0.12, 0.24) * b_MS"}
+    ]}
+   ],
+   "assumptions": ["12%→24% 随等级的变化按 1–18 级线性插值，资料没给具体曲线", "b_MS 指额外移动速度；资料说每 0.25 秒刷新一次换算，这里当作实时"]
+  },
+  "Q": {
+   "name": "Rampage", "kind": "active", "max_rank": 5,
+   "inputs": {"hit_enemy": "这次 Q 是否打中了敌人"},
+   "cast": {"targeting": "self_area", "radius": 375, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[28, 26, 24, 22, 20]"}, "cooldown": "[4, 4, 4, 4, 4] - 0.75 * rampage"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "([60, 85, 110, 135, 160] + 0.9 * bAD) * (1 + rampage * (0.03 + 0.04 * bAD / 100))"}
+    ]},
+    {"when": "hit", "t": 0, "if": "hit_enemy", "do": [
+      {"type": "state", "op": "add", "name": "rampage", "amount": "1"}
+    ]}
+   ],
+   "derived": {"Minion damage": "对小兵为 60%：基础伤害 × 0.6，即 36/51/66/81/96 + 54% 额外AD"},
+   "assumptions": [
+    "冷却写成基础 4 秒减去每层 0.75 秒（满 3 层减 2.25 秒）；减的是基础冷却，之后再受技能急速影响",
+    "层数持续时间结束后每 1 秒掉一层，这里的状态是到时全部清除，逐层衰减未建模",
+    "对小兵 60% 伤害未写入事件"
+   ]
+  },
+  "W": {
+   "name": "Spirit of Dread", "kind": "active", "max_rank": 5,
+   "inputs": {"post_dmg": "这次对区域内敌人造成的伤害（减免后）", "ally_post_dmg": "友军对区域内敌人造成的一次伤害（减免后）", "target_is_champion": "受伤的敌人是否为英雄"},
+   "cast": {"targeting": "self_area", "radius": 525, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[14, 14, 14, 14, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "dread"},
+      {"type": "state", "op": "set", "name": "dread_capped_heal", "amount": "0"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[5, 10, 15, 20, 25]", "duration": 4},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[5, 10, 15, 20, 25]", "duration": 4},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 30, 40, 50, 60] + 0.2 * AP"}
+    ]},
+    {"when": "tick", "state": "dread", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 30, 40, 50, 60] + 0.2 * AP"}
+    ]},
+    {"when": "damage_dealt", "if": "dread and target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "0.25 * post_dmg"}
+    ]},
+    {"when": "damage_dealt", "if": "dread and not target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "min(0.25 * post_dmg, [120, 150, 180, 210, 240] - dread_capped_heal)"},
+      {"type": "state", "op": "accumulate", "name": "dread_capped_heal", "amount": "min(0.25 * post_dmg, [120, 150, 180, 210, 240] - dread_capped_heal)"}
+    ]},
+    {"when": "custom", "desc": "W 期间友军对区域内的敌方英雄造成伤害", "if": "dread", "do": [
+      {"type": "heal", "to": "self", "amount": "0.125 * ally_post_dmg"}
+    ]}
+   ],
+   "derived": {"Total Magic Damage": "共 5 跳（施放时 1 跳 + 之后每秒 1 跳，共 4 秒）× 每跳伤害，即 100/150/200/250/300 + 100% AP"},
+   "assumptions": [
+    "资料写每秒一跳、持续 4 秒、总伤害是 5 跳的量，所以按施放瞬间先打 1 跳处理",
+    "治疗只算对区域内敌人造成的伤害，这里的 damage_dealt 没有区分敌人是否在区域内",
+    "对小兵和野怪的治疗上限是整次 W 合计，用累加器 dread_capped_heal 表示；友军伤害对小兵野怪的治疗也计入同一上限，未写入事件",
+    "词表里没有“友军造成伤害”这个触发，用了 custom"
+   ]
+  },
+  "E": {
+   "name": "Devastating Charge", "kind": "active", "max_rank": 5,
+   "inputs": {"time_ratio": "E 已激活时间的比例（0–1），移速随之从 25% 升到 65%", "dist_ratio": "E 期间已移动距离的比例（0–1），决定射程、击退距离和伤害", "target_nearby": "冲刺过程中目标是否仍在附近", "is_crit": "这次冲撞是否暴击（1/0）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[20, 19, 18, 17, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "charge"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.25 + (0.65 - 0.25) * time_ratio", "duration": 4},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "50 + (250 - 50) * dist_ratio", "duration": 4},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "attack_hit", "if": "charge", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 1}
+    ]},
+    {"when": "attack_hit", "if": "charge and target_nearby", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([30, 45, 60, 75, 90] + 0.5 * bAD) * (1 + 1.0 * dist_ratio) + (0.75 * AD if is_crit else 0)"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": "150 + (350 - 150) * dist_ratio"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.25},
+      {"type": "state", "op": "clear", "name": "charge"}
+    ]}
+   ],
+   "derived": {"Maximum Physical Damage": "移动距离拉满时伤害 +100%，即最小伤害 × 2 = 60/90/120/150/180 + 100% 额外AD"},
+   "assumptions": [
+    "移速随激活时间、射程/击退/伤害随移动距离的变化都按线性处理，达到上限所需的时间和距离资料没给，所以用 0–1 的比例做输入",
+    "移速加成是“总移速的百分比”",
+    "暴击额外伤害资料写 (75% + 40%) AD，这里只写了基础的 75% AD，40% 那部分（来自额外暴击伤害）未建模",
+    "资料没说冲撞伤害是替代普攻伤害还是额外伤害，这里只写了冲撞本身的伤害",
+    "清除 charge 状态代表幽灵和加速提前结束；R 期间 E 的持续时间暂停，未建模",
+    "冲刺期间可以施放其他技能，未建模"
+   ]
+  },
+  "R": {
+   "name": "Onslaught of Shadows", "kind": "active", "max_rank": 3,
+   "inputs": {"dist_ratio": "冲刺距离的比例（0–1），恐惧时间随之从 0.75 秒到 1.5 秒", "closeness": "落地时敌人离赫卡里姆的接近程度比例（0–1），减速随之从 0% 到 99%"},
+   "cast": {"targeting": "location", "range": 1000, "radius": 315, "speed": 1100, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 120, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "speed": 1100},
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": null, "desc": "冲刺期间免疫位移"}
+    ]},
+    {"when": "hit", "t": 0, "desc": "5 个幽灵骑士沿途冲过敌人（骑士固定前进 1510 距离，与赫卡里姆的冲刺无关）", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[150, 250, 350] + 1.0 * AP"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": 2.5}
+    ]},
+    {"when": "custom", "desc": "赫卡里姆冲刺到达目标位置时", "do": [
+      {"type": "cc", "kind": "fear", "to": "enemies_in_area", "duration": "0.75 + (1.5 - 0.75) * dist_ratio"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.99 * closeness", "duration": "0.75 + (1.5 - 0.75) * dist_ratio"}
+    ]}
+   ],
+   "assumptions": [
+    "骑士命中时间和赫卡里姆到达时间取决于距离（速度 1100），这里没有给具体秒数；到达用了 custom 触发",
+    "恐惧时间随冲刺距离、减速随与赫卡里姆的距离的变化按线性处理；减速哪一端是 99% 资料没明说，这里假设越近越强，减速持续时间假设与恐惧相同",
+    "资料给了两个射程 300/1000，这里取 1000 为最大施放距离"
+   ]
+  }
+ }
+}

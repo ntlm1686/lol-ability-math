@@ -1,0 +1,113 @@
+{
+ "champion": "Lulu",
+ "state": {
+  "pix_enemy": {"kind": "entity", "on": "target", "duration": 4, "desc": "E 把皮克斯送到敌人身上"},
+  "pix_ally": {"kind": "entity", "on": "target", "duration": 6.25, "desc": "E 把皮克斯送到友军身上（随其普攻发射被动的弹幕）"},
+  "whimsy_disable": {"kind": "timer", "on": "target", "duration": null, "desc": "W 对敌：变形 + 缴械的计时，值 = 持续秒数（随技能等级）"},
+  "whimsy_haste": {"kind": "timer", "on": "target", "duration": null, "desc": "W 对友：攻速 + 移速的计时，值 = 持续秒数（随技能等级）"},
+  "wild_growth": {"kind": "buff", "on": "target", "duration": 7, "desc": "R 的变大状态"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Pix, Faerie Companion", "kind": "passive", "mimicked_by": ["pix_ally"],
+   "inputs": {"bolts_hit": "皮克斯的 3 发弹幕里打中目标的发数（0–3，会被路径上的其他敌人挡住）"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "min(bolts_hit, 3) * (lerp_level(5, 39) + 0.05 * AP)"}
+    ]}
+   ],
+   "assumptions": ["每发 5–39 按等级 1–18 线性插值；资料给的三发合计 15–117 + 15% AP 就是单发 ×3",
+                   "弹幕在普攻出手时（on-attack）发射，这里挂在 attack_hit 上；弹道宽 60，打第一个碰到的敌人",
+                   "E 把皮克斯送给友军后，改为跟随该友军的普攻发射（用 mimicked_by 表示）；皮克斯离璐璐太远会自动回来、目标死亡时不发射、对建筑和守卫不触发，未建模"]
+  },
+  "Q": {
+   "name": "Glitterlance", "kind": "active", "max_rank": 5,
+   "inputs": {"bolts_hit": "璐璐和皮克斯的两发闪耀长枪里打中同一目标的发数（1–2）", "target_is_minion": "目标是小兵（1/0）"},
+   "cast": {"targeting": "direction", "width": 120, "speed": 1450, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[50, 55, 60, 65, 70]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "([60, 95, 130, 165, 200] + 0.5 * AP) * (0.7 if target_is_minion else 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.8", "duration": 2, "decay": true}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "bolts_hit >= 2", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "0.5 * ([60, 95, 130, 165, 200] + 0.5 * AP) * (0.7 if target_is_minion else 1)"}
+    ]}
+   ],
+   "derived": {"Minion Damage": "对小兵 70%：60×0.7=42 … 200×0.7=140，50%×0.7=35% AP",
+               "Reduced Damage": "第二发只造成 50%：60×0.5=30 … 200×0.5=100，50%×0.5=25% AP",
+               "Total Magic Damage": "第一发 + 第二发 = ×1.5：60×1.5=90 … 200×1.5=300，75% AP",
+               "Reduced Minion Damage": "对小兵的第二发 = ×0.7×0.5：60×0.35=21 … 200×0.35=70，17.5% AP",
+               "Total Minion Damage": "对小兵两发合计 = ×0.7×1.5：60×1.05=63 … 200×1.05=210，52.5% AP"},
+   "assumptions": ["射程资料没给；命中时间只算了 0.25 秒前摇，没算飞行时间",
+                   "皮克斯的那一发从皮克斯所在位置发出（璐璐施放的瞬间），璐璐的那一发在前摇结束时发出，这里合并成一个命中时间",
+                   "减速 80% 在 2 秒内逐渐衰减，衰减曲线资料没给，用 decay 标注"]
+  },
+  "W": {
+   "name": "Whimsy", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_enemy": "目标是敌方英雄（1）还是自己/友方英雄（0）"},
+   "cast": {"targeting": "unit", "range": 650, "speed": 2250, "cast_time": "0.2419（对敌人）/ 0（对自己或友军）",
+            "cost": {"resource": "mana", "amount": "[65, 65, 65, 65, 65]"}, "cooldown": "[18, 18, 18, 18, 18]"},
+   "events": [
+    {"when": "hit", "t": 0.2419, "if": "target_is_enemy", "do": [
+      {"type": "state", "op": "set", "name": "whimsy_disable", "amount": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "cc", "kind": "polymorph", "to": "target", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "cc", "kind": "disarm", "to": "target", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"},
+      {"type": "buff", "stat": "MS", "to": "target", "amount": "-60", "duration": "[1.2, 1.4, 1.6, 1.8, 2]"}
+    ]},
+    {"when": "cast", "if": "not target_is_enemy", "do": [
+      {"type": "state", "op": "set", "name": "whimsy_haste", "amount": "[3, 3.25, 3.5, 3.75, 4]"},
+      {"type": "buff", "stat": "AS", "to": "ally", "amount": "[0.20, 0.225, 0.25, 0.275, 0.30]", "duration": "[3, 3.25, 3.5, 3.75, 4]"},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "0.25 + 0.05 * AP / 100", "duration": "[3, 3.25, 3.5, 3.75, 4]"}
+    ]}
+   ],
+   "assumptions": ["持续时间随等级变化；校验器不读取 duration 字段里的数值，所以另外用计时状态 whimsy_disable / whimsy_haste 的 amount 再记录一次同样的秒数，两处是同一个量",
+                   "对敌人：0.2419 秒前摇后发出弹道（速度 2250），没算飞行时间；降低的 60 是基础移速，不受减速抗性影响",
+                   "对自己或友军是瞬发；“ally” 在这里包含璐璐自己"]
+  },
+  "E": {
+   "name": "Help, Pix!", "kind": "active", "max_rank": 5,
+   "inputs": {"target_is_enemy": "目标是敌人（1）还是自己/友军（0）", "target_is_champion": "目标是英雄（1/0）"},
+   "cast": {"targeting": "unit", "range": 650, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75, 80]"}, "cooldown": "[10, 9.5, 9, 8.5, 8]"},
+   "events": [
+    {"when": "hit", "t": 0, "if": "target_is_enemy", "do": [
+      {"type": "spawn", "entity": "pix_enemy", "at": "目标敌人的远侧"},
+      {"type": "state", "op": "set", "name": "pix_enemy"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[80, 120, 160, 200, 240] + 0.5 * AP"},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 4}
+    ]},
+    {"when": "cast", "if": "not target_is_enemy", "do": [
+      {"type": "spawn", "entity": "pix_ally", "at": "目标友军"},
+      {"type": "state", "op": "set", "name": "pix_ally"}
+    ]},
+    {"when": "cast", "if": "not target_is_enemy and target_is_champion", "do": [
+      {"type": "shield", "to": "ally", "amount": "[80, 120, 160, 200, 240] + 0.55 * AP", "duration": 2.5}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 10/9.5/9/8.5/8，百科写的是 8 秒",
+                   "技能没有前摇，按施放瞬间生效处理；“ally” 在这里包含璐璐自己",
+                   "皮克斯在目标身上期间，Q 的皮克斯那一发从目标位置发出；以非英雄为目标时会改选 75 范围内最近的英雄（备注），未建模"]
+  },
+  "R": {
+   "name": "Wild Growth", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 900, "radius": 400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 100, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "knockup", "who": "enemies_in_area", "duration": 1},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": 1},
+      {"type": "state", "op": "set", "name": "wild_growth"},
+      {"type": "buff", "stat": "HP", "to": "ally", "amount": "[275, 425, 575] + 0.55 * AP", "duration": 7},
+      {"type": "buff", "stat": "size_pct", "to": "ally", "amount": "0.4", "duration": 7}
+    ]},
+    {"when": "tick", "state": "wild_growth", "every": 0.25, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.45, 0.60]", "duration": 0.25}
+    ]}
+   ],
+   "assumptions": ["目标是自己或友方英雄，范围效果以该目标为中心（半径 400）",
+                   "减速是光环：在目标附近时生效，离开后残留 0.25 秒；这里写成每 0.25 秒刷新一次 0.25 秒的减速，刷新间隔是我补的",
+                   "资料只写获得额外生命值，是否同时回复等量当前生命没有写"]
+  }
+ }
+}

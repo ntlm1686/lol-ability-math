@@ -1,0 +1,165 @@
+{
+ "champion": "Ambessa",
+ "state": {
+  "maxim": {"kind": "stack", "on": "self", "max": 3, "duration": 4, "desc": "Medarda Maxim 层数：每层强化一次普攻，施放技能时刷新"},
+  "slam_ready": {"kind": "timer", "on": "self", "duration": 4, "desc": "Q 命中后可以施放 Sundering Slam 的窗口"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Drakehound's Step", "kind": "passive",
+   "inputs": {"buffered_command": "技能锁定期间是否输入了攻击或移动指令（1/0）"},
+   "events": [
+    {"when": "custom", "if": "buffered_command", "desc": "技能的锁定时间结束后，朝攻击目标或移动位置冲刺（不能穿墙；被定身或禁锢时不能冲刺）", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "攻击目标或指定位置", "distance": 350}
+    ]},
+    {"when": "attack_hit", "if": "maxim >= 1", "desc": "强化普攻（前摇不可取消）", "do": [
+      {"type": "state", "op": "add", "name": "maxim", "amount": "-1"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75"},
+      {"type": "buff", "stat": "AS_pct", "to": "self", "amount": "0.5"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "lerp_level(5, 30) + 0.3 * bAD"},
+      {"type": "resource", "op": "restore", "resource": "energy", "amount": "by_level([[1, 40], [6, 55], [11, 70]])"}
+    ]}
+   ],
+   "assumptions": [
+    "每次施放技能在锁定结束后获得 1 层 Maxim，这写在各技能自己的事件里",
+    "5→30 按 1–18 级线性插值；能量 40/55/70 的等级分界 1/6/11 是我补的",
+    "资料给了两个距离 175 / 350，没说明含义，冲刺距离取 350；冲刺速度 770–950（按等级）+ 100% 移速未建模",
+    "+75 攻击距离和 +50% 攻速只对这一次强化普攻生效",
+    "“锁定结束后冲刺”没有对应触发器，用了 custom"
+   ]
+  },
+  "Q": {
+   "name": "Cunning Sweep", "kind": "active", "max_rank": 5,
+   "inputs": {"outer_edge": "目标是否被外缘命中（1/0）", "hit_any": "是否至少命中一个敌人（1/0）"},
+   "cast": {"targeting": "direction", "radius": 400, "angle": 180, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 0.225}
+    ]},
+    {"when": "hit", "t": 0.225, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "(1 + outer_edge) * ([20, 30, 40, 50, 60] + 0.3 * bAD + ([0.01, 0.015, 0.02, 0.025, 0.03] + 0.015 * bAD / 100) * t_max_hp)"},
+      {"type": "state", "op": "add", "name": "maxim", "amount": "1"}
+    ]},
+    {"when": "hit", "t": 0.225, "if": "hit_any", "do": [
+      {"type": "state", "op": "set", "name": "slam_ready"}
+    ]}
+   ],
+   "derived": {"Increased Physical Damage": "外缘命中伤害翻倍：基础伤害 × 2"},
+   "assumptions": [
+    "资料的三个半径 275 / 135 / 400 没说明含义，这里取 400 为外缘半径",
+    "被动冲刺可在锁定期间预输入或在锁定结束后 0.275 秒内发起，斩击完成后才冲刺；未建模",
+    "对野怪额外 125 伤害、生命值比例伤害上限 100–300 未建模"
+   ]
+  },
+  "Q2": {
+   "name": "Sundering Slam", "kind": "active", "max_rank": 5,
+   "inputs": {"is_first": "目标是否为这条线上第一个被命中的敌人（1/0）"},
+   "cast": {"targeting": "direction", "width": 40, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[14, 13, 12, 11, 10]"},
+   "events": [
+    {"when": "cast", "if": "slam_ready", "do": [
+      {"type": "state", "op": "clear", "name": "slam_ready"},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 0.225}
+    ]},
+    {"when": "hit", "t": 0.225, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "(1 + is_first) * ([25, 37.5, 50, 62.5, 75] + 0.45 * bAD + ([0.01, 0.015, 0.02, 0.025, 0.03] + 0.02 * bAD / 100) * t_max_hp)"},
+      {"type": "state", "op": "add", "name": "maxim", "amount": "1"}
+    ]}
+   ],
+   "derived": {"Increased Physical Damage": "对第一个命中的敌人伤害翻倍：基础伤害 × 2"},
+   "assumptions": [
+    "只能在 Q 命中后的 4 秒窗口内施放；资料没给这一形态单独的冷却，这里沿用 Q 的冷却和 70 能量消耗",
+    "资料没给射程",
+    "对野怪额外 125 伤害、生命值比例伤害上限 100–300 未建模"
+   ]
+  },
+  "W": {
+   "name": "Repudiation", "kind": "active", "max_rank": 5,
+   "inputs": {"shield_blocked": "砸地前护盾是否抵挡过来自英雄、大型野怪或防御塔的伤害（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 325, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[18, 17, 16, 15, 14]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "shield", "to": "self", "amount": "lerp_level(50, 320) + 1.5 * bAD", "duration": 1.5},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 0.225}
+    ]},
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "(1 + 0.5 * shield_blocked) * ([50, 75, 100, 125, 150] + 0.5 * bAD)"},
+      {"type": "state", "op": "add", "name": "maxim", "amount": "1"}
+    ]}
+   ],
+   "derived": {"Increased Physical Damage": "护盾挡过伤害时伤害 +50%：基础伤害 × 1.5"},
+   "assumptions": [
+    "50→320 按 1–18 级线性插值",
+    "蓄力“最多 0.5 秒”，这里按 0.5 秒砸地；Maxim 层数记在砸地时",
+    "如果蓄力会在被动冲刺途中结束，则改为冲刺结束时砸地，未建模；冲刺可在锁定结束后 0.25 秒内发起"
+   ]
+  },
+  "E": {
+   "name": "Lacerate", "kind": "active", "max_rank": 5,
+   "inputs": {"dashed": "是否接了被动冲刺（1/0）"},
+   "cast": {"targeting": "self_area", "radius": 325, "cast_time": 0,
+            "cost": {"resource": "energy", "amount": "[70, 70, 70, 70, 70]"}, "cooldown": "[13, 12, 11, 10, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 0.225}
+    ]},
+    {"when": "hit", "t": 0.225, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[40, 60, 80, 100, 120] + [0.40, 0.45, 0.50, 0.55, 0.60] * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.99", "duration": 1, "decay": "在 1 秒内衰减"},
+      {"type": "state", "op": "add", "name": "maxim", "amount": "1"}
+    ]},
+    {"when": "custom", "if": "dashed", "desc": "被动冲刺结束时（即使冲刺被打断）在所在位置再旋转一次，效果相同，不再消耗", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[40, 60, 80, 100, 120] + [0.40, 0.45, 0.50, 0.55, 0.60] * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.99", "duration": 1, "decay": "在 1 秒内衰减"}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "两次旋转都命中：单次伤害 × 2"},
+   "assumptions": [
+    "第一次旋转记在 0.225 秒锁定结束时，资料没明确写旋转发生在锁定的哪个时刻",
+    "第二次旋转发生在冲刺结束时，冲刺用时未知，用了 custom 触发器"
+   ]
+  },
+  "R": {
+   "name": "Public Execution", "kind": "active", "max_rank": 3,
+   "inputs": {"post_mit": "伤害经减免后剩余的比例（0–1）", "lifesteal": "生命偷取（0.1 表示 10%）", "from_active": "这次伤害是否来自主动技能（1/0）", "seized": "是否成功抓住目标（压制未被免疫或挡掉）（1/0）"},
+   "cast": {"targeting": "direction", "width": 65, "cast_time": 0.55,
+            "cost": {"resource": "energy", "amount": "[0, 0, 0]"}, "cooldown": "[130, 115, 100]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor_pen_pct", "to": "self", "amount": "[0.10, 0.20, 0.30]"}
+    ]},
+    {"when": "damage_dealt", "if": "from_active", "desc": "被动：主动技能造成的减免后伤害按比例回血", "do": [
+      {"type": "heal", "to": "self", "amount": "([0.10, 0.125, 0.15] + 0.5 * lifesteal) * dmg * post_mit"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": 1.4, "note": "免疫位移"},
+      {"type": "lock", "what": ["move", "attack", "Q", "W", "E", "R"], "duration": 1.4}
+    ]},
+    {"when": "hit", "t": 0.55, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "范围内最远的敌方英雄身后"}
+    ]},
+    {"when": "hit", "t": 0.55, "if": "seized", "do": [
+      {"type": "cc", "kind": "suppress", "to": "target", "duration": 0.75},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 0.75}
+    ]},
+    {"when": "after", "t": 1.3, "if": "seized", "desc": "压制结束，把目标砸回地面", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[150, 250, 350] + 0.8 * bAD"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.4},
+      {"type": "state", "op": "add", "name": "maxim", "amount": "1"}
+    ]}
+   ],
+   "derived": {
+    "Minion Healing Percentage": "对小兵治疗效果为 25%：(10/12.5/15% + 50% 生命偷取) × 0.25",
+    "Monster Healing Percentage": "对野怪治疗效果为 40%：(10/12.5/15% + 50% 生命偷取) × 0.4"
+   },
+   "assumptions": [
+    "资料没给射程；免疫位移和无法行动的时长 = 0.55 施法 + 0.75 压制 + 0.1 残留 = 1.4 秒",
+    "没抓到目标时锁定在闪现后就结束，这里统一写了 1.4 秒",
+    "回血按减免后伤害计算，dmg 是减免前伤害，所以乘以输入 post_mit；生命偷取不在可用变量里，用输入 lifesteal",
+    "对小兵和野怪的治疗折扣只在 derived 里说明，事件里没有区分目标类型"
+   ]
+  }
+ }
+}

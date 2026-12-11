@@ -1,0 +1,132 @@
+{
+ "champion": "Ahri",
+ "state": {
+  "essence": {"kind": "stack", "on": "self", "max": 9, "duration": null, "desc": "精魄碎片层数"},
+  "recently_damaged": {"kind": "timer", "on": "target", "duration": 3, "desc": "阿狸在 3 秒内对该英雄造成过伤害"},
+  "foxfire": {"kind": "entity", "duration": 2.5, "desc": "环绕阿狸的三团狐火"},
+  "spirit_rush": {"kind": "timer", "on": "self", "duration": 15, "desc": "R 的再次施放窗口"},
+  "rush_recasts": {"kind": "stack", "on": "self", "max": 3, "duration": null, "desc": "R 剩余的再次施放次数"},
+  "charmed": {"kind": "timer", "on": "target", "duration": null, "desc": "E 的魅惑/减速剩余时间，数值为秒（1.2–1.8，按技能等级）"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Essence Theft", "kind": "passive",
+   "inputs": {"is_champion": "被击杀/助攻的是否为敌方英雄（1/0）"},
+   "events": [
+    {"when": "kill", "if": "not is_champion", "desc": "击杀小兵或野怪", "do": [
+      {"type": "state", "op": "add", "name": "essence", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "essence", "do": [
+      {"type": "heal", "to": "self", "amount": "lerp_level(35, 95) + 0.2 * AP"},
+      {"type": "state", "op": "clear", "name": "essence"}
+    ]},
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "set", "name": "recently_damaged"}
+    ]},
+    {"when": "kill", "if": "is_champion and recently_damaged", "desc": "对英雄造成伤害后 3 秒内参与击杀", "do": [
+      {"type": "heal", "to": "self", "amount": "lerp_level(75, 165) + 0.3 * AP"}
+    ]}
+   ],
+   "assumptions": ["35→95 和 75→165 按 1–18 级线性插值，资料没给具体曲线"]
+  },
+  "Q": {
+   "name": "Orb of Deception", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 200, "radius": 100, "speed": 1550, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[55, 65, 75, 85, 95]"}, "cooldown": "[7, 7, 7, 7, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "desc": "去程：魔法伤害", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[40, 65, 90, 115, 140] + 0.5 * AP"}
+    ]},
+    {"when": "hit", "t": 0.25, "limit": "once_per_target", "desc": "法球到达最大距离后返回阿狸的回程：同样数值的真实伤害", "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_hit", "amount": "[40, 65, 90, 115, 140] + 0.5 * AP"}
+    ]}
+   ],
+   "derived": {"Total Mixed Damage": "去程魔法伤害 + 回程真实伤害 = 单程伤害 × 2"},
+   "assumptions": [
+    "资料没给射程，去程和回程的命中时间都只算了 0.25 秒施法前摇，没算飞行时间（回程实际更晚）",
+    "资料的速度 1550 / 60–2600：去程 1550，回程由 60 加速到 2600，这里只记录去程速度",
+    "法球折返点附近小圆范围的额外命中未建模"
+   ]
+  },
+  "W": {
+   "name": "Fox-Fire", "kind": "active", "max_rank": 5,
+   "inputs": {"flames_on_target": "三团狐火中打在同一目标上的数量（1–3）"},
+   "cast": {"targeting": "auto", "radius": 725, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[9, 8, 7, 6, 5]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.4", "duration": 2, "decay": "在 2 秒内衰减"},
+      {"type": "spawn", "entity": "foxfire", "at": "self"},
+      {"type": "state", "op": "set", "name": "foxfire", "amount": "3"}
+    ]},
+    {"when": "after", "t": 0.25, "if": "foxfire", "desc": "0.25 秒后每团狐火按优先级锁定可见敌人；0.4 秒后没有优先目标则打最近的可见敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "(1 + 0.3 * (flames_on_target - 1)) * ([40, 60, 80, 100, 120] + 0.4 * AP)"},
+      {"type": "state", "op": "clear", "name": "foxfire"}
+    ]}
+   ],
+   "derived": {
+    "Subsequent Flame Magic Damage": "首团伤害 × 30%",
+    "Total Single-Target Damage": "三团都打同一目标：首团伤害 × (1 + 0.3 + 0.3) = × 1.6",
+    "Increased Initial Flame Minion Damage": "对生命低于 20% 的小兵伤害翻倍：首团伤害 × 2",
+    "Increased Subsequent Flame Minion Damage": "首团伤害 × 30% × 2"
+   },
+   "assumptions": [
+    "冷却用当前版本的 9/8/7/6/5，百科数据是 10/9/8/7/6",
+    "资料的三个半径 150 / 550 / 725 没说明各自含义，这里取最大的 725 作为索敌范围",
+    "伤害时间按 0.25 秒开始锁定计算，没算狐火飞行时间（速度 1400）",
+    "优先级（被魅惑的英雄 > 英雄 > 会被打死的小兵 > 3 秒内普攻过的目标）未建模",
+    "对生命低于 20% 的小兵伤害翻倍未写入事件"
+   ]
+  },
+  "E": {
+   "name": "Charm", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 120, "speed": 1550, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[60, 60, 60, 60, 60]"}, "cooldown": "[12, 12, 12, 12, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[80, 120, 160, 200, 240] + 0.85 * AP"},
+      {"type": "cc", "kind": "knockdown", "to": "first_hit", "duration": 0},
+      {"type": "state", "op": "set", "name": "charmed", "amount": "[1.2, 1.35, 1.5, 1.65, 1.8]"},
+      {"type": "cc", "kind": "charm", "to": "first_hit", "duration": "[1.2, 1.35, 1.5, 1.65, 1.8]"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.65", "duration": "[1.2, 1.35, 1.5, 1.65, 1.8]"}
+    ]}
+   ],
+   "assumptions": [
+    "命中时间只算了 0.25 秒施法前摇，没算飞行时间；资料没给射程",
+    "击落（knockdown）是瞬时效果，持续时间写 0",
+    "魅惑时长同时写进计时状态 charmed 的数值里（校验器不读取 duration 字段）"
+   ]
+  },
+  "R": {
+   "name": "Spirit Rush", "kind": "active", "max_rank": 3,
+   "inputs": {"is_champion": "被动吸取的是否为英雄精魄（1/0）"},
+   "cast": {"targeting": "location", "range": 500, "radius": 600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[140, 120, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "spirit_rush"},
+      {"type": "state", "op": "set", "name": "rush_recasts", "amount": "2"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "distance": 500},
+      {"type": "damage", "dtype": "magic", "to": "up_to_3_nearby_visible_enemies", "amount": "[60, 90, 120] + 0.35 * AP"},
+      {"type": "lock", "what": ["R"], "duration": 1}
+    ]},
+    {"when": "recast", "if": "spirit_rush and rush_recasts >= 1", "desc": "再次施放：重复第一次的效果，不再消耗法力", "do": [
+      {"type": "state", "op": "add", "name": "rush_recasts", "amount": "-1"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "distance": 500},
+      {"type": "damage", "dtype": "magic", "to": "up_to_3_nearby_visible_enemies", "amount": "[60, 90, 120] + 0.35 * AP"},
+      {"type": "lock", "what": ["R"], "duration": 1}
+    ]},
+    {"when": "kill", "if": "spirit_rush and is_champion", "desc": "R 期间通过被动吸取英雄精魄", "do": [
+      {"type": "state", "op": "add", "name": "rush_recasts", "amount": "1"},
+      {"type": "special", "desc": "再次施放窗口延长 10 秒，且剩余时间不超过 10 秒"}
+    ]}
+   ],
+   "assumptions": [
+    "冲刺结束后才发射精魄弹，资料的冲刺速度是 1200 + 100% 移速，这里把伤害记在施放时刻",
+    "每发精魄弹打不同目标（最多 3 个），选敌规则资料没说明",
+    "用完所有次数后再施放窗口依然保留（等待击杀补充次数），冷却的起算点资料没说明",
+    "“延长并且不超过 10 秒”无法用现有 state 操作表达，放在 special 里"
+   ]
+  }
+ }
+}

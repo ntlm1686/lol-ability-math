@@ -1,0 +1,134 @@
+{
+ "champion": "Nilah",
+ "state": {
+  "formless_empower": {"kind": "buff", "on": "self", "duration": 4, "desc": "Q 命中后的强化：射程、攻速提高，普攻变为锥形范围"},
+  "veil": {"kind": "buff", "on": "self", "duration": 2.25, "desc": "W 的迷雾"},
+  "apotheosis": {"kind": "timer", "on": "self", "duration": 1, "desc": "R 旋转鞭刃的 1 秒"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Joy Unending", "kind": "passive",
+   "inputs": {"target_is_minion": "被击杀的是小兵", "ally_heal": "附近友军英雄这次技能治疗的数值", "ally_shield": "附近友军英雄这次技能护盾的数值",
+              "ally_shield_duration": "触发这次效果的原护盾持续时间（秒）"},
+   "events": [
+    {"when": "kill", "if": "target_is_minion", "do": [
+      {"type": "special", "desc": "Nilah 和最近的友方英雄各自额外获得因分享而损失的经验的 50%"}
+    ]},
+    {"when": "custom", "t": 0.5, "desc": "附近（1000 范围）友方英雄用技能治疗或护盾了 Nilah 或他自己；0.5 秒后结算", "do": [
+      {"type": "heal", "to": "self_and_that_ally", "amount": "0.075 * ally_heal"},
+      {"type": "shield", "to": "self_and_that_ally", "amount": "0.15 * ally_shield", "duration": "min(ally_shield_duration, 4)"}
+    ]}
+   ],
+   "assumptions": ["半径 1000 按“附近友军”的判定范围理解，资料没明说",
+                   "装备、符文、召唤师技能的治疗/护盾不触发，这个限制没有写进条件"]
+  },
+  "Q": {
+   "name": "Formless Blade", "kind": "active", "max_rank": 5,
+   "inputs": {"post_dmg": "这次伤害减免后的实际数值", "overheal": "这次治疗超出最大生命值的部分", "from_attack_or_q": "伤害来自普攻或 Q",
+              "target_is_champion": "受伤的是敌方英雄", "cast_during_e": "Q 是在 E 冲刺途中施放的"},
+   "cast": {"targeting": "direction", "width": 150, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[4, 4, 4, 4, 4]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor_pen_pct", "to": "self", "amount": "0.33 * crit"}
+    ]},
+    {"when": "damage_dealt", "if": "from_attack_or_q and target_is_champion", "do": [
+      {"type": "heal", "to": "self", "amount": "0.2 * crit * post_dmg"},
+      {"type": "shield", "to": "self", "amount": "overheal", "duration": 6}
+    ]},
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "([5, 10, 15, 20, 25] + [0.90, 0.95, 1.00, 1.05, 1.10] * AD) * (1 + 1.0 * crit)"},
+      {"type": "state", "op": "set", "name": "formless_empower"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "125", "duration": 4},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "lerp_level(0.10, 0.60)", "duration": 4}
+    ]},
+    {"when": "hit", "if": "cast_during_e", "desc": "E 冲刺途中施放 Q：在原地留下一道波，冲刺结束时飞向 Nilah 所在位置", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit_by_wave", "amount": "([5, 10, 15, 20, 25] + [0.90, 0.95, 1.00, 1.05, 1.10] * AD) * (1 + 1.0 * crit)"}
+    ]},
+    {"when": "attack_hit", "if": "formless_empower", "do": [
+      {"type": "damage", "dtype": "physical", "to": "other_enemies_in_cone", "amount": "1.0 * AD"}
+    ]}
+   ],
+   "derived": {"Maximum Physical Damage": "100% 暴击率时：最小伤害 × 2，即 10/20/30/40/50 + 180/190/200/210/220% AD"},
+   "assumptions": ["crit 按 0–1 的暴击率计算；护甲穿透 0→33%、治疗 0→20%、伤害加成 0→100% 都假设随暴击率线性变化，100% 暴击率时达到上限",
+                   "施法时间随额外攻速从 0.35 秒降到 0.28 秒，这里取 0.35 秒；资料没给射程",
+                   "10%→60% 攻速随等级的变化按 1–18 级线性插值",
+                   "强化普攻对主目标仍是 100% AD 的普攻（附带攻击特效），这里只写了锥形内其他敌人受到的 100% AD",
+                   "强化普攻对次要小兵 33% AD、野怪 10% AD、斩杀 20 血以下小兵，未建模",
+                   "Q 可以打建筑、对一个目标 100% 生效生命偷取，未建模",
+                   "要求“Q 命中敌人”才获得强化，这里的 hit 事件默认命中"]
+  },
+  "W": {
+   "name": "Jubilant Veil", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 45, 30, 15, 0]"}, "cooldown": "[26, 25, 24, 23, 22]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "veil"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 2.25},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[0.15, 0.175, 0.20, 0.225, 0.25]", "duration": 2.25},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "0.25", "duration": 2.25, "desc": "只减免魔法伤害"},
+      {"type": "status", "kind": "dodge_basic_attacks", "to": "self", "duration": 2.25, "desc": "闪避所有非防御塔的普攻"}
+    ]},
+    {"when": "custom", "if": "veil", "limit": "once_per_ally_per_6s", "desc": "迷雾期间 Nilah 碰到友方英雄：对方获得同样的效果 1.5 秒", "do": [
+      {"type": "status", "kind": "ghost", "to": "ally", "duration": 1.5},
+      {"type": "buff", "stat": "MS", "to": "ally", "amount": "[0.15, 0.175, 0.20, 0.225, 0.25]", "duration": 1.5},
+      {"type": "status", "kind": "damage_reduction", "to": "ally", "amount": "0.25", "duration": 1.5, "desc": "只减免魔法伤害"},
+      {"type": "status", "kind": "dodge_basic_attacks", "to": "ally", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": ["资料没给施法时间，按瞬发处理"]
+  },
+  "E": {
+   "name": "Slipstream", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "unit", "range": 550, "speed": 2200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[0.5, 0.5, 0.5, 0.5, 0.5]",
+            "charges": {"max": 2, "recharge": "[26, 22.5, 19, 15.5, 12]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "朝目标单位方向的固定距离", "speed": 2200},
+      {"type": "attack_reset"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[60, 70, 80, 90, 100] + 0.2 * bAD"}
+    ]}
+   ],
+   "assumptions": ["法力消耗用当前版本的 40，百科旧数据是 30",
+                   "冲刺的固定距离资料没给，所以冲刺耗时未知、hit 事件没写延迟；伤害对象是冲刺穿过的所有敌人",
+                   "冲刺途中可施放 Q 和 R（Q 的额外波写在 Q 里）"]
+  },
+  "R": {
+   "name": "Apotheosis", "kind": "active", "max_rank": 3,
+   "inputs": {"post_dmg": "这次伤害减免后的实际数值", "overheal": "这次治疗超出最大生命值的部分", "from_r": "伤害来自 R",
+              "target_is_champion": "受伤的是敌方英雄"},
+   "cast": {"targeting": "self_area", "radius": 450, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[110, 95, 80]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "apotheosis"},
+      {"type": "lock", "what": ["attack", "Q", "W", "E"], "duration": 1}
+    ]},
+    {"when": "tick", "state": "apotheosis", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[15, 25, 35] + 0.1 * bAD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.1", "duration": 3}
+    ]},
+    {"when": "expire", "state": "apotheosis", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[125, 225, 325] + 1.0 * bAD"},
+      {"type": "move", "kind": "pull", "who": "enemies_in_area", "to": "self", "distance": 250},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.1", "duration": 3}
+    ]},
+    {"when": "damage_dealt", "if": "from_r", "do": [
+      {"type": "heal", "to": "self_and_nearby_allied_champions", "amount": "((0.2 + 0.3 * crit) if target_is_champion else 0.1) * post_dmg"},
+      {"type": "shield", "to": "self_and_nearby_allied_champions", "amount": "overheal", "duration": 6}
+    ]}
+   ],
+   "derived": {"Total Physical Damage": "1 秒内每 0.25 秒一跳，共 4 跳：每跳伤害 × 4",
+               "Maximum Total Physical Damage": "4 跳伤害 + 最后的爆发伤害，即 60/100/140 + 125/225/325，40% + 100% 额外AD"},
+   "assumptions": ["法力消耗用当前版本的 100，百科旧数据是 80",
+                   "爆发发生在 1 秒旋转结束时；资料没给施法时间，按瞬发处理",
+                   "治疗比例 20%→50% 假设随暴击率线性变化",
+                   "半径取 450；数据里另一个 1500 没说明含义（可能是治疗友军的范围），未使用",
+                   "法术护盾只能挡掉爆发伤害，未建模"]
+  }
+ }
+}

@@ -1,0 +1,98 @@
+{
+ "champion": "JarvanIV",
+ "state": {
+  "cadence_cd": {"kind": "timer", "on": "target", "duration": null, "desc": "被动对同一目标的内置冷却，资料只写了“几秒”"},
+  "flag": {"kind": "entity", "duration": 8, "desc": "E 插下的德玛西亚军旗，提供攻速光环；Q 的长枪碰到它会把嘉文拉过去"},
+  "arena": {"kind": "entity", "duration": 3.5, "desc": "R 砸地后形成的一圈不可通行地形"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Martial Cadence", "kind": "passive",
+   "inputs": {"target_is_champion": "目标是否为英雄"},
+   "events": [
+    {"when": "attack_hit", "if": "not cadence_cd", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "max(0.08 * t_cur_hp, 20) if target_is_champion else min(max(0.08 * t_cur_hp, 20), 400)"},
+      {"type": "state", "op": "set", "name": "cadence_cd"}
+    ]}
+   ],
+   "assumptions": ["对同一目标的内置冷却资料只写“几秒”，持续时间未知", "当前生命值按这次普攻伤害结算之前的数值计算，附加伤害在普攻伤害之后结算；对建筑不触发，未建模"]
+  },
+  "Q": {
+   "name": "Dragon Strike", "kind": "active", "max_rank": 5,
+   "inputs": {"hits_flag": "长枪是否碰到了已插下的军旗"},
+   "cast": {"targeting": "direction", "width": 136, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[45, 50, 55, 60, 65]"}, "cooldown": "[10, 9, 8, 7, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[90, 130, 170, 210, 250] + 1.45 * bAD"},
+      {"type": "buff", "stat": "armor", "to": "enemies_hit", "amount": "-[0.10, 0.14, 0.18, 0.22, 0.26] * t_armor", "duration": 3}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "flag and hits_flag", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "flag"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_along_path", "duration": 0.75}
+    ]}
+   ],
+   "assumptions": [
+    "护甲削减在这次伤害之后才生效",
+    "资料给了两个宽度 136/300 没说明，这里把 136 当作长枪宽度；射程资料没给",
+    "冲向军旗的耗时资料没给，击飞记在同一时刻；冲刺期间可以施放其他技能，未建模"
+   ]
+  },
+  "W": {
+   "name": "Golden Aegis", "kind": "active", "max_rank": 5,
+   "inputs": {"champions_hit": "被 W 减速到的敌方英雄数"},
+   "cast": {"targeting": "self_area", "radius": 600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 30, 30, 30, 30]"}, "cooldown": "[9, 9, 9, 9, 9]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.15, 0.20, 0.25, 0.30, 0.35]", "duration": 2},
+      {"type": "shield", "to": "self", "amount": "[60, 80, 100, 120, 140] + 0.7 * bAD + 0.013 * HP * champions_hit", "duration": 4}
+    ]}
+   ]
+  },
+  "E": {
+   "name": "Demacian Standard", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "location", "range": 860, "radius": 200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[55, 55, 55, 55, 55]"}, "cooldown": "[12, 11.5, 11, 10.5, 10]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[0.20, 0.225, 0.25, 0.275, 0.30]"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 120, 160, 200, 240] + 0.8 * AP"},
+      {"type": "spawn", "entity": "flag", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "flag"},
+      {"type": "vision", "duration": 8},
+      {"type": "buff", "stat": "AS", "to": "self_and_allied_champions_near_flag", "amount": "[0.20, 0.225, 0.25, 0.275, 0.30]", "duration": 8}
+    ]}
+   ],
+   "assumptions": [
+    "军旗的飞行时间资料没给，落地时间记为 0",
+    "军旗光环的攻速与被动攻速叠加（嘉文在旗边共 40–60%），多面军旗的光环不叠加；光环只对旗附近的单位有效，这里按 8 秒写",
+    "资料给了三个半径 200/1000/700 没说明，这里把 200 当作落地伤害半径；光环范围不确定"
+   ]
+  },
+  "R": {
+   "name": "Cataclysm", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 650, "radius": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[120, 105, 90]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "duration": 0.35},
+      {"type": "status", "kind": "unstoppable", "to": "self", "duration": 0.35, "desc": "跃起期间免疫位移"}
+    ]},
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[200, 325, 450] + 1.8 * bAD"},
+      {"type": "spawn", "entity": "arena", "at": "around_self"},
+      {"type": "state", "op": "set", "name": "arena"},
+      {"type": "move", "kind": "knockback", "who": "enemies_on_perimeter", "duration": 0.15, "desc": "站在圈边上的敌人：靠外的被推出圈外，其余被拉进圈内"},
+      {"type": "vision", "duration": 3.5}
+    ]},
+    {"when": "recast", "if": "arena", "window": [0.75, 3.5], "do": [
+      {"type": "state", "op": "clear", "name": "arena"}
+    ]}
+   ],
+   "assumptions": ["只能以敌方英雄为目标", "资料给了两个半径 350/1700 没说明，这里把 350 当作伤害和地形圈的半径", "再次施放的窗口从什么时候算起资料没明说，这里按从施放算起 0.75 秒后"]
+  }
+ }
+}

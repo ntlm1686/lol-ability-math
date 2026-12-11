@@ -1,0 +1,103 @@
+{
+ "champion": "Braum",
+ "state": {
+  "concussive": {"kind": "stack", "on": "target", "max": 4, "duration": 4, "desc": "震荡猛击层数，每次施加刷新时间"},
+  "concussive_immune": {"kind": "timer", "on": "target", "duration": null, "desc": "触发眩晕后的免疫期，资料只写了“几秒”"},
+  "unbreakable": {"kind": "buff", "on": "self", "duration": null, "desc": "E 举盾状态，数值=持续秒数（随技能等级 3–4）"},
+  "fissure_knockup": {"kind": "timer", "on": "target", "duration": null, "desc": "R 对第一个命中目标的击飞计时，数值=持续秒数"},
+  "ice_field": {"kind": "entity", "duration": 4, "desc": "R 沿裂隙留下的冰面"}
+ },
+ "abilities": {
+  "P": {
+   "name": "Concussive Blows", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "not concussive_immune", "do": [
+      {"type": "state", "op": "add", "name": "concussive", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "友方英雄的普攻命中一个已经有震荡猛击层数的目标", "if": "concussive >= 1 and not concussive_immune", "do": [
+      {"type": "state", "op": "add", "name": "concussive", "amount": "1"}
+    ]},
+    {"when": "state_max", "state": "concussive", "do": [
+      {"type": "state", "op": "clear", "name": "concussive"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "lerp_level(26, 196)"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "lerp_level(1.25, 1.75)"},
+      {"type": "state", "op": "set", "name": "concussive_immune"}
+    ]},
+    {"when": "attack_hit", "if": "concussive_immune", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.2 * lerp_level(26, 196)"}
+    ]}
+   ],
+   "assumptions": ["Q 命中也会叠一层，写在 Q 的事件里", "26→196 和 1.25→1.75 随等级的变化按 1–18 级线性插值，资料没给曲线", "免疫期资料只写“几秒”，持续时间留空", "免疫期内布隆普攻的额外伤害 = 触发伤害的 20%（即 5.2→39.2）"]
+  },
+  "Q": {
+   "name": "Winter's Bite", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "width": 120, "speed": 1700, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[45, 50, 55, 60, 65]"}, "cooldown": "[8, 7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[75, 125, 175, 225, 275] + 0.025 * HP"},
+      {"type": "cc", "kind": "slow", "to": "first_hit", "strength": "0.7", "duration": 2, "note": "在 2 秒内逐渐衰减"}
+    ]},
+    {"when": "hit", "t": 0.25, "if": "not concussive_immune", "do": [
+      {"type": "state", "op": "add", "name": "concussive", "amount": "1"}
+    ]}
+   ],
+   "assumptions": ["资料没给射程", "命中时间只算了 0.25 秒施法前摇，没算飞行时间", "减速的衰减曲线资料没给"]
+  },
+  "W": {
+   "name": "Stand Behind Me", "kind": "active", "max_rank": 5,
+   "inputs": {"self_cast": "对自己施放（1），对友军施放（0）"},
+   "cast": {"targeting": "unit", "range": 650, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[40, 40, 40, 40, 40]"}, "cooldown": "[12, 11, 10, 9, 8]"},
+   "events": [
+    {"when": "cast", "if": "not self_cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "目标友军与 1500 范围内最近的可见敌方英雄之间"}
+    ]},
+    {"when": "hit", "t": 0, "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[20, 25, 30, 35, 40] + 0.36 * b_armor", "duration": 3},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[20, 25, 30, 35, 40] + 0.36 * b_MR", "duration": 3}
+    ]},
+    {"when": "hit", "t": 0, "if": "not self_cast", "do": [
+      {"type": "buff", "stat": "armor", "to": "ally", "amount": "[20, 25, 30, 35, 40] + 0.12 * b_armor", "duration": 3},
+      {"type": "buff", "stat": "MR", "to": "ally", "amount": "[20, 25, 30, 35, 40] + 0.12 * b_MR", "duration": 3}
+    ]}
+   ],
+   "assumptions": ["b_armor / b_MR 按布隆自己的额外护甲、额外魔抗理解", "加成在冲刺到位时才给；资料没给冲刺速度，时间按 0 算。对自己施放时立即生效", "冲刺被打断则双方都得不到加成，未建模", "冲刺途中可以施放 E，未建模"]
+  },
+  "E": {
+   "name": "Unbreakable", "kind": "active", "max_rank": 5,
+   "cast": {"targeting": "direction", "angle": 180, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[30, 35, 40, 45, 50]"}, "cooldown": "[16, 14, 12, 10, 8]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "unbreakable", "amount": "[3, 3.25, 3.5, 3.75, 4]"},
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.35, 0.40, 0.45, 0.50, 0.55]", "duration": "[3, 3.25, 3.5, 3.75, 4]", "note": "只对从盾牌方向来的伤害生效，对防御塔无效"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.1", "duration": "[3, 3.25, 3.5, 3.75, 4]"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": "[3, 3.25, 3.5, 3.75, 4]"},
+      {"type": "special", "desc": "盾牌拦截所有从该方向飞来的敌方飞行道具（布隆替身后的目标承受并摧毁它）；来自英雄的第一段伤害被减免 100%"}
+    ]}
+   ],
+   "assumptions": ["持续时间随技能等级变化；检查程序不读 duration 字段，所以同一个列表也写进了 unbreakable 状态的数值里", "“第一段英雄伤害减免 100%”和拦截飞行道具没有合适的效果类型，放在 special 里"]
+  },
+  "R": {
+   "name": "Glacial Fissure", "kind": "active", "max_rank": 3,
+   "inputs": {"dist_frac": "第一个命中目标离布隆的远近（0 = 贴身，1 = 最远）"},
+   "cast": {"targeting": "direction", "radius": 300, "width": 230, "speed": 1400, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 100, 100]"}, "cooldown": "[130, 115, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[150, 300, 450] + 0.6 * AP"},
+      {"type": "state", "op": "set", "name": "fissure_knockup", "amount": "0.6 + ([1, 1.5, 2] - 0.6) * dist_frac"},
+      {"type": "cc", "kind": "airborne", "to": "first_hit", "duration": "0.6 + ([1, 1.5, 2] - 0.6) * dist_frac"},
+      {"type": "cc", "kind": "airborne", "to": "others_hit", "duration": 0.6},
+      {"type": "spawn", "entity": "ice_field", "at": "裂隙经过的路径"},
+      {"type": "state", "op": "set", "name": "ice_field"}
+    ]},
+    {"when": "tick", "state": "ice_field", "every": 0.25, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.40, 0.50, 0.60]", "duration": null}
+    ]}
+   ],
+   "assumptions": ["冷却用当前版本的 130/115/100，百科是 120/100/80", "资料没给射程；命中时间只算了 0.5 秒施法前摇，没算裂隙以 1400 速度推进的时间", "布隆身边 300 范围内的敌人也会被命中", "第一个目标的击飞时间从 0.6 秒到上限 1/1.5/2 秒按距离线性增加，资料只说“越远越长”", "冰面每 0.25 秒给范围内敌人上一次减速，单次减速持续多久资料没给", "冰面按生成的顺序和速度逐段消失，未建模"]
+  }
+ }
+}
