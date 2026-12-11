@@ -352,8 +352,85 @@ def compute(models_dir, out_dir, cfg=CFG):
             K[i, j] = K[j, i] = (1 - cfg["w_champ"]) * kit + cfg["w_champ"] * traits(champs[i], champs[j])
             MATCH[(i, j)] = pairs
             MATCH[(j, i)] = [(b, a, v) for a, b, v in pairs]
-    return {"rows": rows, "features": F, "ability": SIM, "ability_keys": [f'{r["champion"]}/{r["key"]}' for r in rows],
+    return {"rows": rows, "features": F, "W": W, "idx": idx, "ability": SIM, "ability_keys": [f'{r["champion"]}/{r["key"]}' for r in rows],
             "champs": champs, "champ": K, "champ_kit": KK, "match": MATCH, "DD": DD, "AB": AB}
+
+
+ZH_WORDS = {
+    "kind": {"passive": "被动型", "channel": "引导", "charged": "蓄力", "toggle": "开关"},
+    "range": {"melee": "近身", "short": "短射程", "mid": "中射程", "long": "远射程", "global": "超远 / 全图"},
+    "on": {"attack_hit": "普攻触发", "kill": "击杀触发", "recast": "可再次施放", "tick": "持续跳伤害或效果", "expire": "到期触发",
+           "always": "常驻效果", "damage_dealt": "造成伤害时触发", "damage_taken": "受伤时触发", "ability_hit": "技能命中触发",
+           "state_max": "叠满触发"},
+    "cc": {"slow": "减速", "stun": "眩晕", "root": "禁锢", "airborne": "击飞", "suppress": "压制", "charm": "魅惑", "fear": "恐惧",
+           "taunt": "嘲讽", "sleep": "睡眠", "silence": "沉默", "blind": "致盲", "disarm": "缴械", "ground": "禁足", "polymorph": "变形",
+           "knockdown": "击落", "nearsight": "视野遮蔽"},
+    "status": {"immune": "不可选中 / 无敌", "stealth": "隐身", "cc_immune": "免疫控制", "tough": "减伤", "cleanse": "净化",
+               "revealed": "显形", "ghost": "无视碰撞", "spell_shield": "法术护盾", "grievous_wounds": "重伤", "ignore_terrain": "穿越地形"},
+    "stat": {"AS": "攻速", "AD": "攻击力", "MS": "移速", "AP": "法强", "resist": "双抗", "range": "攻击距离", "HP": "生命值",
+             "lifesteal": "吸血", "armor_pen": "护甲穿透", "magic_pen": "法术穿透", "crit": "暴击", "size": "体型", "tenacity": "韧性"},
+    "side": {"self": "自己", "ally": "队友", "enemy": "敌人", "other": "召唤物"},
+    "kw": {"terrain": "制造地形", "death": "死亡 / 复活机制", "clone": "分身", "trap": "陷阱", "pet": "宠物 / 炮台", "global": "全图",
+           "execute": "斩杀"},
+    "plain": {"charges": "充能", "damage@one": "单体伤害", "damage@area": "范围伤害", "damage:pct_hp": "百分比生命伤害",
+              "damage:true": "真实伤害", "execute": "斩杀", "cc:hard@one": "单体硬控", "cc:hard@area": "范围硬控", "cc:soft@one": "单体软控",
+              "cc:soft@area": "范围软控", "move@self": "自身位移", "move:dash@self": "冲刺", "move:blink@self": "闪现",
+              "move:swap@self": "换位", "move:to_unit": "冲向目标", "move:far": "远距离位移", "move@ally": "移动队友",
+              "displace@enemy": "强制移动敌人", "displace:pull": "拉拽", "displace:knockback": "击退", "heal@self": "回复自己",
+              "heal@ally": "治疗队友", "shield@self": "给自己护盾", "shield@ally": "给队友护盾", "helps_ally": "帮助队友",
+              "cooldown:refund": "返还冷却", "spawn": "召唤 / 放置物", "attack_reset": "重置普攻", "form_switch": "切换形态",
+              "self_cc": "施放时自己受限", "slot:ultimate": "大招"},
+}
+
+
+def zh_atom(a):
+    """a short Chinese name for a feature, or None for bookkeeping features that are not worth showing"""
+    W = ZH_WORDS
+    if a in W["plain"]:
+        return W["plain"][a]
+    if a.startswith("ult&"):
+        inner = zh_atom(a[4:])
+        return f"大招：{inner}" if inner else None
+    head, _, rest = a.partition(":")
+    if head in ("kind", "range", "on", "kw"):
+        return W[head].get(rest)
+    if head == "cc":
+        return W["cc"].get(rest)
+    if head == "status":
+        fam, _, sd = rest.partition("@")
+        return f"{W['status'].get(fam, fam)}（{W['side'].get(sd, sd)}）" if fam in W["status"] else None
+    if head in ("buff", "debuff"):
+        st, _, sd = rest.partition("@")
+        if st not in W["stat"]:
+            return None
+        return f"{'削弱' if head == 'debuff' else '强化'}{W['stat'][st]}（{W['side'].get(sd, sd)}）"
+    return None
+
+
+FINGER = [  # the champion "fingerprint": (label, unit, how to compute from the champion's ability rows and base stats)
+    ("位移", "个技能", r"^move@self$"), ("硬控", "个技能", r"^cc:hard@"), ("软控", "个技能", r"^cc:soft@"),
+    ("回复 / 护盾自己", "个技能", r"^(heal|shield)@self$"), ("减伤 / 免疫", "个技能", PROFILE["tough"]),
+    ("帮助队友", "个技能", PROFILE["helps_ally"]), ("普攻相关", "个技能", r"^on:attack_hit$|^attack_reset$|^buff:(AS|range)@self$"),
+    ("范围伤害", "个技能", r"^damage@area$"),
+]
+
+
+def fingerprints(D):
+    rows, DD, out = D["rows"], D["DD"], {}
+    for c in D["champs"]:
+        ab = [rows[i] for i in D["idx"][c]]
+        main = [r for r in ab if len(r["key"]) == 1]
+        v = [sum(any(re.search(pat, a) for a in r["atoms"]) for r in main) for _, _, pat in FINGER]
+        st = DD[c]["stats"]
+        dmg = sum(math.expm1(r["nums"][4] * math.log1p(1500)) for r in main if r["slot"] != "P")
+        v += [round(max([r["nums"][1] * 3000 for r in main] + [0])), round(dmg), st["attackrange"],
+              round((st["hp"] + 17 * st["hpperlevel"]) * (1 + (st["armor"] + 17 * st["armorperlevel"]) / 100))]
+        out[c] = v
+    dims = [[n, u] for n, u, _ in FINGER] + [["最远技能射程", "码"], ["一套技能伤害（参考面板）", ""], ["普攻距离", "码"],
+                                             ["18 级物理等效生命", ""]]
+    M = np.array(list(out.values()), float)
+    scale = [float(max(np.percentile(M[:, j], 97), 1)) for j in range(M.shape[1])]
+    return {"dims": [[n, u, round(s_, 1)] for (n, u), s_ in zip(dims, scale)], "values": out}
 
 
 def main():
@@ -412,6 +489,18 @@ def main():
     for name in ("tag_agreement.json", "benchmark.json"):
         if (OUT / name).exists():
             extra[name.split(".")[0]] = json.load(open(OUT / name, encoding="utf-8"))
+    # everything the page needs to compare any two champions itself: sparse feature vectors, their Chinese names,
+    # the numeric part, the champion similarity matrix and the fingerprints
+    Wm, feats = D["W"], D["features"]
+    compare = {
+        "features": [zh_atom(f) for f in feats],
+        "abilities": {f'{r["champion"]}/{r["key"]}': {"w": [[int(j), round(float(Wm[i, j]), 3)] for j in np.nonzero(Wm[i])[0]],
+                                                      "n": [round(float(x), 3) for x in r["nums"]]}
+                      for i, r in enumerate(rows) if len(r["key"]) == 1},
+        "champs": champs, "sim": [[int(round(100 * K[i, j])) for j in range(n)] for i in range(n)],
+        "weights": [CFG["w_atom"], CFG["w_num"]], "finger": fingerprints(D),
+    }
+    json.dump(compare, open(OUT / "compare.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     json.dump({"abilities": ab_nn, "champions": champ_nn, "summary": summary, "map": cmap, "slot_caps": slot_caps, **extra},
               open(OUT / "model_similarity.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
     print(json.dumps(summary, ensure_ascii=False))
