@@ -238,7 +238,7 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <p class="sub">按上面的定位和“要 / 不要”，从现有技能里挑五个（每个键一个，来自五个不同的英雄），让它们合起来正好具备你要的能力、不带你不要的，并尽量选同定位、同为近战或远程、不依赖原英雄其他技能的。这是一份由先例拼成的初稿，不是发明：每个形状和数值都是已经上线过的。<span id="dsKitTest"></span></p>
     <div class="controls"><button type="button" id="dsAgain">换一套</button><span class="sub" id="dsKitNote"></span></div>
     <div class="scroll"><table id="dsKit"></table></div>
-    <p class="note" id="dsBal"></p>
+    <div class="note" id="dsBal"></div>
     <div class="grid2">
       <div><h3>各键位的数值区间</h3><p class="sub">中间是中位数，括号里是十分之一到十分之九的范围。伤害是满级技能打在固定面板上的参考值。<span id="dsNumNote"></span></p><div class="scroll"><table id="dsNums"></table></div></div>
       <div><h3>最接近的现有英雄</h3><p class="sub">按定位和所选能力找。<span id="dsPreNote"></span></p><div id="dsPre"></div></div>
@@ -635,7 +635,7 @@ async function main(){
   function renderCompare(){
     const a=simCur,b=cmpB, row=simRow(a), sim=row[CIX[b]]/100, rank=row.filter((v,i)=>i!==CIX[a]&&v>row[CIX[b]]).length+1, val=k=>(CMP[k][CIX[a]][CIX[b]]/100).toFixed(2);
     $("cmpTitle").innerHTML=`<span class="sideA">${esc(C[a].zh)}</span> 对 <span class="sideB">${esc(C[b].zh)}</span>：综合相似度 ${val("all")} <span class="sub" style="font-weight:400">技能构造 ${val("sim")} · 连招结果 ${val("combo")} · 打法 ${val("play")}</span>`;
-    $("cmpSub").textContent=a===b?"同一个英雄。":`${C[a].zh} 走${lanes(a)}，${C[b].zh} 走${lanes(b)}。按${MODE[radMode]}，在全部 ${ids.length-1} 个其他英雄里，${C[b].zh} 是第 ${rank} 像 ${C[a].zh} 的。按${MODE[radMode]}和 ${C[a].zh} 最像的（点一下设为 B）：`;
+    $("cmpSub").textContent=a===b?"同一个英雄。":`${C[a].zh} 走${lanes(a)}，${C[b].zh} 走${lanes(b)}。按${MODE[radMode]}，在全部 ${ids.length-1} 个其他英雄里，${C[b].zh} 是第 ${rank} 像 ${C[a].zh} 的，比 ${Math.round((1-rank/(ids.length-1))*100)}% 的英雄更像（相似度的绝对值普遍不高，每个英雄最像的那一个通常也只有 0.65 到 0.76，所以看名次比看数值更准）。按${MODE[radMode]}和 ${C[a].zh} 最像的（点一下设为 B）：`;
     $("cnn").innerHTML=CMP.champs.filter(k=>k!==a&&C[k]).sort((p,q)=>row[CIX[q]]-row[CIX[p]]).slice(0,8).map(k=>`<button type="button" data-b="${k}" aria-pressed="${k===b}">${esc(C[k].zh)} ${(row[CIX[k]]/100).toFixed(2)}</button>`).join("");
     $("cmpCombo").innerHTML=comboChart(a,b);
     $("cmpFinger").innerHTML=fingerChart(a,b);
@@ -765,9 +765,14 @@ async function main(){
           return `<tr><td><span class="slot">${sl==="P"?"被动":sl}</span></td><td><b>${esc(zhn(a.c))}</b> 的 ${a.s==="P"?"被动":a.s}「${esc(a.name)}」<div class="sub">${CLZ[a.cls]} · ${a.melee?"近战":"远程"}${a.coupled?` · 和原英雄的其他技能有 ${a.coupled} 处联动，单拿出来要改`:""}</div></td><td>${a.caps.map(j=>`<span class="tag" style="${w[j]?"":"opacity:.5;text-decoration:line-through"}">${cz(DS.caps[j])}</span>`).join("")||"<span class='sub'>—</span>"}</td><td>${ab?shape(a.c,a.s,ab,"var(--accent)"):""}</td></tr>`;}).join("");
         $("dsKitNote").textContent=(miss.length?`没能凑齐：${miss.map(cz).join("、")}。`:"你要的能力都凑齐了。")+(extra.length?`多带了你没要的：${extra.map(cz).join("、")}（表里划掉的）。`:"")+(ds.ban.size?` 已排除 ${ds.ban.size} 个用过的英雄。`:"");
         const ed=Math.round(DK.plain+ds.kit.reduce((a,x)=>a+x.dmg,0)), ec=ds.kit.reduce((a,x)=>a+x.cc,0), okd=ed>=band[0]&&ed<=band[1], okc=ec>=NM.cc[0]&&ec<=NM.cc[2];
-        $("dsBal").innerHTML=`<b>平衡性粗查</b>：一套技能加两次普攻，估算打出 <b>${ed}</b> 伤害，${CLZ[ds.p]}常见范围是 ${band[0]}–${band[1]}（中位 ${NM.dmg[1]}）${okd?"，在范围内":`，<span class="sideB">${ed<band[0]?"偏低":"偏高"}</span>`}；硬控合计 <b>${ec.toFixed(1)}</b> 秒，常见范围 ${NM.cc[0]}–${NM.cc[2]} 秒${okc?"":`，<span class="sideB">${ec<NM.cc[0]?"偏少":"偏多"}</span>`}。<span class="sub">估算是把各技能单独打出的伤害相加；回测中它和模拟器实跑结果相差中位 ${Math.round(DK.tests["2019"].est_err*100)}%。</span>`;
+        {const K=ds.kit, bs=K.filter(a=>"QWE".includes(a.s)&&a.cd).map(a=>a.cd), cdm=bs.length?bs.reduce((a,b)=>a+b,0)/bs.length:0, ult=(K.find(a=>a.s==="R")||{}).cd||0, sus=K.reduce((a,x)=>a+x.sus,0), mv=K.filter(a=>a.caps.includes(DS.caps.indexOf("mobility"))).length;
+          const row=(name,val,unit,b,lowW,highW,fmt)=>{const lo=b[0],hi=b[2],st=val<lo?lowW:val>hi?highW:""; return `<tr><td>${name}</td><td class="num"><b>${fmt?fmt(val):val}</b>${unit}</td><td class="num sub">${b[0]}–${b[2]}${unit}（中位 ${b[1]}）</td><td>${st?`<span class="sideB">${st}</span>`:"在范围内"}</td></tr>`;};
+          const tune=!okd?`把各技能的伤害整体${ed>band[1]?"下调":"上调"}约 ${Math.round(Math.abs(NM.dmg[1]/ed-1)*100)}%，可以回到${CLZ[ds.p]}的中位水平（${NM.dmg[1]}）。`:"";
+          $("dsBal").innerHTML=`<b>平衡性粗查</b>（和现有${CLZ[ds.p]}的十分之一到十分之九范围比）<div class="scroll"><table><tr><th>项目</th><th class="num">这套草稿</th><th class="num">常见范围</th><th>判断</th></tr>`+
+            row("一套技能加两次普攻的伤害",ed,"",NM.dmg,"偏低","偏高")+row("硬控合计",ec," 秒",NM.cc,"偏少","偏多",v=>v.toFixed(1))+row("小技能平均冷却（一级）",cdm," 秒",NM.cd,"偏短","偏长",v=>v.toFixed(1))+row("大招冷却（一级）",ult," 秒",NM.ult_cd,"偏短","偏长")+row("自我回复 + 护盾",sus,"",NM.sus,"偏少","偏多")+row("带位移的技能数",mv," 个",NM.moves,"偏少","偏多")+
+            `</table></div>${tune?`<b>调整建议</b>：${tune}`:""}<span class="sub">伤害、硬控、回复是把各技能单独打出的数相加；回测中伤害估算和模拟器实跑相差中位 ${Math.round(DK.tests["2019"].est_err*100)}%，个别组合会差得多。</span>`;}
         const tk=DK.tests["2019"];
-        $("dsKitTest").textContent=` 回测：给 2019 年以后的 ${tk.n} 个英雄各自的定位和真实能力清单，只用更早的技能来拼。${tk.valid} 套全部通过校验，${tk.runs} 套能在模拟器里跑完连招；在搜索没用到的细节特征上，草稿和本尊的相似度平均 ${tk.draft.toFixed(2)}，最接近的老英雄是 ${tk.nearest.toFixed(2)}，随机一个同定位老英雄是 ${tk.random.toFixed(2)}，事后才知道的最佳老英雄是 ${tk.oracle.toFixed(2)}。${Math.round(tk.in_band*100)}% 的草稿在模拟器里打出的伤害落在同定位的常见范围内。如果只给定位、能力清单也让工具自己猜，相似度降到 ${tk.brief_only.toFixed(2)}，只比“定位最接近的老英雄”（${tk.brief_nearest.toFixed(2)}）好一点：能力清单还是得由设计者来定。`;
+        $("dsKitTest").textContent=` 回测：给 2019 年以后的 ${tk.n} 个英雄各自的定位和真实能力清单，只用更早的技能来拼。${tk.valid} 套全部通过校验，${tk.runs} 套能在模拟器里跑完连招；在搜索没用到的细节特征上，草稿和本尊的相似度平均 ${tk.draft.toFixed(2)}，最接近的老英雄是 ${tk.nearest.toFixed(2)}，随机一个同定位老英雄是 ${tk.random.toFixed(2)}，事后才知道的最佳老英雄是 ${tk.oracle.toFixed(2)}。${Math.round(tk.in_band*100)}% 的草稿在模拟器里打出的伤害落在同定位的常见范围内。如果只给定位、能力清单也让工具自己猜，相似度降到 ${tk.brief_only.toFixed(2)}，只比“定位最接近的老英雄”（${tk.brief_nearest.toFixed(2)}）好一点：能力清单还是得由设计者来定。${tk.partial?`不必全定：只定工具最拿不准的 3 项，相似度 ${tk.partial["3"].toFixed(2)}；定 6 项 ${tk.partial["6"].toFixed(2)}；定 10 项 ${tk.partial["10"].toFixed(2)}；22 项全定 ${tk.draft.toFixed(2)}。上面能力表里概率接近一半的那几行就是最该由你来定的。`:""}`;
       }
       // rare and common pairs among what was chosen
       const have=new Set(DS.caps.filter((k,j)=>want[j])); have.add(ds.melee?"melee":"ranged");

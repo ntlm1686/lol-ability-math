@@ -144,10 +144,10 @@ def check(model):
 FULL = ["Q", "A", "W", "E", "R", "A"]
 
 
-def outcome(model, order=FULL):
+def outcome(model, order=FULL, full=False):
     """what a full rotation does against the reference dummy -> (damage in 6 s, seconds of hard crowd control)"""
     v = combo.profile(model, None, order)["v"]
-    return v["dmg6"], v["hard_cc"]
+    return (v["dmg6"], v["hard_cc"], v["sustain"]) if full else (v["dmg6"], v["hard_cc"])
 
 
 def solo_numbers(pool):
@@ -158,20 +158,23 @@ def solo_numbers(pool):
     for a in pool:
         if a["c"] not in base:
             m = json.load(open(MODELS / f"{a['c']}.json", encoding="utf-8"))
-            base[a["c"]] = (m, outcome(m, ["A", "A"]))
+            base[a["c"]] = (m, outcome(m, ["A", "A"], True))
     plain = float(np.median([b[1][0] for b in base.values()]))
     for a in pool:
-        m, (d0, c0) = base[a["c"]]
+        m, (d0, c0, h0) = base[a["c"]]
         if a["s"] == "P":
-            a["dmg"], a["cc"] = round(d0 - plain, 1), round(c0, 2)
+            a["dmg"], a["cc"], a["sus"] = round(d0 - plain, 1), round(c0, 2), round(h0)
         else:
-            d, c = outcome(m, [a["s"], "A", "A"])
-            a["dmg"], a["cc"] = round(d - d0, 1), round(max(0.0, c - c0), 2)
+            d, c, h = outcome(m, [a["s"], "A", "A"], True)
+            a["dmg"], a["cc"], a["sus"] = round(d - d0, 1), round(max(0.0, c - c0), 2), round(max(0.0, h - h0))
     return plain
 
 
 def estimate(kit, plain):
     return plain + sum(kit[s]["dmg"] for s in SLOTS), sum(kit[s]["cc"] for s in SLOTS)
+
+
+MOB = list(CAPS).index("mobility")
 
 
 def kit_atoms(model):
@@ -201,6 +204,10 @@ def main():
         return float(num / (np.sqrt(sum(idf(a) ** 2 for a in A)) * np.sqrt(sum(idf(a) ** 2 for a in B)) + 1e-9))
 
     plain = solo_numbers(pool)
+    AB0 = {(r["champion"], r["slot"]): r for r in D["AB"]}
+    for a in pool:  # first-rank cooldown from the patch data
+        cd = (AB0.get((a["c"], a["s"])) or {}).get("cd") or []
+        a["cd"] = float(cd[0]) if cd and cd[0] else 0.0
     by_c = {c: {a["s"]: a for a in pool if a["c"] == c} for c in D["champs"]}
     # the same estimate on real kits gives the norm per class that a draft is held against
     est_real = {c: estimate(k, plain) for c, k in by_c.items() if set(k) == set(SLOTS)}
@@ -210,7 +217,11 @@ def main():
         for t_ in sorted({DD[c]["tags"][0] for c in est_real}):
             dm = [est_real[c][0] for c in cs if c in est_real and DD[c]["tags"][0] == t_]
             cc = [est_real[c][1] for c in cs if c in est_real and DD[c]["tags"][0] == t_]
-            out_[t_] = {"dmg": [round(float(np.quantile(dm, q))) for q in (0.1, 0.5, 0.9)], "cc": [round(float(np.quantile(cc, q)), 2) for q in (0.1, 0.5, 0.9)], "n": len(dm)}
+            ks = [by_c[c] for c in cs if c in est_real and DD[c]["tags"][0] == t_]
+            qs = lambda v, r=1: [round(float(np.quantile(v, q)), r) for q in (0.1, 0.5, 0.9)]
+            out_[t_] = {"dmg": [round(float(np.quantile(dm, q))) for q in (0.1, 0.5, 0.9)], "cc": [round(float(np.quantile(cc, q)), 2) for q in (0.1, 0.5, 0.9)], "n": len(dm),
+                        "cd": qs([np.mean([k[x]["cd"] for x in "QWE" if k[x]["cd"]] or [0]) for k in ks]), "ult_cd": qs([k["R"]["cd"] for k in ks if k["R"]["cd"]]),
+                        "sus": qs([sum(k[x]["sus"] for x in SLOTS) for k in ks], 0), "moves": qs([sum(MOB in k[x]["caps"] for x in SLOTS) for k in ks], 0)}
         return out_
     norms = norms_of(D["champs"])
     from sklearn.linear_model import LogisticRegression
@@ -224,6 +235,7 @@ def main():
         t = {"n": 0, "valid": 0, "runs": 0, "caps": [], "caps_nearest": [], "draft": [], "nearest": [], "random": [], "oracle": [],
              "brief_only": [], "brief_nearest": [], "in_band": [], "est": [], "act": []}
         trc = [c for c in D["champs"] if year[c] < split]
+        partial = {}
         nold = norms_of(trc)  # the band a draft is steered into comes from earlier kits only
         Xtr, Ytr = np.array([BX[c] for c in trc]), np.array([Y[c] for c in trc])
         clf = [LogisticRegression(C=0.5, max_iter=500).fit(Xtr, Ytr[:, j]) if 3 < Ytr[:, j].sum() < len(trc) - 3 else None for j in range(len(names))]
@@ -256,6 +268,15 @@ def main():
             t["brief_only"].append(sim(kit_atoms(to_model(kit2)), real[c]))
             near2 = max(oldc, key=lambda d: -float(np.abs(np.array(BX[d]) - np.array(BX[c])).sum()))
             t["brief_nearest"].append(sim(real[near2], real[c]))
+            # in between: the designer settles only the k capabilities the brief says least about, the tool guesses the rest
+            if split == 2019:
+                pr_ = np.array([m.predict_proba([BX[c]])[0, 1] if m else Ytr[:, j].mean() for j, m in enumerate(clf)])
+                unsure = np.argsort(np.abs(pr_ - 0.5))
+                for k_ in (3, 6, 10):
+                    g2 = list(g)
+                    for j in unsure[:k_]:
+                        g2[j] = Y[c][j]
+                    partial.setdefault(k_, []).append(sim(kit_atoms(to_model(assemble(old, g2, cls, melee, band=band, plain=plain))), real[c]))
             # balance: is the estimate close to what the simulator says, and does the draft land in its class's usual range
             if crash is None:
                 e_d, e_c = estimate(kit, plain)
@@ -267,6 +288,8 @@ def main():
                              "draft": round(t["draft"][-1], 2), "nearest": [near, round(t["nearest"][-1], 2)], "errors": errors[:2], "crash": crash})
         est, act = np.array(t.pop("est")), np.array(t.pop("act"))
         res[str(split)] = {k: (round(float(np.mean(v)), 3) if isinstance(v, list) else v) for k, v in t.items()}
+        if partial:
+            res[str(split)]["partial"] = {str(k_): round(float(np.mean(v)), 3) for k_, v in partial.items()}
         res[str(split)]["est_corr"] = round(float(np.corrcoef(est, act)[0, 1]), 2)
         res[str(split)]["est_err"] = round(float(np.median(np.abs(est / np.maximum(act, 1) - 1))), 3)
         res[str(split)]["beats_nearest"] = round(float(np.mean(np.array(t["draft"]) > np.array(t["nearest"]))), 3)
@@ -280,7 +303,7 @@ def main():
     res["estimate_real"] = {"corr": round(float(np.corrcoef(e_, a_)[0, 1]), 2), "err": round(float(np.median(np.abs(e_ / np.maximum(a_, 1) - 1))), 3)}
     print("估算对模拟（真实技能组）", res["estimate_real"], "各定位常见范围", norms)
     out = {"plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE}, "tests": res, "examples": rows,
-           "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"], "dmg": a["dmg"], "cc": a["cc"],
+           "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"], "dmg": a["dmg"], "cc": a["cc"], "sus": a["sus"], "cd": a["cd"],
                      "name": (AB.get((a["c"], a["s"])) or {}).get("name_zh") or a["s"]} for a in pool]}
     json.dump(out, open(OUT / "designkit.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
