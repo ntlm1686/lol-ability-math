@@ -1,0 +1,105 @@
+{
+ "hero": "slardar",
+ "state": {
+  "sprint": {"kind": "buff", "on": "self", "duration": 10, "desc": "守护冲刺：加速、穿过单位"},
+  "puddle": {"kind": "entity", "on": "self", "duration": 7, "desc": "鱼人碎击留下的水洼"},
+  "bash_count": {"kind": "stack", "on": "self", "max": 3, "duration": null, "desc": "深海重击的攻击计数"},
+  "in_water": {"kind": "flag", "on": "self", "duration": null, "desc": "斯拉达站在水洼、水迹或河道里"},
+  "hazed": {"kind": "mark", "on": "target", "duration": 18, "desc": "侵蚀雾霭：降低护甲、被真视、身后留下水迹"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Guardian Sprint", "kind": "active", "max_rank": 4,
+   "inputs": {"fade_left": "冲刺后段减速抗性剩余比例：2.5 秒时为 1，冲刺结束时为 0"},
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "mana", "amount": "25"}, "cooldown": "[33, 28, 23, 18]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "sprint"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.10, 0.18, 0.26, 0.34]", "duration": 10},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 10},
+      {"type": "buff", "stat": "slow_resist", "to": "self", "amount": "1.00", "duration": 2.5}
+    ]},
+    {"when": "after", "t": 2.5, "do": [
+      {"type": "buff", "stat": "slow_resist", "to": "self", "amount": "1.00 * fade_left", "duration": "10 - 2.5"}
+    ]}
+   ],
+   "assumptions": [
+    "可被驱散；立即施放",
+    "持续 10 秒，移动速度加 10/18/26/34%（按百分比理解），可以穿过单位（ghost）",
+    "前 2.5 秒有 100% 减速抗性，之后在剩下的冲刺时间内逐渐消失；消失曲线资料没说，用输入 fade_left 表示；slow_resist 是自造的属性名"
+   ]
+  },
+  "W": {
+   "name": "Slithereen Crush", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 325, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[8.5, 8.0, 7.5, 7.0]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[60, 140, 220, 300]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.8},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "t": 0.8, "strength": "[0.20, 0.25, 0.30, 0.35]", "duration": "[3, 4, 5, 6]"},
+      {"type": "spawn", "entity": "puddle", "at": "self", "radius": 325},
+      {"type": "state", "op": "set", "name": "puddle", "amount": "7"}
+    ]}
+   ],
+   "assumptions": [
+    "物理伤害；不穿透技能免疫；强驱散才能驱散",
+    "眩晕 0.8 秒，结束后减速 20/25/30/35%，持续 3/4/5/6 秒",
+    "留下 325 半径水洼，持续 7 秒（配合海洋哨兵）"
+   ]
+  },
+  "E": {
+   "name": "Bash of the Deep", "kind": "passive", "max_rank": 4,
+   "events": [
+    {"when": "attack_hit", "if": "bash_count >= 3", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[35, 90, 145, 200]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1},
+      {"type": "state", "op": "clear", "name": "bash_count"}
+    ]},
+    {"when": "attack_hit", "if": "bash_count < 3", "do": [
+      {"type": "state", "op": "add", "name": "bash_count", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "物理伤害；穿透技能免疫；强驱散才能驱散",
+    "每攻击 3 次，下一次攻击重击：额外 35/90/145/200 物理伤害并眩晕 1 秒"
+   ]
+  },
+  "D": {
+   "name": "Seaborn Sentinel", "kind": "passive",
+   "events": [
+    {"when": "always", "if": "in_water", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "18"},
+      {"type": "buff", "stat": "HP_regen", "to": "self", "amount": "1.75"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "1.8"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.114 * AD"}
+    ]}
+   ],
+   "assumptions": [
+    "站在水洼、水迹或河道里时获得：移动速度 18、生命恢复 1.75、护甲 1.8、攻击力 11.4%",
+    "移动速度 18 按固定值处理，资料没写单位；攻击力 11.4% 的基数资料没说，按总攻击力写",
+    "数值都是小数，可能随等级变化，资料只给一个值，按固定值处理；HP_regen 是自造的属性名"
+   ]
+  },
+  "R": {
+   "name": "Corrosive Haze", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 900, "cast_time": 0.3, "cost": {"resource": "mana", "amount": "25"}, "cooldown": "5"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "hazed"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "[-8, -14, -20]", "duration": 18},
+      {"type": "status", "kind": "revealed", "to": "target", "duration": 18},
+      {"type": "vision", "duration": 18}
+    ]},
+    {"when": "tick", "state": "hazed", "every": 0.5, "do": [
+      {"type": "spawn", "entity": "puddle_trail", "at": "target", "radius": 100, "duration": 7}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "降低护甲 8/14/20，持续 18 秒；给予目标真视（显示隐身）和视野",
+    "目标身后留下半径 100 的水迹，每段持续 7 秒；生成频率资料没给，按每 0.5 秒一段写"
+   ]
+  }
+ }
+}

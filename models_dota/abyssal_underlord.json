@@ -1,0 +1,108 @@
+{
+ "hero": "abyssal_underlord",
+ "state": {
+  "firestorm": {"kind": "timer", "on": "self", "duration": 7, "desc": "火焰风暴：目标区域持续落下火焰波"},
+  "burning": {"kind": "mark", "on": "target", "duration": 2, "desc": "被火焰风暴点燃，按最大生命百分比持续受伤"},
+  "pit": {"kind": "entity", "on": "self", "duration": 12, "desc": "怨念深渊：进入的单位被定身并受伤"},
+  "atrophy_bonus": {"kind": "accumulator", "on": "self", "duration": null, "desc": "衰退光环范围内敌人死亡带来的临时攻击力，时长随等级变化"},
+  "portal": {"kind": "entity", "on": "self", "duration": 20, "desc": "恶魔之门：一对相连的传送门"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Firestorm", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 675, "radius": 425, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[110, 125, 140, 155]"}, "cooldown": "[16, 15, 14, 13]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [{"type": "state", "op": "set", "name": "firestorm"}]},
+    {"when": "tick", "state": "firestorm", "every": 1, "count": 6, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 55, 80, 105]"},
+      {"type": "state", "op": "set", "name": "burning"}
+    ]},
+    {"when": "tick", "state": "burning", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[0.015, 0.02, 0.025, 0.03] * t_max_hp"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；燃烧可被驱散",
+    "共 6 波火焰，每 1 秒一波，整个风暴持续 7 秒；每波命中会刷新 2 秒燃烧",
+    "燃烧每 1 秒造成目标最大生命 1.5/2/2.5/3% 的伤害（MAX HP BURN DAMAGE 按每秒理解）"
+   ]
+  },
+  "W": {
+   "name": "Pit of Malice", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 675, "radius": 400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[110, 120, 130, 140]"}, "cooldown": "[30, 25, 20, 15]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [{"type": "state", "op": "set", "name": "pit"}]},
+    {"when": "tick", "state": "pit", "every": 3.6, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 30, 40, 50]"},
+      {"type": "cc", "kind": "root", "to": "enemies_in_area", "duration": "[1.5, 1.6, 1.7, 1.8]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "深渊存在 12 秒；单位进入时受到伤害并被定身 1.5/1.6/1.7/1.8 秒，同一单位每 3.6 秒最多被定身一次",
+    "写成站在深渊里的敌人每 3.6 秒被伤害并定身一次；资料没说伤害是否也受 3.6 秒间隔限制，按同样处理"
+   ]
+  },
+  "E": {
+   "name": "Atrophy Aura", "kind": "passive", "max_rank": 4,
+   "inputs": {"t_base_AD": "光环内敌人的基础攻击力", "victim_is_hero": "死亡的敌人是英雄（1 是，0 否）"},
+   "cast": {"radius": 900},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "enemies_in_area", "amount": "-[0.08, 0.16, 0.24, 0.32] * t_base_AD"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[30, 35, 40, 45] if victim_is_hero else [2, 4, 6, 8]", "duration": "[30, 40, 50, 60]"},
+      {"type": "state", "op": "add", "name": "atrophy_bonus", "amount": "[30, 35, 40, 45] if victim_is_hero else [2, 4, 6, 8]"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "900 范围内敌方单位失去 8/16/24/32% 的基础攻击力",
+    "资料的 kill 指光环内任何敌人死亡（不一定是孽主击杀）；英雄死亡加 30/35/40/45 攻击力，小兵加 2/4/6/8，持续 30/40/50/60 秒",
+    "资料没说多次加成是否叠加、各自计时，这里按叠加处理（累积在 atrophy_bonus）"
+   ]
+  },
+  "P": {
+   "name": "Invading Force", "kind": "passive",
+   "inputs": {"via_gate": "通过恶魔之门传送（1 是，0 否）", "ally_max_hp": "传送的友方英雄最大生命"},
+   "events": [
+    {"when": "custom", "desc": "友方英雄完成传送", "do": [
+      {"type": "shield", "to": "ally", "amount": "0.085 * ally_max_hp * (2 if via_gate else 1)", "duration": 6, "dtype": "physical"},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "0.095 * (2 if via_gate else 1)", "duration": 6}
+    ]}
+   ],
+   "assumptions": [
+    "友方英雄传送后获得最大生命 8.5% 的物理伤害护盾和 9.5% 移速（MOVESPEED 9.5 按百分比理解），持续 6 秒",
+    "通过恶魔之门传送时加成翻倍"
+   ]
+  },
+  "R": {
+   "name": "Fiend's Gate", "kind": "active", "max_rank": 3,
+   "inputs": {"gate_distance": "两扇门之间的距离"},
+   "cast": {"targeting": "location", "min_range": 1500, "cost": {"resource": "mana", "amount": "175"}, "cooldown": "[115, 105, 95]"},
+   "events": [
+    {"when": "cast", "if": "gate_distance >= 1500", "do": [
+      {"type": "spawn", "entity": "恶魔之门（一扇在孽主身边，一扇在目标点）", "at": "self_and_target_location", "hull_radius": 8, "min_distance_from_fountain": 1425},
+      {"type": "state", "op": "set", "name": "portal"}
+    ]},
+    {"when": "custom", "desc": "友方英雄对一扇门持续施法", "if": "portal", "do": [
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": "[3.5, 3.25, 3]"},
+      {"type": "move", "kind": "blink", "who": "ally", "to": "other_portal", "t": "[3.5, 3.25, 3]"}
+    ]},
+    {"when": "custom", "desc": "敌方摧毁传送门", "do": [
+      {"type": "resource", "op": "restore", "resource": "enemy_gold", "amount": "[20, 30, 40]"},
+      {"type": "resource", "op": "restore", "resource": "enemy_xp", "amount": "[20, 30, 40]"}
+    ]}
+   ],
+   "assumptions": [
+    "可被驱散",
+    "两扇门相距至少 1500，持续 20 秒；英雄对门持续施法 3.5/3.25/3 秒后传送到另一扇门",
+    "资料没有说明，按名字理解：门被摧毁时敌方获得 20/30/40 金钱和经验（GOLD/XP BOUNTY）",
+    "资料没有说明，DISTANCE FROM FOUNTAIN = 1425 理解为门不能离泉水太近，HULL RADIUS = 8 是门的碰撞体积"
+   ]
+  }
+ }
+}

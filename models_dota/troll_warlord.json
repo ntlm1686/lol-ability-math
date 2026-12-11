@@ -1,0 +1,124 @@
+{
+ "hero": "troll_warlord",
+ "state": {
+  "melee_form": {"kind": "flag", "on": "self", "duration": null, "desc": "近战形态（关为远程形态）"},
+  "fervor_stacks": {"kind": "stack", "on": "self", "max": 10, "duration": null, "desc": "热血战魂：连续攻击同一目标的层数，换目标清零"},
+  "trance": {"kind": "buff", "on": "self", "duration": 6.5, "desc": "战斗专注：强制攻击最近的敌人，不会被伤害杀死"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Battle Stance", "kind": "toggle",
+   "cast": {"targeting": "self", "cast_time": 0.2, "cost": {"resource": "none", "amount": "0"}},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "melee_form"}]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "melee_form"}]},
+    {"when": "always", "if": "melee_form", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "-350"},
+      {"type": "buff", "stat": "base_attack_time", "to": "self", "amount": "1.4"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "1 * floor(AS_bonus / 30)"}
+    ]}
+   ],
+   "inputs": {"AS_bonus": "巨魔的额外攻击速度"},
+   "derived": {
+    "base_attack_time": "中文：近战形态基础攻击间隔 1.4 已写在 buff 的 amount 里；检查器把名字以 _time 结尾的数值当作时长，只在时长字段里认，所以另列在这里",
+    "armor_per_interval": "中文：每档加 1 护甲，已写在护甲 buff 的 amount 里（1 * floor(AS_bonus / 30)）；数值名含 interval，检查器当作时长只在时长字段里认，所以另列",
+    "attack_speed_interval": "中文：每 30 额外攻击速度为一档，已写在护甲 buff 的 amount 里；数值名含 interval，检查器当作时长，所以另列"
+   },
+   "assumptions": [
+    "从远程切到近战：攻击距离减少 350（BONUS RANGE 理解为远程形态比近战多的距离），基础攻击间隔变为 1.4",
+    "资料说每 30 额外攻击速度加 1 点护甲，只在近战形态还是两种形态都有没说清；这里写在近战形态下",
+    "攻击速度分档向下取整，资料没有说明是否取整"
+   ]
+  },
+  "W": {
+   "name": "Whirling Axes", "kind": "active", "max_rank": 4,
+   "inputs": {"melee_button": "施放的是近战版（1）还是远程版（0）"},
+   "cast": {"targeting": "direction", "range": 950, "width": 100, "angle": 25, "speed": 1500, "radius": 450, "cast_time": 0.2,
+            "cost": {"resource": "none", "amount": "0"}, "cooldown": "9"},
+   "events": [
+    {"when": "hit", "t": 0.2, "if": "not melee_button", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 80, 100, 120]", "axes": 5},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.40", "duration": "[2.5, 3, 3.5, 4]"}
+    ]},
+    {"when": "cast", "if": "melee_button", "do": [
+      {"type": "spawn", "entity": "两把绕身旋转的斧头", "at": "self", "speed": 1250, "hit_radius": 100, "max_radius": 450, "duration": 3}
+    ]},
+    {"when": "hit", "t": 0.2, "if": "melee_button", "window": [0, 3], "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[75, 120, 165, 210]"},
+      {"type": "cc", "kind": "blind", "to": "enemies_in_area", "strength": "0.60", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "一个技能键两个按钮：远程版和近战版，两者共用 9 秒冷却；数据没有法力消耗",
+    "远程版：5 把斧头在 25 度扇形内飞出 950 距离，速度 1500，宽 100；每个敌人只受一次伤害并减速 40%（资料没说一个敌人能否被多把斧头打中，按一次）",
+    "近战版：两把斧头绕巨魔旋转 3 秒，速度 1250，向外扩到 450 半径，命中半径 100；每个敌人只受一次伤害并 60% 几率攻击落空，持续 5 秒",
+    "近战版没有施法时间以外的延迟数据，命中时间写 0.2 秒施法时间，实际是旋转中扫到时"
+   ]
+  },
+  "E": {
+   "name": "Fervor", "kind": "passive", "max_rank": 4,
+   "inputs": {"same_target": "这次攻击和上次攻击是否同一目标（1 是，0 否）"},
+   "events": [
+    {"when": "attack_hit", "if": "same_target", "do": [{"type": "state", "op": "add", "name": "fervor_stacks", "amount": "1"}]},
+    {"when": "attack_hit", "if": "not same_target", "do": [{"type": "state", "op": "clear", "name": "fervor_stacks"}]},
+    {"when": "always", "do": [{"type": "buff", "stat": "AS", "to": "self", "amount": "[15, 20, 25, 30] * fervor_stacks"}]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每次连续攻击同一目标加一层，最多 10 层，每层加 15/20/25/30 攻击速度；换目标清零"
+   ]
+  },
+  "D": {
+   "name": "Berserker's Rage", "kind": "passive", "max_rank": 4,
+   "events": [
+    {"when": "always", "if": "melee_form", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[15, 20, 25, 30]"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "-350"},
+      {"type": "buff", "stat": "base_attack_time", "to": "self", "amount": "1.4"}
+    ]},
+    {"when": "attack_hit", "if": "melee_form", "chance": "0.20", "do": [
+      {"type": "cc", "kind": "root", "to": "target", "duration": "[0.8, 1.2, 1.6, 2]"}
+    ]},
+    {"when": "attack_hit", "if": "not melee_form", "chance": "0.20", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[10, 15, 20, 25]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.08, 0.16, 0.24, 0.32]", "duration": "[0.8, 1.2, 1.6, 2]"},
+      {"type": "buff", "stat": "AS", "to": "target", "amount": "-1 * [8, 16, 24, 32]", "duration": "[0.8, 1.2, 1.6, 2]"}
+    ]}
+   ],
+   "derived": {
+    "base_attack_time": "中文：近战形态基础攻击间隔 1.4，与 Battle Stance 同一数值，已写在 buff 的 amount 里；检查器把 _time 结尾的数值当作时长，所以另列"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "近战形态加 15/20/25/30 移动速度（资料没写是否百分比，按固定值）；BONUS RANGE 350 和 BASE ATTACK TIME 1.4 与 Battle Stance 相同，按同一形态切换理解",
+    "近战形态攻击有 20% 几率诱捕：目标不能移动、不能用位移技能，写成缠绕 0.8/1.2/1.6/2 秒",
+    "远程形态攻击有 20% 几率致残：额外 10/15/20/25 物理伤害，减速 8/16/24/32% 移动速度和 8/16/24/32 攻击速度，持续 0.8/1.2/1.6/2 秒",
+    "MAIM MOVE SLOW 理解为百分比"
+   ]
+  },
+  "R": {
+   "name": "Battle Trance", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "range": 525, "radius": 900, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "150"}, "cooldown": "[90, 80, 70]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "special", "desc": "对自己施加基础驱散"},
+      {"type": "state", "op": "set", "name": "trance"},
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "[0.40, 0.60, 0.80]", "duration": 6.5},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[140, 170, 200]", "duration": 6.5},
+      {"type": "buff", "stat": "tenacity", "to": "self", "amount": "[0.15, 0.20, 0.25]", "duration": 6.5},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.30", "duration": 6.5},
+      {"type": "cc", "kind": "taunt", "to": "self", "duration": 6.5, "source": "900 范围内最近的敌方单位（优先英雄）"},
+      {"type": "special", "desc": "攻击时不会被减速；期间受到的伤害不会致死"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散；施放时对自己基础驱散",
+    "强制持续攻击 900 范围内最近的敌方单位（优先英雄），写成对自己的嘲讽",
+    "吸血 40/60/80%、攻击速度 140/170/200、状态抗性 15/20/25%（用 tenacity 表示）、移动速度 30%（资料没写是否百分比，按百分比）",
+    "数据有 525 施法距离且目标类型为英雄（敌我皆可），描述没说可以对单位施放；按描述写成对自己施放，525 只记在 range 里"
+   ]
+  }
+ }
+}

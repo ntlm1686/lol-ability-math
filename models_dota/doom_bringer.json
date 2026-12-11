@@ -1,0 +1,126 @@
+{
+ "hero": "doom_bringer",
+ "state": {
+  "devouring": {"kind": "timer", "on": "self", "duration": 66, "desc": "正在消化吞噬的小兵，时长等于冷却"},
+  "scorched": {"kind": "buff", "on": "self", "duration": null, "desc": "焦土持续中，时长随技能等级变化"},
+  "burn": {"kind": "mark", "on": "target", "duration": 4, "desc": "阎刃的灼烧"},
+  "doomed": {"kind": "mark", "on": "target", "duration": null, "desc": "末日诅咒，时长随技能等级变化"},
+  "pain_curse": {"kind": "mark", "on": "target", "duration": 2.5, "desc": "等级？之痛的诅咒：记录期间末日造成的伤害"},
+  "pain_dmg": {"kind": "accumulator", "on": "target", "duration": null, "desc": "诅咒期间末日对目标造成的伤害总和"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Devour", "kind": "active", "max_rank": 4,
+   "inputs": {"creep_level": "被吞噬小兵的等级"},
+   "cast": {"targeting": "unit", "range": 300, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "66"}, "cooldown": "66"},
+   "events": [
+    {"when": "hit", "t": 0.3, "if": "creep_level <= [4, 5, 6, 6]", "do": [
+      {"type": "damage", "dtype": "true", "to": "creep_target", "amount": "t_cur_hp"},
+      {"type": "special", "desc": "获得被吞小兵的特殊技能（替代施放时不获得）"},
+      {"type": "state", "op": "set", "name": "devouring"}
+    ]},
+    {"when": "expire", "state": "devouring", "do": [
+      {"type": "resource", "op": "restore", "resource": "gold", "amount": "[35, 70, 105, 140]"}
+    ]}
+   ],
+   "derived": {
+    "hero_ability_steal_time": "中文：99999 秒，表示偷来的技能实际上不会过期；只用于吞噬英雄召唤物的情况，不建模"
+   },
+   "assumptions": [
+    "吞噬敌方或中立小兵（等级不超过 4/5/6/6），直接杀死它，写成造成等于其当前生命的纯粹伤害",
+    "持续时间等于冷却 66 秒，消化结束时获得额外金钱 35/70/105/140，资料没说是开始还是结束时给钱，按游戏知识写在结束时",
+    "资料没有给出是否穿透技能免疫；不能被驱散"
+   ]
+  },
+  "W": {
+   "name": "Scorched Earth", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "range": 666, "radius": 666, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90]"}, "cooldown": "[45, 42, 39, 36]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "scorched", "duration": "[10, 12, 14, 16]"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.07, 0.08, 0.09, 0.10]", "duration": "[10, 12, 14, 16]"},
+      {"type": "buff", "stat": "HP_regen", "to": "self", "amount": "6.66", "duration": "[10, 12, 14, 16]"}
+    ]},
+    {"when": "tick", "state": "scorched", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 30, 40, 50]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "火焰跟随末日，对 666 范围内敌人每秒造成 20/30/40/50 伤害，写成每 1 秒结算一次",
+    "持续 10/12/14/16 秒，期间加 7/8/9/10% 移速和每秒 6.66 生命回复"
+   ]
+  },
+  "E": {
+   "name": "Infernal Blade", "kind": "active", "max_rank": 4,
+   "inputs": {"blade_on": "这次攻击使用阎刃（手动或自动施放）时为 1"},
+   "cast": {"targeting": "unit", "range": 200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "35"}, "cooldown": "[13, 10, 7, 4]"},
+   "events": [
+    {"when": "attack_hit", "if": "blade_on", "do": [
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.66},
+      {"type": "state", "op": "set", "name": "burn"}
+    ]},
+    {"when": "tick", "state": "burn", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[18, 34, 50, 66] + [0.005, 0.0175, 0.03, 0.0425] * t_max_hp"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "攻击附加技能，带阎刃的攻击眩晕 0.66 秒并灼烧 4 秒，每秒伤害 = 18/34/50/66 + 目标最大生命 0.5/1.75/3/4.25%，写成每 1 秒结算一次"
+   ]
+  },
+  "R": {
+   "name": "Doom", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 400, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[150, 200, 250]"}, "cooldown": "[140, 130, 120]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "doomed", "duration": "[12, 14, 16]"},
+      {"type": "status", "kind": "basic_dispel", "to": "target"},
+      {"type": "cc", "kind": "silence", "to": "target", "duration": "[12, 14, 16]"},
+      {"type": "status", "kind": "heal_block", "to": "target", "duration": "[12, 14, 16]"}
+    ]},
+    {"when": "tick", "state": "doomed", "every": 1, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[22, 44, 66]"}
+    ]},
+    {"when": "always", "if": "doomed and t_hp_pct < 0.25", "do": [
+      {"type": "status", "kind": "deniable", "to": "target"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫；不能被驱散",
+    "命中时对目标进行一次基础驱散（basic_dispel 是新造的状态名），之后 12/14/16 秒内不能施法、不能受到任何治疗（heal_block 是新造的状态名），每秒受到 22/44/66 纯粹伤害",
+    "DENIABLE PCT 25 理解为目标生命低于 25% 时可以被友方反补（deniable 是新造的状态名），描述没有提到",
+    "数据说可以对敌我双方施放，描述只说对敌人；对友方的效果未建模"
+   ]
+  },
+  "P": {
+   "name": "Lvl ? Pain", "kind": "passive",
+   "inputs": {"t_level": "目标英雄的等级"},
+   "events": [
+    {"when": "attack_hit", "if": "not pain_curse", "do": [
+      {"type": "state", "op": "set", "name": "pain_curse"},
+      {"type": "state", "op": "clear", "name": "pain_dmg"}
+    ]},
+    {"when": "damage_dealt", "if": "pain_curse", "do": [
+      {"type": "state", "op": "accumulate", "name": "pain_dmg", "amount": "dmg"}
+    ]},
+    {"when": "expire", "state": "pain_curse", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target_and_units_in_area",
+       "amount": "0.10 * pain_dmg * (1 + 0.66 * (1 if floor(t_level / 6) * 6 == t_level else 0))",
+       "radius": "66 * (1 + 0.66 * (1 if floor(t_level / 6) * 6 == t_level else 0))"}
+    ]}
+   ],
+   "assumptions": [
+    "末日的攻击给敌方英雄挂上 2.5 秒诅咒；结束时目标爆出火柱，对它自己和周围 66 范围内所有单位造成诅咒期间受到末日伤害的 10%",
+    "目标等级是 6 的倍数时，伤害和范围增强 66%",
+    "伤害类型资料没有给出，写成魔法伤害",
+    "诅咒期间再次攻击是否刷新资料没有说明，这里不刷新",
+    "只对敌方英雄生效"
+   ]
+  }
+ }
+}

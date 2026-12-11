@@ -1,0 +1,325 @@
+{
+ "hero": "keeper_of_the_light",
+ "state": {
+  "illuminate_channel": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 3,
+   "desc": "冲击波蓄力中，蓄得越久伤害越高"
+  },
+  "chakra_leak": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 5,
+   "desc": "查克拉魔法的漏魔效果"
+  },
+  "bright_trail": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "光明速度：学会后一直存在，用来按移动距离留下视野"
+  },
+  "spirit_form": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "灵魂形态生效中"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Illuminate",
+   "kind": "channel",
+   "max_rank": 4,
+   "inputs": {
+    "channel_time": "蓄力时间（秒，最多 3 秒）"
+   },
+   "cast": {
+    "targeting": "direction",
+    "range": 1800,
+    "width": 400,
+    "speed": 900,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 125, 150, 175]"
+    },
+    "cooldown": "13"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "illuminate_channel"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "illuminate_channel",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "vision",
+       "duration": 10.34,
+       "radius": 400,
+       "distance": "[150, 180, 210, 240]"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "illuminate_channel"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "min(channel_time, 3)",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[185, 290, 395, 500] * min(channel_time, 3) / 3",
+       "range": 1550
+      },
+      {
+       "type": "vision",
+       "duration": 3.34,
+       "radius": 800
+      },
+      {
+       "type": "heal",
+       "to": "allies_hit",
+       "amount": "0.60 * [185, 290, 395, 500] * min(channel_time, 3) / 3 * spirit_form"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "伤害按蓄力时间线性增长，蓄满 3 秒达到最大伤害 185/290/395/500，资料没有说明是线性",
+    "冲击波宽 400、射程 1550、速度 900；命中时间没算冲击波飞行时间",
+    "蓄力期间每 0.5 秒在前方一段距离（150/180/210/240 码，CHANNEL VISION STEP）留下 400 范围视野，持续 10.34 秒；资料没有说明 STEP 的含义，按数值名理解",
+    "冲击波经过的路径提供 800 范围视野 3.34 秒",
+    "灵魂形态下冲击波还会治疗经过的友方，治疗量按 R 的 ILLUMINATE HEAL 60 理解为伤害的 60%，资料没有说明计算方式；spirit_form 为 0 时没有治疗"
+   ]
+  },
+  "W": {
+   "name": "Blinding Light",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": "[500, 575, 650, 725]",
+    "radius": "[425, 450, 475, 500]",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[120, 130, 140, 150]"
+    },
+    "cooldown": "[24, 21, 18, 15]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[90, 140, 190, 240]"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_in_area",
+       "distance": "max(175, [425, 450, 475, 500] - distance_from_center)",
+       "duration": 0.6
+      },
+      {
+       "type": "cc",
+       "kind": "blind",
+       "to": "enemies_in_area",
+       "strength": "0.45",
+       "duration": 4
+      }
+     ]
+    }
+   ],
+   "inputs": {
+    "distance_from_center": "敌人与目标点中心的距离（码）"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "把敌人击退到范围边缘，最少击退 175 码，用时 0.6 秒",
+    "致盲：攻击有 45% 几率落空，持续 4 秒"
+   ]
+  },
+  "E": {
+   "name": "Chakra Magic",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "on_self": "对自己施放时为 1，否则为 0"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 900,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "cooldown": "[20, 17, 14, 11]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "to": "ally",
+       "amount": "[105, 170, 235, 300] * (1 + 0.30 * on_self)"
+      },
+      {
+       "type": "cooldown",
+       "op": "reduce",
+       "ability": "all basic abilities of target",
+       "amount": "[2.5, 3.5, 4.5, 5.5] * (1 + 0.30 * on_self)"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "chakra_leak"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "被施加漏魔效果的单位移动时（按数值名理解为漏魔）",
+     "if": "chakra_leak",
+     "do": [
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "to": "target",
+       "amount": "[0.045, 0.05, 0.055, 0.06] * t_max_mana"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "对自己施放时效果提高 30%（回蓝和冷却缩减都按 30% 提高，资料只说“效果提高 30%”）",
+    "只减少目标当前正在冷却的基础技能的冷却",
+    "数据里有 MANA LEAK PCT 4.5/5/5.5/6% 和 5 秒持续时间，描述没有提到；资料没有说明漏魔作用在谁身上、怎样触发（数据目标只能是友方），这里按数值名理解为目标 5 秒内漏掉对应比例的最大魔法值，写成一次性损失"
+   ]
+  },
+  "R": {
+   "name": "Spirit Form",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[75, 125, 175]"
+    },
+    "cooldown": "[85, 80, 75]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "spirit_form",
+       "duration": "[40, 45, 50]"
+      },
+      {
+       "type": "buff",
+       "stat": "cast_range",
+       "to": "self",
+       "amount": "[100, 150, 200]",
+       "duration": "[40, 45, 50]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "INT / 3 * 0.50",
+       "duration": "[40, 45, 50]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "illuminate_heal": "中文：冲击波治疗比例 60%，已写在 Q 的治疗效果里（只在灵魂形态下生效）"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "持续 40/45/50 秒，施法距离加 100/150/200",
+    "资料没有说明，BRIGHT SPEED BONUS MOVEMENT 50 理解为光明速度（D）提供的移动速度提高 50%",
+    "灵魂形态下冲击波由灵魂代为蓄力，光之守护者本人可以自由行动，未建模"
+   ]
+  },
+  "D": {
+   "name": "Bright Speed",
+   "kind": "passive",
+   "inputs": {
+    "moving": "是否在持续移动（1 是，0 否）"
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "INT / 3"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bright_trail"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "bright_trail",
+     "every": "300 / MS",
+     "if": "moving",
+     "do": [
+      {
+       "type": "vision",
+       "duration": 3,
+       "radius": 400
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "每 3 点智力加 1 点移动速度，资料没有说是否取整，这里不取整",
+    "每移动 300 码在身后留下 400 范围视野 3 秒，按以当前移动速度持续移动换算成每 300/MS 秒一次"
+   ]
+  }
+ }
+}

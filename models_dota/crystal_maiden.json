@@ -1,0 +1,294 @@
+{
+ "hero": "crystal_maiden",
+ "state": {
+  "frostbitten": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被冰封禁锢的目标，时长随技能等级变化"
+  },
+  "freezing_field": {
+   "kind": "flag",
+   "on": "self",
+   "duration": 10,
+   "desc": "冰霜漩涡持续施法中"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Crystal Nova",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "radius": 425,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[115, 135, 155, 175]"
+    },
+    "cooldown": "[11, 10, 9, 8]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[110, 160, 210, 260]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.20, 0.30, 0.40, 0.50]",
+       "duration": 4
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "-[30, 45, 60, 75]",
+       "duration": 4
+      },
+      {
+       "type": "vision",
+       "duration": 6,
+       "radius": 425
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "攻击速度降低 30/45/60/75 写成负的攻击速度加成（Dota 的攻击速度点数），和移速减速一样持续 4 秒",
+    "在目标区域提供 6 秒视野，视野半径资料没有单独给出，这里取技能半径 425"
+   ]
+  },
+  "W": {
+   "name": "Frostbite",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 135, 145, 155]"
+    },
+    "cooldown": "[9, 8, 7, 6]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "frostbitten",
+       "duration": "[1.5, 2, 2.5, 3]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "target",
+       "duration": "[1.5, 2, 2.5, 3]"
+      },
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "target",
+       "duration": "[1.5, 2, 2.5, 3]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "frostbitten",
+     "every": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "100 * 0.25"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "non_ancient_creep_target",
+       "amount": "100 * 0.25 * 4"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "“禁止移动和攻击”写成定身加缴械，时长相同",
+    "每秒 100 伤害，每 0.25 秒结算一次；对非远古小兵伤害 ×4，写成单独一条伤害（目标是小兵时用这一条代替英雄那条）"
+   ]
+  },
+  "E": {
+   "name": "Arcane Aura",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "mana_regen",
+       "to": "allies_outside_area_global",
+       "amount": "[0.4, 0.6, 0.8, 1]"
+      },
+      {
+       "type": "buff",
+       "stat": "mana_regen",
+       "to": "allies_in_area",
+       "amount": "[0.4, 0.6, 0.8, 1] * 3",
+       "radius": 1200
+      },
+      {
+       "type": "buff",
+       "stat": "mana_regen_amp",
+       "to": "self",
+       "amount": "[0.20, 0.40, 0.60, 0.80]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "全图友方单位获得每秒 0.4/0.6/0.8/1 法力回复；1200 范围内的友方获得 3 倍（proximity_bonus_factor = 3 理解为总量是 3 倍，不是额外加 3 倍）",
+    "水晶室女本人在自己 1200 范围内，按范围内的数值计算，另外获得 20/40/60/80% 法力回复增强"
+   ]
+  },
+  "P": {
+   "name": "Glacial Guard",
+   "kind": "passive",
+   "inputs": {
+    "mana_spent": "水晶室女这次施放技能消耗的法力"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "水晶室女施放技能并消耗法力",
+     "do": [
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "0.30 * mana_spent",
+       "duration": 8,
+       "blocks": "physical"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "消耗法力的 30% 转成只抵挡物理伤害的屏障，持续 8 秒",
+    "资料没有说多次施法的屏障是叠加还是刷新，这里每次施法单独给一个屏障"
+   ]
+  },
+  "R": {
+   "name": "Freezing Field",
+   "kind": "channel",
+   "max_rank": 3,
+   "inputs": {
+    "hit_rate": "随机爆炸中命中目标的比例（0～1），取决于目标位置"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 810,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[250, 425, 600]"
+    },
+    "cooldown": "[110, 100, 90]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "freezing_field",
+       "amount": 10
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": 10
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "freezing_field",
+     "every": "10 / 100",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[130, 190, 250] * hit_rate",
+       "explosion": {
+        "radius": 320,
+        "min_dist": 195,
+        "max_dist": 785
+       }
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.40",
+       "duration": 1
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "-[80, 120, 160]",
+       "duration": 1
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "freezing_field"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "持续施法 10 秒，共 100 次爆炸，每 0.1 秒一次；每次爆炸落在离水晶室女 195～785 距离的随机位置，半径 320",
+    "爆炸位置随机，用输入 hit_rate 表示爆炸命中目标的比例，每次结算的期望伤害 = 单次爆炸伤害 × hit_rate",
+    "810 半径内的敌人持续受到 40% 移速减速和 80/120/160 攻击速度降低，离开后保留 1 秒；写成每 0.1 秒刷新 1 秒",
+    "recast 表示持续施法被打断或主动取消，效果立即结束",
+    "frostbite_delay = -1 资料没有说明，大概是升级效果（冰封禁锢附近敌人）的开关，这里不建模"
+   ]
+  }
+ }
+}

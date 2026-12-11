@@ -1,0 +1,156 @@
+{
+ "hero": "kez",
+ "state": {
+  "katana_stacks": {"kind": "accumulator", "on": "target", "max": 500, "duration": 7, "desc": "武士刀流血层数：目标身上尚未结算的流血伤害"},
+  "katana_mode": {"kind": "flag", "on": "self", "duration": null, "desc": "当前装备武士刀（否则为释刀）"},
+  "swap_bonus": {"kind": "flag", "on": "self", "duration": null, "desc": "刚切换到武士刀，下一次武士刀攻击或技能有额外伤害"},
+  "raptor_dance": {"kind": "buff", "on": "self", "duration": 1, "desc": "猛禽之舞：克兹不受控制的施法阶段"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Echo Slash", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 800, "radius": 200, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[75, 90, 105, 120]"}, "cooldown": "[21, 18, 15, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 250},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[40, 70, 100, 130] + [0.30, 0.45, 0.60, 0.75] * AD", "strikes": 2},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "1.00", "duration": 0.25}
+    ]},
+    {"when": "after", "t": "0.2 + 1.2", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[40, 70, 100, 130] + [0.30, 0.45, 0.60, 0.75] * AD"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "1.00", "duration": 0.25}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有给出是否穿透技能免疫和能否驱散",
+    "克兹向前移动 250，沿 800 长、200 半径的直线斩击；1.2 秒后同一区域再斩一次，共 2 次",
+    "每次斩击是一次攻击：伤害 = 基础伤害 + 攻击力 × 30/45/60/75%（ATTACK DAMAGE 理解为攻击力百分比，资料没有明说）",
+    "每次斩击附带 0.25 秒 100% 减速；斩击作为攻击会触发武士刀流血（见 E）"
+   ]
+  },
+  "W": {
+   "name": "Grappling Claw", "kind": "active", "max_rank": 4,
+   "inputs": {"leash_distance": "克兹与目标之间的距离"},
+   "cast": {"targeting": "unit", "range": "[650, 750, 850, 950]", "speed": 3000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "40"}, "cooldown": "[13, 11, 9, 7]"},
+   "events": [
+    {"when": "hit", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.70, 0.80, 0.90, 1.00]", "duration": "[0.7, 0.8, 0.9, 1]"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1800, "stop_distance": 75}
+    ]},
+    {"when": "custom", "desc": "克兹到达敌方目标", "do": [
+      {"type": "special", "desc": "克兹对目标进行一次普通攻击（附带攻击效果）"}
+    ]},
+    {"when": "custom", "desc": "拉扯途中与目标距离过远", "if": "leash_distance > 2000", "do": [
+      {"type": "special", "desc": "钩索断开，拉扯中止"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "钩爪以 3000 速度飞向目标，命中后目标减速；克兹以 1800 速度飞到目标身前 75 距离处，对敌方目标攻击一次",
+    "目标是树时只移动、不减速不攻击",
+    "max_distance_break = 2000 理解为拉扯中距离超过 2000 时断开，描述没有提到",
+    "资料没有给出施法时间，写 0"
+   ]
+  },
+  "E": {
+   "name": "Kazurai Katana", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "40"}, "cooldown": "[24, 18, 12, 6]"},
+   "events": [
+    {"when": "damage_dealt", "if": "katana_mode", "do": [
+      {"type": "state", "op": "accumulate", "name": "katana_stacks", "amount": "dmg", "duration": 7}
+    ]},
+    {"when": "tick", "state": "katana_stacks", "every": 1, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[0.03, 0.06, 0.09, 0.12] * katana_stacks", "no_proc": true}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "special", "desc": "克兹对目标进行一次攻击"},
+      {"type": "cc", "kind": "root", "to": "target", "duration": 0.5, "no_turn": true},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.50 * min(katana_stacks, 500) * [0.03, 0.06, 0.09, 0.12] * 7"},
+      {"type": "state", "op": "accumulate", "name": "katana_stacks", "amount": "-0.50 * min(katana_stacks, 500)"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "被动：武士刀攻击和技能造成的伤害累积成流血，每秒造成原伤害的 3/6/9/12%，每份流血持续 7 秒且独立计时；这里把所有份合成一个累积量 katana_stacks",
+    "主动：对 200 范围内目标攻击一次并刺穿它 0.5 秒（不能移动也不能转身，写成定身）",
+    "资料只说“部分层数立即结算”：这里理解为 50% 的流血层数（最多算 500 层）把它们剩余 7 秒的流血伤害一次性打出，并从流血中扣除；层数与伤害的换算资料没有说明",
+    "流血不触发攻击效果"
+   ]
+  },
+  "D": {
+   "name": "Switch Discipline", "kind": "active",
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "none", "amount": "0"}, "cooldown": "8"},
+   "events": [
+    {"when": "cast", "if": "not katana_mode", "do": [
+      {"type": "state", "op": "set", "name": "katana_mode"},
+      {"type": "state", "op": "set", "name": "swap_bonus"}
+    ]},
+    {"when": "cast", "if": "katana_mode", "do": [
+      {"type": "state", "op": "clear", "name": "katana_mode"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.12", "duration": 2}
+    ]},
+    {"when": "always", "if": "katana_mode", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "225", "mode": "set"},
+      {"type": "buff", "stat": "BAT", "to": "self", "amount": "1.9", "mode": "set"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.12 * AGI"}
+    ]},
+    {"when": "always", "if": "not katana_mode", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "150", "mode": "set"},
+      {"type": "buff", "stat": "BAT", "to": "self", "amount": "1.5", "mode": "set"}
+    ]},
+    {"when": "damage_dealt", "if": "swap_bonus", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.12 * dmg"},
+      {"type": "state", "op": "clear", "name": "swap_bonus"}
+    ]}
+   ],
+   "assumptions": [
+    "在武士刀和释刀之间切换；两套武器的技能共享等级，用一个技能时另一把武器对应的技能也进入冷却（释刀技能不在本数据里，未建模）",
+    "武士刀：攻击距离 225，基础攻击间隔 1.9；释刀：攻击距离 150，基础攻击间隔 1.5",
+    "katana_agility_bonus_base_damage = 12 理解为武士刀形态额外获得 12% 敏捷的基础攻击力，资料没有说明单位",
+    "katana_swap_bonus_damage = 12 理解为切换到武士刀后第一次攻击或技能多造成 12% 伤害，资料没有说明是百分比还是固定值",
+    "切换到释刀后获得 12% 移动速度 2 秒（理解为百分比）",
+    "资料没有给出是否穿透技能免疫"
+   ]
+  },
+  "R": {
+   "name": "Raptor Dance", "kind": "active", "max_rank": 3,
+   "inputs": {"is_illusion": "是幻象施放时为 1"},
+   "cast": {"targeting": "self_area", "radius": 425, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "[100, 125, 150]"}, "cooldown": "[40, 35, 30]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "raptor_dance", "amount": 1},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 0.2},
+      {"type": "special", "desc": "克兹受到一次基础驱散", "basic_dispel": 1},
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": 1}
+    ]},
+    {"when": "after", "t": 1, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[50, 100, 150] + [0.0275, 0.0325, 0.0375] * t_max_hp", "strikes": 4},
+      {"type": "heal", "to": "self", "amount": "(1.00 * (1 - is_illusion) + 0.20 * is_illusion) * ([50, 100, 150] + [0.0275, 0.0325, 0.0375] * t_max_hp)"}
+    ]},
+    {"when": "after", "t": "1 + 0.25", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[50, 100, 150] + [0.0275, 0.0325, 0.0375] * t_max_hp"},
+      {"type": "heal", "to": "self", "amount": "(1.00 * (1 - is_illusion) + 0.20 * is_illusion) * ([50, 100, 150] + [0.0275, 0.0325, 0.0375] * t_max_hp)"}
+    ]},
+    {"when": "after", "t": "1 + 2 * 0.25", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[50, 100, 150] + [0.0275, 0.0325, 0.0375] * t_max_hp"},
+      {"type": "heal", "to": "self", "amount": "(1.00 * (1 - is_illusion) + 0.20 * is_illusion) * ([50, 100, 150] + [0.0275, 0.0325, 0.0375] * t_max_hp)"}
+    ]},
+    {"when": "after", "t": "1 + 3 * 0.25", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[50, 100, 150] + [0.0275, 0.0325, 0.0375] * t_max_hp"},
+      {"type": "heal", "to": "self", "amount": "(1.00 * (1 - is_illusion) + 0.20 * is_illusion) * ([50, 100, 150] + [0.0275, 0.0325, 0.0375] * t_max_hp)"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "施法 1 秒期间不受控制，开始的 0.2 秒无敌并受到基础驱散；施法完成后在 425 半径内每 0.25 秒斩击一次，共 4 次",
+    "每次斩击是固定伤害的攻击：基础伤害 + 目标最大生命 2.75/3.25/3.75%；第一次在 1 秒时，之后每 0.25 秒一次",
+    "吸血 100%（幻象 20%）写成按造成伤害回复；护甲减免后的实际伤害资料没有说明，这里按面板伤害计算",
+    "施法被打断时不斩击，未建模"
+   ]
+  }
+ }
+}

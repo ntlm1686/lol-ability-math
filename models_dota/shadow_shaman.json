@@ -1,0 +1,353 @@
+{
+ "hero": "shadow_shaman",
+ "state": {
+  "shackled": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被枷锁束缚的目标，时长随技能等级变化"
+  },
+  "fowl_play_chicken": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 3,
+   "desc": "变成 1 点生命的小鸡"
+  },
+  "massive_ward": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 15,
+   "desc": "巨型蛇棒"
+  },
+  "serpent_wards": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 45,
+   "desc": "群蛇守卫"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Ether Shock",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "start_radius": 200,
+    "end_radius": 300,
+    "end_distance": 600,
+    "max_targets": "[3, 5, 7, 9]",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 105, 120, 135]"
+    },
+    "cooldown": "[14, 12, 10, 8]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_cone",
+       "amount": "[125, 190, 255, 320]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "以目标方向为轴的锥形：起点半径 200，600 码处半径 300，最多命中 3/5/7/9 个敌方单位"
+   ]
+  },
+  "W": {
+   "name": "Hex",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 550,
+    "cost": {
+     "resource": "mana",
+     "amount": "[120, 140, 160, 180]"
+    },
+    "cooldown": "[24, 20, 16, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "polymorph",
+       "to": "target",
+       "duration": "[2, 2.3, 2.6, 2.9]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_base_set",
+       "to": "target",
+       "amount": "100",
+       "duration": "[2, 2.3, 2.6, 2.9]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "妖术让目标不能攻击和施法，写成变形；变形期间目标的移动速度为 100（MOVESPEED 100 理解为固定移速）",
+    "数据没有给出施法时间，命中时间不写"
+   ]
+  },
+  "E": {
+   "name": "Shackles",
+   "kind": "channel",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 450,
+    "cast_time": 0.3,
+    "channel": "[2.4, 3, 3.6, 4.2]",
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 140, 155, 170]"
+    },
+    "cooldown": "[15, 14, 13, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "shackled",
+       "duration": "[2.4, 3, 3.6, 4.2]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "target",
+       "duration": "[2.4, 3, 3.6, 4.2]"
+      },
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "target",
+       "duration": "[2.4, 3, 3.6, 4.2]"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": "[2.4, 3, 3.6, 4.2]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "shackled",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[100, 160, 220, 280] / [2.4, 3, 3.6, 4.2] * 0.1"
+      },
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "1.0 * [100, 160, 220, 280] / [2.4, 3, 3.6, 4.2] * 0.1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "持续施法最长 2.4/3/3.6/4.2 秒，目标不能移动和攻击，写成定身加缴械",
+    "总伤害 100/160/220/280 在持续时间内均分，每 0.1 秒结算一次；暗影萨满回复伤害的 100%",
+    "施法被打断时效果提前结束，未建模"
+   ]
+  },
+  "D": {
+   "name": "Fowl Play",
+   "kind": "passive",
+   "inputs": {
+    "extra_chickens": "按英雄等级额外生成的小鸡数，资料只给出每 6 级一只，没说起算方式"
+   },
+   "cast": {
+    "cooldown": "120"
+   },
+   "events": [
+    {
+     "when": "damage_taken",
+     "if": "dmg >= cur_hp",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "dmg - cur_hp + 1"
+      },
+      {
+       "type": "status",
+       "kind": "strong_dispel",
+       "to": "self"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "self",
+       "duration": 0.1
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "self",
+       "amount": "1.00",
+       "duration": 1
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "fowl_play_chicken"
+      },
+      {
+       "type": "cc",
+       "kind": "polymorph",
+       "to": "self",
+       "duration": 3
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.05",
+       "duration": 3
+      },
+      {
+       "type": "spawn",
+       "entity": "chicken_image",
+       "at": "self",
+       "count": "3 - 1 + extra_chickens",
+       "duration": 3,
+       "levels_per_chicken": 6,
+       "damage_taken_pct": 200
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "受到致命伤害时触发：强驱散自己，以 1 点生命存活，变成小鸡 3 秒并获得 5% 移动速度",
+    "存活写成回复刚好让生命剩 1 点的量",
+    "之后 1 秒内受到的伤害降低 100%，另有 0.1 秒无敌",
+    "共 3 只小鸡（含自己），额外的小鸡用来迷惑敌人，受到 200% 伤害；资料还有“每 6 级一只小鸡”，没说起算方式，用输入 extra_chickens 表示额外数量",
+    "冷却 120 秒，复活时重置冷却，未建模"
+   ]
+  },
+  "F": {
+   "name": "Urnaconda",
+   "kind": "active",
+   "cast": {
+    "targeting": "location",
+    "range": 650,
+    "radius": 225,
+    "speed": 1000,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "140"
+    },
+    "cooldown": "50"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "275"
+      },
+      {
+       "type": "spawn",
+       "entity": "massive_serpent_ward",
+       "at": "location",
+       "duration": 15,
+       "damage_multiplier": 4,
+       "health_multiplier": 4
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "massive_ward"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "资料没有说明冲击伤害的类型，这里写成魔法伤害",
+    "罐子以 1000 速度飞向目标点，飞行时间没有计入命中时间",
+    "巨型蛇棒有普通蛇棒 4 倍的攻击力和攻击次数生命，存在 15 秒；蛇棒的基础攻击力资料没有给出，攻击未建模"
+   ]
+  },
+  "R": {
+   "name": "Mass Serpent Ward",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "location",
+    "range": 550,
+    "radius": 150,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[200, 350, 550]"
+    },
+    "cooldown": "110"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "serpent_ward",
+       "at": "location",
+       "count": 10,
+       "duration": 45,
+       "hero_attacks_to_kill": 2
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "serpent_wards"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "mega_ward_multiplier_damage": "中文：巨型蛇棒的攻击力倍数 4，由 Urnaconda（F）使用，已写在 F 的召唤效果里",
+    "mega_ward_multiplier_health": "中文：巨型蛇棒的生命倍数 4，由 Urnaconda（F）使用，已写在 F 的召唤效果里",
+    "mega_ward_model_scale_multiplier": "中文：巨型蛇棒的模型大小倍数，只影响外观"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "在目标点周围 150 半径召唤 10 个蛇棒，存在 45 秒，需要英雄攻击 2 次才能打掉；小兵和幻象只造成 25%",
+    "蛇棒免疫魔法，攻击敌方单位和建筑；蛇棒的攻击力资料没有给出，物理攻击未建模"
+   ]
+  }
+ }
+}

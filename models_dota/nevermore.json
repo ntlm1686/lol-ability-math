@@ -1,0 +1,118 @@
+{
+ "hero": "nevermore",
+ "state": {
+  "souls": {"kind": "stack", "on": "self", "max": 20, "duration": null, "desc": "灵魂：每个灵魂加攻击力，也加毁灭阴影伤害和魂之挽歌的线数"},
+  "raze_stacks": {"kind": "stack", "on": "target", "duration": 6, "desc": "毁灭阴影在目标身上叠加的增伤层数"},
+  "feast": {"kind": "buff", "on": "self", "duration": 8, "desc": "灵魂盛宴：加攻速移速并收集附近敌人的灵魂"},
+  "feast_linger": {"kind": "timer", "on": "self", "duration": 8, "desc": "灵魂盛宴结束后超出上限的灵魂再保留的时间"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Shadowraze", "kind": "active", "max_rank": 4,
+   "inputs": {"raze_distance": "这次毁灭阴影的中心离影魔的距离（近、中、远三个按钮）"},
+   "cast": {"targeting": "self", "range": 200, "radius": 250, "cast_time": 0.55,
+            "cost": {"resource": "mana", "amount": "75"}, "cooldown": "9"},
+   "events": [
+    {"when": "hit", "t": 0.55, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[85, 150, 215, 280] + 2 * souls + [20, 40, 60, 80] * raze_stacks", "center_distance": "raze_distance"},
+      {"type": "state", "op": "add", "name": "raze_stacks", "amount": "1", "duration": 6}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "cooldown", "op": "set", "ability": "other_razes", "amount": "3"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；增伤层数可被驱散",
+    "三个按钮（近、中、远）合成一个技能；数据只给出近距离 200，中、远距离资料没有给出，用输入 raze_distance 表示",
+    "伤害 = 基础 + 每个灵魂 2 点 + 目标身上每层 20/40/60/80；先结算伤害再加一层，层数持续 6 秒",
+    "SHADOWRAZE COOLDOWN 3 资料没有说明用途，按名字理解为放一个毁灭阴影后其他两个毁灭阴影至少进入 3 秒冷却"
+   ]
+  },
+  "W": {
+   "name": "Feast of Souls", "kind": "active", "max_rank": 4,
+   "inputs": {"heroes_in_tick": "这一次收集到的敌方英雄数（每次最多 2 个敌人）", "creeps_in_tick": "这一次收集到的其他敌方单位数", "alive_owner_souls": "效果结束时主人还活着的那部分灵魂数"},
+   "cast": {"targeting": "self", "radius": 600, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75]"}, "cooldown": "21"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "feast"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[35, 50, 65, 80]", "duration": 8},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.04, 0.06, 0.08, 0.10]", "duration": 8}
+    ]},
+    {"when": "tick", "state": "feast", "every": 0.5, "if": "heroes_in_tick + creeps_in_tick <= 2", "limit": "once_per_target", "do": [
+      {"type": "state", "op": "add", "name": "souls", "amount": "3 * heroes_in_tick + 1 * creeps_in_tick", "max_targets": "[4, 6, 8, 10]"}
+    ]},
+    {"when": "expire", "state": "feast", "do": [
+      {"type": "state", "op": "add", "name": "souls", "amount": "-alive_owner_souls"},
+      {"type": "state", "op": "set", "name": "feast_linger", "amount": "8"}
+    ]},
+    {"when": "expire", "state": "feast_linger", "do": [
+      {"type": "state", "op": "set", "name": "souls", "amount": "min(souls, 20)"}
+    ]}
+   ],
+   "derived": {
+    "cast_speed_pct": "中文：资料没有说明，名字是施法速度百分比，值 100 即正常速度，不建模"
+   },
+   "assumptions": [
+    "可被驱散",
+    "持续 8 秒：攻击速度 +35/50/65/80，移动速度 +4/6/8/10（资料没说单位，按百分比）",
+    "每 0.5 秒从 600 范围内最多 2 个敌人收集灵魂：英雄 3 个、其他单位 1 个；每个敌人只收集一次，总共最多 4/6/8/10 个目标",
+    "收集的灵魂可以超过 20 的上限；结束时失去主人还活着的灵魂，其余保留 8 秒，之后超过上限的部分失去",
+    "souls 状态的上限 20 在这里被暂时突破，写成结束后再截到 20"
+   ]
+  },
+  "E": {
+   "name": "Presence of the Dark Lord", "kind": "passive", "max_rank": 4,
+   "cast": {"targeting": "auto", "radius": 1200, "range": 1200},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "enemies_in_area", "amount": "[-2.5, -4, -5.5, -7]"},
+      {"type": "buff", "stat": "MR", "to": "enemies_in_area", "amount": "[-0.04, -0.06, -0.08, -0.10]"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "光环：影魔 1200 范围内的敌人护甲 -2.5/-4/-5.5/-7、魔抗 -4/-6/-8/-10%"
+   ]
+  },
+  "R": {
+   "name": "Requiem of Souls", "kind": "active", "max_rank": 3,
+   "inputs": {"line_damage": "每条线的伤害（资料没有给出）", "lines_hit": "命中同一个单位的线数"},
+   "cast": {"targeting": "self_area", "radius": 1000, "cast_time": 1.67,
+            "cost": {"resource": "mana", "amount": "[150, 175, 200]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "hit", "t": 1.67, "do": [
+      {"type": "spawn", "entity": "requiem_lines", "at": "self", "count": "min(1 * souls, 20)", "width_start": 125, "width_end": 300, "speed": 700, "range": 1000},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "line_damage * lines_hit"},
+      {"type": "cc", "kind": "fear", "to": "enemies_hit", "duration": "[1.2, 1.5, 1.8] + 0.1 * (lines_hit - 1)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.20, 0.25, 0.30]", "duration": "[1.2, 1.5, 1.8] + 0.1 * (lines_hit - 1)"}
+    ]},
+    {"when": "custom", "desc": "影魔死亡（无视冷却自动施放）", "do": [
+      {"type": "spawn", "entity": "requiem_lines", "at": "self", "count": "min(0.5 * souls, 20)", "speed": 700}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "每个灵魂放出一条线（REQUIEM SOUL CONVERSION 1），最多 20 条；线从 125 宽扩到 300 宽，速度 700，射程 1000",
+    "资料没有给出每条线的伤害，用输入 line_damage 表示",
+    "被命中的单位恐惧并减速 20/25/30%，持续 1.2/1.5/1.8 秒，每多一条线命中再加 0.1 秒",
+    "SOUL DEATH RELEASE 0.5 理解为死亡自动施放时只放出一半灵魂的线数",
+    "死亡时的自动施放写成自定义事件，伤害和控制与主动施放相同，未重复写"
+   ]
+  },
+  "P": {
+   "name": "Necromastery", "kind": "passive",
+   "events": [
+    {"when": "kill", "do": [{"type": "state", "op": "add", "name": "souls", "amount": "4"}]},
+    {"when": "custom", "desc": "影魔击杀一个非英雄单位", "do": [{"type": "state", "op": "add", "name": "souls", "amount": "1"}]},
+    {"when": "always", "do": [{"type": "buff", "stat": "AD", "to": "self", "amount": "1 * souls"}]},
+    {"when": "custom", "desc": "影魔死亡", "do": [{"type": "state", "op": "set", "name": "souls", "amount": "floor(souls * 0.7)"}]}
+   ],
+   "assumptions": [
+    "kill 事件只指击杀敌方英雄：得 4 个灵魂；击杀其他单位得 1 个",
+    "每个灵魂 +1 攻击力，基础上限 20 个",
+    "死亡时释放 30% 的灵魂，保留 70%；资料没说取整方式，按向下取整"
+   ]
+  }
+ }
+}

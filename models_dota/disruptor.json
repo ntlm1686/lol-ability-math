@@ -1,0 +1,330 @@
+{
+ "hero": "disruptor",
+ "state": {
+  "thunder_strike": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "雷霆一击持续落雷中的目标"
+  },
+  "glimpse_trail": {
+   "kind": "timer",
+   "on": "target",
+   "duration": 4,
+   "desc": "记录目标过去 4 秒的位置，恶念瞥视把目标送回 4 秒前的位置"
+  },
+  "kinetic_field": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "动能力场的圆形屏障，时长随技能等级变化"
+  },
+  "repulsion_damage": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": 7,
+   "desc": "近期从 400 范围内受到的伤害累计，7 秒后清零"
+  },
+  "static_storm": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 6,
+   "desc": "静态风暴区域"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Thunder Strike",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "radius": 260,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "[115, 120, 125, 130]"
+    },
+    "cooldown": "[18, 15, 12, 9]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.05,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "thunder_strike",
+       "duration": "(4 - 1) * 2"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[30, 60, 90, 120]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "1.00",
+       "duration": 0.3
+      },
+      {
+       "type": "buff",
+       "stat": "AS_pct",
+       "to": "enemies_in_area",
+       "amount": "-1.00",
+       "duration": 0.3
+      },
+      {
+       "type": "vision",
+       "duration": "(4 - 1) * 2"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "thunder_strike",
+     "every": 2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[30, 60, 90, 120]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "1.00",
+       "duration": 0.3
+      },
+      {
+       "type": "buff",
+       "stat": "AS_pct",
+       "to": "enemies_in_area",
+       "amount": "-1.00",
+       "duration": 0.3
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "共落雷 4 次，每 2 秒一次，第一次在命中时；每次对目标周围 260 半径内的敌人造成伤害",
+    "资料描述里写“x1.75 秒”是没替换好的模板文字；按数据 SLOW DURATION 0.3 秒，移动和攻击速度各降低 100%",
+    "提供目标视野，时长写成落雷持续时间"
+   ]
+  },
+  "W": {
+   "name": "Glimpse",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "glimpse_distance": "目标被送回的距离（当前位置到 4 秒前位置）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[600, 1000, 1400, 1800]",
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "[70, 85, 100, 115]"
+    },
+    "cooldown": "[24, 22, 20, 18]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.05,
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "target",
+       "to": "glimpse_trail",
+       "distance": "glimpse_distance"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "max(25, min([100, 160, 220, 280], [0.20, 0.25, 0.30, 0.35] * glimpse_distance))"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "把目标英雄送回 4 秒前所在的位置；游戏里有一段飞回的时间，资料没有给出，写成瞬移",
+    "伤害 = 送回距离的 20/25/30/35%，最少 25，最多 100/160/220/280",
+    "直接杀死幻象（未建模）"
+   ]
+  },
+  "E": {
+   "name": "Kinetic Field",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 900,
+    "radius": 350,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "70"
+    },
+    "cooldown": "[20, 18, 16, 14]"
+   },
+   "events": [
+    {
+     "when": "after",
+     "t": "0.05 + 1",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "kinetic_field",
+       "at": "location",
+       "radius": 350,
+       "thickness": 100
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "kinetic_field",
+       "amount": "[2.6, 3.2, 3.8, 4.4]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "kinetic_field",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "special",
+       "desc": "敌人不能穿过 350 半径圆周上厚 100 的屏障（里面的出不去，外面的进不来）"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "施放后经过 1 秒成形，然后屏障持续 2.6/3.2/3.8/4.4 秒；每 0.1 秒检查一次碰撞（TICK RATE）",
+    "屏障不能用现有的控制类型表达，写成 special"
+   ]
+  },
+  "D": {
+   "name": "Electromagnetic Repulsion",
+   "kind": "passive",
+   "cast": {
+    "targeting": "auto",
+    "radius": 400,
+    "cooldown": "5"
+   },
+   "events": [
+    {
+     "when": "damage_taken",
+     "do": [
+      {
+       "type": "state",
+       "op": "accumulate",
+       "name": "repulsion_damage",
+       "amount": "dmg"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "repulsion_damage > 250",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "1.5 * INT"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_in_area",
+       "distance": 400,
+       "duration": 0.2
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "repulsion_damage"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散；数据没有标明是否穿透技能免疫，也没有标伤害类型，写成魔法伤害",
+    "只计算来自 400 范围内的伤害；7 秒内累计超过 250 时触发（DAMAGE RESET INTERVAL 7 秒，按累计 7 秒后清零理解），冷却 5 秒",
+    "对 400 范围内敌人造成 1.5 × 智力的伤害，并把它们推开到最远 400 距离（击退时间 0.2 秒）；资料说“推到最多 400 距离外”，这里写成击退距离 400"
+   ]
+  },
+  "R": {
+   "name": "Static Storm",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "pulse": "第几次脉冲（1 到 20）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 800,
+    "radius": 550,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 175, 225]"
+    },
+    "cooldown": "[100, 85, 70]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.05,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "static_storm",
+       "amount": 6
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "static_storm",
+     "every": "6 / 20",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[200, 275, 350] * pulse / 20 * 6 / 20"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "enemies_in_area",
+       "duration": "6 / 20"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "持续 6 秒共 20 次脉冲，每 0.3 秒一次；每秒伤害从 0 线性增长到最大 200/275/350，第 n 次脉冲伤害 = 最大每秒伤害 × n/20 × 0.3；线性增长是推测",
+    "区域内敌人一直被沉默，写成每次脉冲刷新沉默"
+   ]
+  }
+ }
+}

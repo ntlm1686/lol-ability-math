@@ -1,0 +1,100 @@
+{
+ "hero": "earthshaker",
+ "state": {
+  "fissure": {"kind": "entity", "on": "self", "duration": null, "desc": "沟壑：不可通行的石墙，时长随等级变化"},
+  "totem": {"kind": "buff", "on": "self", "duration": 14, "desc": "强化图腾：下一次攻击加伤害和射程"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Fissure", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 1600, "width": 225, "cast_time": 0.69,
+            "cost": {"resource": "mana", "amount": "[115, 120, 125, 130]"}, "cooldown": "[18, 17, 16, 15]"},
+   "events": [
+    {"when": "hit", "t": 0.69, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[100, 160, 220, 280]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "[1, 1.2, 1.4, 1.6]"},
+      {"type": "spawn", "entity": "沟壑石墙", "at": "line", "max_push": 300},
+      {"type": "state", "op": "set", "name": "fissure", "amount": "[6.5, 7, 7.5, 8]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；只有强驱散才能驱散",
+    "沿直线生成 1600 长的石墙，石墙两侧 225 半径内敌人受伤并眩晕；石墙存在 6.5/7/7.5/8 秒",
+    "资料没有说明，FISSURE MAX DISTANCE MOVED = 300 理解为被石墙挤开的单位最多移动 300 码"
+   ]
+  },
+  "W": {
+   "name": "Enchant Totem", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0.5, "cost": {"resource": "mana", "amount": "[45, 55, 65, 75]"}, "cooldown": "5"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "totem"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "100", "duration": 14}
+    ]},
+    {"when": "attack_hit", "if": "totem", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[1, 2, 3, 4] * AD"},
+      {"type": "state", "op": "clear", "name": "totem"}
+    ]}
+   ],
+   "assumptions": [
+    "可被驱散",
+    "强化后 14 秒内的下一次攻击射程 +100，造成额外伤害",
+    "资料只说“额外伤害”，BONUS = 100/200/300/400 理解为攻击力的额外百分比（即总伤害为攻击力的 200/300/400/500%）"
+   ]
+  },
+  "E": {
+   "name": "Aftershock", "kind": "passive", "max_rank": 4,
+   "cast": {"radius": 350},
+   "events": [
+    {"when": "ability_cast", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[65, 90, 115, 140]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[1, 1.1, 1.2, 1.3]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；只有强驱散才能驱散",
+    "撼地者每施放一个技能，对身边 350 范围内敌人造成伤害并眩晕 1/1.1/1.2/1.3 秒"
+   ]
+  },
+  "R": {
+   "name": "Echo Slam", "kind": "active", "max_rank": 3,
+   "inputs": {"enemies_hit": "初始冲击波命中的敌方单位数（真实英雄算 2 个回音）", "heroes_hit": "其中的真实敌方英雄数"},
+   "cast": {"targeting": "self_area", "radius": 700, "cost": {"resource": "mana", "amount": "[150, 200, 250]"}, "cooldown": "[125, 115, 105]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[100, 140, 180]"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 80, 100] * (enemies_hit + heroes_hit)", "echo_search_range": 700, "echo_range": 700}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "初始冲击波对 700 范围内敌人造成 100/140/180 伤害；每个被命中的敌人发出一个回音，真实英雄发出两个",
+    "每个回音对其 700 范围内的敌人造成 60/80/100 伤害；这里假设所有回音都打到同一目标（敌人扎堆时的上限）",
+    "数据没有施法时间，这里不写"
+   ]
+  },
+  "D": {
+   "name": "Slugger", "kind": "passive",
+   "inputs": {"victim_is_hero": "被击飞的尸体是英雄（1 是，0 否）", "victim_max_hp": "被击飞的敌人的最大生命"},
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "move", "kind": "knockback", "who": "victim", "distance": 1200, "speed": 1600},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "(135 if victim_is_hero else 27) + 0.07 * victim_max_hp", "width": 175, "initial_radius": 225},
+      {"type": "vision", "duration": null, "radius": 175}
+    ]}
+   ],
+   "derived": {
+    "projectile_body_on_kill": "中文：开关值 1，表示击杀时把尸体当作投射物，已由 kill 事件表达",
+    "projectile_body_width_creep": "中文：小兵尸体的投射物宽度 175，与英雄尸体相同，已写在伤害的 width 里"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "用强化图腾或撼地者其他技能击杀的敌人被击飞 1200 码、速度 1600，撞到的敌人受伤；出发点 225 半径内的敌人也受到伤害",
+    "伤害：英雄尸体 135，小兵尸体 27，再加被击飞单位最大生命的 7%；资料没写伤害类型，这里按魔法处理",
+    "尸体投射物提供 175 半径视野，资料没写时长"
+   ]
+  }
+ }
+}

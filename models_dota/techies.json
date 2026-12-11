@@ -1,0 +1,133 @@
+{
+ "hero": "techies",
+ "state": {
+  "sticky": {"kind": "mark", "on": "target", "duration": 1.5, "desc": "粘在敌方英雄身上的粘性炸弹，倒计时后爆炸"},
+  "tazer": {"kind": "buff", "on": "target", "duration": 6, "desc": "友方身上的电击充能"},
+  "mine": {"kind": "entity", "on": "self", "duration": null, "desc": "隐形的感应地雷"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Sticky Bomb", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 1000, "radius": 300, "speed": 500, "acceleration": 2000, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "[100, 115, 130, 145]"}, "cooldown": "[16, 13, 10, 7]"},
+   "events": [
+    {"when": "hit", "t": "0.1 + 1.2", "do": [
+      {"type": "state", "op": "set", "name": "sticky"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.25, 0.35, 0.45, 0.55]", "duration": 1.5}
+    ]},
+    {"when": "custom", "desc": "炸弹落地时附近没有敌方英雄", "t": 0.1, "do": [
+      {"type": "move", "kind": "dash", "who": "炸弹", "to": "附近的敌方英雄", "speed": 500, "duration": 4}
+    ]},
+    {"when": "expire", "state": "sticky", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[95, 170, 245, 320]", "radius": 350},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.15, 0.25, 0.35, 0.45]", "duration": 3}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "资料没有说明 DURATION 1.2 的用途，按游戏知识理解为炸弹抛出后的飞行时间",
+    "落在敌方英雄 300 范围内即粘上，减速 25/35/45/55%，1.5 秒后爆炸，对 350 半径内敌人造成伤害并施加 3 秒二次减速",
+    "资料没有说明，PRE CHASE TIME 0.1 和 MAX CHASE TIME 4 按游戏知识理解为没粘上时炸弹以 500 速度（加速度 2000）追踪附近敌方英雄，最多 4 秒；写成 move 效果"
+   ]
+  },
+  "W": {
+   "name": "Reactive Tazer", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 600, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "60"}, "cooldown": "[26, 22, 18, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.1, "do": [
+      {"type": "state", "op": "set", "name": "tazer"},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "[0.18, 0.22, 0.26, 0.30]", "duration": 6}
+    ]},
+    {"when": "custom", "desc": "敌人攻击带电击充能的友方", "do": [
+      {"type": "damage", "dtype": "magic", "to": "attacker", "amount": "[60, 110, 160, 210]"},
+      {"type": "cc", "kind": "disarm", "to": "attacker", "duration": "[2.25, 2.5, 2.75, 3]"},
+      {"type": "special", "desc": "对攻击者施加基础驱散"}
+    ]},
+    {"when": "expire", "state": "tazer", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 110, 160, 210]", "radius": 400},
+      {"type": "cc", "kind": "disarm", "to": "enemies_in_area", "duration": "[2.25, 2.5, 2.75, 3]", "radius": 400}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "state", "op": "clear", "name": "tazer"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 110, 160, 210]", "radius": 400},
+      {"type": "cc", "kind": "disarm", "to": "enemies_in_area", "duration": "[2.25, 2.5, 2.75, 3]", "radius": 400}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "移动速度加成 18/22/26/30 理解为百分比",
+    "攻击者受到的伤害和缴械资料没有分开给数值，按同一组 DAMAGE 和 DISARM DURATION 计算",
+    "用子技能提前引爆写成 recast；爆炸以友方为中心 400 半径"
+   ]
+  },
+  "E": {
+   "name": "Blast Off!", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 1000, "radius": 400, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "[100, 125, 150, 175]"}, "cooldown": "[40, 35, 30, 25]"},
+   "events": [
+    {"when": "after", "t": 1, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "duration": 0.75}
+    ]},
+    {"when": "hit", "t": "1 + 0.75", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 300, 400, 500]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[0.8, 1, 1.2, 1.4]"},
+      {"type": "damage", "dtype": "magic", "to": "self", "amount": "0.20 * cur_hp", "no_proc": true}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；眩晕可被驱散",
+    "1 秒施法后飞行 0.75 秒，落地时对 400 半径内敌人造成伤害和眩晕",
+    "落地时受到当前生命 20% 的非致命自伤；伤害类型资料没有说明，按技能的魔法伤害写"
+   ]
+  },
+  "P": {
+   "name": "M.A.D.", "kind": "passive",
+   "cast": {"radius": 400},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "mana_regen", "to": "self", "amount": "0.001 * max_mana"}
+    ]},
+    {"when": "custom", "desc": "炸弹人死亡", "do": [
+      {"type": "spawn", "entity": "炸药桶", "at": "self"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "50 + 0.30 * max_mana", "t": 1.5}
+    ]}
+   ],
+   "derived": {"abilitycastpoint": "中文：被动技能数据里的施法时间 1，没有实际作用，不建模"},
+   "assumptions": [
+    "MANA POOL AS REGEN = 0.1 理解为每秒回复最大魔法值的 0.1%，资料没有写单位",
+    "死亡后留下炸药桶，1.5 秒后爆炸，对 400 半径内敌人造成 50 + 30% 最大魔法值的魔法伤害"
+   ]
+  },
+  "R": {
+   "name": "Proximity Mines", "kind": "active", "max_rank": 3,
+   "inputs": {"dist": "敌人离地雷的距离"},
+   "cast": {"targeting": "location", "range": 450, "radius": 500, "placement_radius": 350, "cooldown": "0.25",
+            "cost": {"resource": "mana", "amount": "[125, 175, 225]"}, "charges": {"max": 3, "recharge": "[14, 13, 12]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "感应地雷", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "mine"},
+      {"type": "status", "kind": "stealth", "to": "mine"}
+    ]},
+    {"when": "custom", "desc": "敌人进入地雷 500 范围", "do": [
+      {"type": "status", "kind": "revealed", "to": "mine"}
+    ]},
+    {"when": "custom", "desc": "地雷放下 1 秒后激活；敌人在 500 范围内停留满 1 秒", "t": 1, "if": "mine", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[400, 550, 700] * (1 if dist <= 150 else 1 - 0.50 * (dist - 150) / (500 - 150))"},
+      {"type": "buff", "stat": "MR", "to": "enemies_in_area", "amount": "[-0.12, -0.16, -0.20]", "duration": 4},
+      {"type": "damage", "dtype": "magic", "to": "buildings_in_area", "amount": "0.30 * [400, 550, 700]"},
+      {"type": "state", "op": "clear", "name": "mine"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；魔抗削减可被驱散",
+    "地雷隐形且不能被真视发现，敌人在 500 范围内时显形",
+    "150 范围内全额伤害，到 500 边缘线性降到 50%（线性是假设）",
+    "对建筑造成 30% 伤害",
+    "数据冷却 0.25 秒是两次放雷的间隔，真正的限制是 3 次充能、每 14/13/12 秒恢复一次",
+    "PLACEMENT RADIUS 350 资料没有说明，按游戏知识理解为地雷之间的最小放置间距"
+   ]
+  }
+ }
+}

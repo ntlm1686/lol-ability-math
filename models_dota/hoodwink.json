@@ -1,0 +1,348 @@
+{
+ "hero": "hoodwink",
+ "state": {
+  "scurry": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "急窜加速中，时长随技能等级变化"
+  },
+  "bushwhacked": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被网兜住、晕眩并失去视野的敌人"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Acorn Shot",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[675, 700, 725, 750]",
+    "bonus_range": 100,
+    "speed": 2200,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[70, 80, 90, 100]"
+    },
+    "cooldown": "[19, 16, 13, 10]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "0.80 * AD + [45, 90, 135, 180]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "1.0",
+       "duration": 0.3
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "橡果从上一个目标弹到 525 范围内的下一个目标，每次弹跳间隔 0.1 秒",
+     "count": "[2, 3, 4, 5]",
+     "every": 0.1,
+     "radius": 525,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "bounce_target",
+       "amount": "0.80 * AD + [45, 90, 135, 180]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "bounce_target",
+       "strength": "1.0",
+       "duration": 0.3
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "以地点为目标（或备用施法）时",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "tree",
+       "at": "location"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "射出一次带橡果的攻击：伤害 = 攻击力 80% + 45/90/135/180 物理伤害，附带 100% 减速 0.3 秒；弹跳 2/3/4/5 次，每次同样伤害和减速",
+    "命中时间只算 0.2 秒施法时间，没算 2200 速度的飞行时间",
+    "资料没有说明，BONUS RANGE 100 理解为施法距离的额外加成（例如以地点为目标时），只记在 cast.bonus_range 里",
+    "以地点为目标时在该点生成一棵树，橡果从那里弹向附近目标；数据把目标类型标为英雄，对小兵的效果未区分"
+   ]
+  },
+  "W": {
+   "name": "Bushwhack",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "near_tree": "敌人在目标区域内是否靠近一棵树（1 是，0 否）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 1000,
+    "radius": 275,
+    "speed": 1200,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 100, 110, 120]"
+    },
+    "cooldown": "[15, 14, 13, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "if": "near_tree",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bushwhacked",
+       "duration": "[1.4, 1.6, 1.8, 2]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "[1.4, 1.6, 1.8, 2]"
+      },
+      {
+       "type": "cc",
+       "kind": "nearsight",
+       "to": "enemies_in_area",
+       "strength": "1.0",
+       "duration": "[1.4, 1.6, 1.8, 2]"
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "enemies_in_area",
+       "to": "nearest_tree_in_area"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[90, 180, 270, 360]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "animation_rate": "中文：施法动画速度，只影响表现，不建模",
+    "visual_height": "中文：网兜的显示高度，只影响表现，不建模"
+   },
+   "assumptions": [
+    "数据没有标明是否穿透技能免疫；只有强驱散才能驱散",
+    "只有靠近目标区域内树木的敌人才受影响，用输入 near_tree 表示",
+    "命中时间只算 0.2 秒施法时间，没算 1200 速度的飞行时间",
+    "总伤害 90/180/270/360 在晕眩期间持续造成，这里写成一次结算总伤害",
+    "视野降为 0 写成 100% 的 nearsight，和晕眩时长相同"
+   ]
+  },
+  "E": {
+   "name": "Scurry",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "range": 275,
+    "radius": 275,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "35"
+    },
+    "charges": {
+     "max": 2,
+     "recharge": "[30, 24, 18, 12]"
+    }
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "scurry",
+       "duration": "[3.5, 4, 4.5, 5]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.20, 0.24, 0.28, 0.32]",
+       "duration": "[3.5, 4, 4.5, 5]"
+      },
+      {
+       "type": "status",
+       "kind": "ghost",
+       "to": "self",
+       "duration": "[3.5, 4, 4.5, 5]"
+      },
+      {
+       "type": "status",
+       "kind": "tree_walking",
+       "to": "self",
+       "duration": "[3.5, 4, 4.5, 5]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "evasion_multiplier": "中文：值为 1 的闪避倍率，描述没有提到闪避，也没有给出闪避基础数值，无法建模"
+   },
+   "assumptions": [
+    "数据没有标明是否穿透技能免疫和能否驱散",
+    "没有冷却，只有 2 次充能，每次充能恢复 30/24/18/12 秒",
+    "资料没有说明 275 的半径和施法距离的作用（游戏里与附近树木的被动闪避有关），只记在 cast 里",
+    "移动速度加成按百分比理解"
+   ]
+  },
+  "R": {
+   "name": "Sharpshooter",
+   "kind": "charged",
+   "max_rank": 3,
+   "inputs": {
+    "charge_time": "蓄力时间（秒），最多 3 秒满蓄力，5 秒时自动射出"
+   },
+   "cast": {
+    "targeting": "direction",
+    "range": 3000,
+    "width": 125,
+    "speed": 2200,
+    "turn_rate": 60,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 200, 250]"
+    },
+    "cooldown": "45"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": "charge_time"
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": 5,
+     "do": [
+      {
+       "type": "special",
+       "desc": "蓄力到 5 秒仍未射出时自动射出"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "first_champion_hit",
+       "amount": "[550, 875, 1200] * (0.2 + 0.8 * min(charge_time, 3) / 3)"
+      },
+      {
+       "type": "status",
+       "kind": "break",
+       "to": "first_champion_hit",
+       "duration": "5 * (0.2 + 0.8 * min(charge_time, 3) / 3)"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "first_champion_hit",
+       "strength": "[0.30, 0.40, 0.50]",
+       "duration": "5 * (0.2 + 0.8 * min(charge_time, 3) / 3)"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "self",
+       "distance": 350,
+       "height": 75,
+       "duration": 0.4
+      },
+      {
+       "type": "vision",
+       "duration": null,
+       "radius": 350
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "资料描述里的“x0.75 秒”是没替换好的模板文字；数据给出最长蓄力 3 秒（满伤害）、5 秒时自动射出（MISFIRE TIME）",
+    "BASE POWER 0.2 理解为不蓄力时的威力比例，伤害和减益时长从 20% 线性增长到 3 秒时的 100%；资料没有给出具体曲线，这是推测",
+    "命中第一个敌方英雄；小兵受到一半伤害和效果（未建模）",
+    "蓄力期间转身速度降低（TURN RATE 60），只记在 cast 里；蓄力期间不能移动、攻击写成 lock，资料没有明说",
+    "射出后自己被向后击退 350（高度 75，0.4 秒）",
+    "箭矢提供 350 半径视野，资料没有给出时长；没算箭矢以 2200 速度飞行的时间"
+   ]
+  },
+  "P": {
+   "name": "Mistwoods Wayfarer",
+   "kind": "passive",
+   "inputs": {
+    "near_tree": "275 范围内是否有树（1 是，0 否）"
+   },
+   "cast": {
+    "radius": 275
+   },
+   "events": [
+    {
+     "when": "attacked",
+     "if": "near_tree",
+     "chance": "0.10",
+     "do": [
+      {
+       "type": "status",
+       "kind": "redirect_to_tree",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明，这里按名字和游戏知识理解为：附近 275 范围内有树时，攻击小鬼的攻击有 10% 几率被转移到树上",
+    "资料没有说明，是否也转移技能、对哪些单位生效都未建模"
+   ]
+  }
+ }
+}

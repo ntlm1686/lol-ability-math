@@ -1,0 +1,344 @@
+{
+ "hero": "ember_spirit",
+ "state": {
+  "chained": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被炎阳索缠住的敌人，时长随技能等级变化"
+  },
+  "sleight": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "无影拳进行中"
+  },
+  "immolation": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "献祭光环一直开启"
+  },
+  "flame_guard": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "烈火罩护盾存在中，时长随技能等级变化"
+  },
+  "remnants": {
+   "kind": "stack",
+   "on": "self",
+   "max": 3,
+   "duration": 45,
+   "desc": "场上的火焰残影"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Searing Chains",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "range": 400,
+    "radius": 400,
+    "max_targets": 2,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 90, 100, 110]"
+    },
+    "cooldown": "[13, 12, 11, 10]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "enemies_in_area",
+       "duration": "[1.25, 1.75, 2.25, 2.75]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "chained",
+       "duration": "[1.25, 1.75, 2.25, 2.75]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "chained",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "100 * 0.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "缠住 400 半径内最多 2 个敌人（随机），定身 1.25/1.75/2.25/2.75 秒",
+    "每秒 100 伤害，每 0.5 秒结算一次"
+   ]
+  },
+  "W": {
+   "name": "Sleight of Fist",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "n_targets": "目标区域内被攻击的敌方单位数"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 650,
+    "radius": "[250, 350, 450, 550]",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "60"
+    },
+    "cooldown": "[13, 11, 9, 7]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "sleight",
+       "duration": "0.25 * n_targets"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "self",
+       "duration": "0.25 * n_targets"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "sleight",
+     "every": 0.25,
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "next_enemy_in_area"
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "AD + [40, 80, 120, 160]",
+       "item_potency": 0.8
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "sleight",
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "self",
+       "to": "start_location"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "每 0.25 秒冲向区域内一个敌人攻击一次，每个敌人只攻击一次，结束后回到起点；冲刺期间写成无敌，资料只说“冲来冲去”",
+    "对英雄额外造成 40/80/120/160 伤害（对非英雄没有，未区分）",
+    "ITEM POTENCY 80% 理解为攻击附带的物品效果按 80% 生效，记在 item_potency 字段，攻击力本身按 100% 计算",
+    "数据里充能恢复时间 13/11/9/7 与冷却相同，资料没有给出充能次数，写成普通冷却"
+   ]
+  },
+  "E": {
+   "name": "Flame Guard",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "range": 400,
+    "radius": 500,
+    "passive_radius": 150,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[65, 80, 95, 110]"
+    },
+    "cooldown": "32"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "[60, 140, 220, 300]",
+       "absorb_pct": 0.7,
+       "damage_type": "magic",
+       "duration": "[9, 12, 15, 18]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "flame_guard",
+       "duration": "[9, 12, 15, 18]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "flame_guard",
+     "every": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[20, 30, 40, 50] * 0.2"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "护盾被打破",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "flame_guard"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "linger_duration": "中文：0.5 秒的残留时间，描述没有提到，资料没有说明是什么在残留（可能是离开范围后伤害效果残留），不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "只吸收魔法伤害：每次受到的魔法伤害 70% 由护盾承担，护盾总量 60/140/220/300，持续 9/12/15/18 秒",
+    "护盾存在时每秒对 500 半径内敌人造成 20/30/40/50 伤害，每 0.2 秒结算一次；护盾被打破后伤害也停止",
+    "资料没有说明，数据中的 PASSIVE RADIUS 150 和施法距离 400 的作用不明，只记在 cast 里"
+   ]
+  },
+  "D": {
+   "name": "Immolation",
+   "kind": "passive",
+   "cast": {
+    "targeting": "auto",
+    "radius": 200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "immolation"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "immolation",
+     "every": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "10 * 0.2"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；数据标为可驱散（对被动光环意义不明）",
+    "一直对 200 半径内所有敌人每秒造成 10 伤害，每 0.2 秒结算一次"
+   ]
+  },
+  "R": {
+   "name": "Fire Remnant",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "n_remnants": "激活时场上的残影数量"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 1400,
+    "cooldown": "0.5",
+    "charges": {
+     "max": 3,
+     "recharge": 35
+    }
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "fire_remnant",
+       "at": "location",
+       "speed": "2.50 * MS",
+       "duration": 45
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "remnants",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "each_remnant"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "radius": 450,
+       "amount": "[100, 185, 270] * n_remnants"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "remnants"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "残影以余烬之灵移动速度的 250% 跑到目标点，存在 45 秒；最多 3 次充能，每 35 秒恢复一次，两次施放间隔 0.5 秒",
+    "激活残影（Activate Fire Remnant）写成 recast：依次冲到所有残影处，摧毁残影并在每处 450 半径内造成 100/185/270 伤害，最后停在离目标点最近的残影处",
+    "伤害写成每个残影一次乘以残影数量，假设敌人位于所有残影的范围内；实际取决于位置",
+    "数据没有给出激活残影的魔法消耗，未写消耗"
+   ]
+  }
+ }
+}

@@ -1,0 +1,112 @@
+{
+ "hero": "death_prophet",
+ "state": {
+  "siphon": {"kind": "mark", "on": "target", "duration": 6, "desc": "灵魂虹吸的连接：持续伤害目标并治疗死亡先知"},
+  "witch_spirit": {"kind": "entity", "on": "self", "duration": 20, "desc": "巫术召唤的灵魂"},
+  "exorcism": {"kind": "entity", "on": "self", "duration": 40, "desc": "驱使恶灵期间放出的灵魂"},
+  "exorcism_damage": {"kind": "accumulator", "on": "self", "duration": null, "desc": "驱使恶灵灵魂造成的总伤害，结束时按比例治疗"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Crypt Swarm", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 900, "width": 110, "end_width": 300, "speed": 1100, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110]"}, "cooldown": "[10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[100, 175, 250, 325]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "锥形范围起点半径 110、终点半径 300，飞行 900 码；命中时间只算施法时间"
+   ]
+  },
+  "W": {
+   "name": "Silence", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 900, "radius": 450, "speed": 1750, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110]"}, "cooldown": "[17, 15, 13, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "cc", "kind": "silence", "to": "enemies_in_area", "duration": "[3.5, 4, 4.5, 5]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "弹道速度 1750，命中时间只算施法时间"
+   ]
+  },
+  "E": {
+   "name": "Spirit Siphon", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 500, "break_range": "500 + 250", "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "60"},
+            "charges": {"max": "[1, 2, 3, 4]", "recharge": 35}},
+   "events": [
+    {"when": "hit", "t": 0.1, "do": [{"type": "state", "op": "set", "name": "siphon"}]},
+    {"when": "tick", "state": "siphon", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[25, 50, 75, 100]"},
+      {"type": "heal", "to": "self", "amount": "[25, 50, 75, 100]"}
+    ]},
+    {"when": "custom", "desc": "目标离开施法距离加 250 缓冲之外", "do": [
+      {"type": "state", "op": "clear", "name": "siphon"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "连接持续 6 秒，每秒伤害和治疗相同，写成每 1 秒结算",
+    "使用充能，最多 1/2/3/4 次，每 35 秒恢复一次；没有普通冷却",
+    "SIPHON BUFFER 250 理解为连接断开距离比施法距离多 250 码，资料没有明说"
+   ]
+  },
+  "P": {
+   "name": "Witchcraft", "kind": "passive",
+   "cast": {"radius": 700, "speed": 650, "max_distance": 2000, "give_up_distance": 1200},
+   "events": [
+    {"when": "ability_cast", "do": [
+      {"type": "spawn", "entity": "灵魂", "at": "self", "count": 1},
+      {"type": "state", "op": "set", "name": "witch_spirit"}
+    ]},
+    {"when": "custom", "desc": "巫术灵魂攻击命中 700 范围内的敌人", "if": "witch_spirit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.15 * AD"},
+      {"type": "damage", "dtype": "physical", "to": "building", "amount": "0.15 * AD * 0.50"},
+      {"type": "heal", "to": "self", "amount": "0.50 * 0.15 * AD"}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有说明，这个技能没有描述，全部从数值键名推断",
+    "资料没有说明，触发条件按游戏知识推测为死亡先知施放技能时放出 1 个灵魂，持续 20 秒",
+    "资料没有说明，灵魂像驱使恶灵的灵魂一样以 650 速度飞向 700 范围内的敌人攻击，超过 2000 距离或 1200 放弃距离后返回",
+    "资料没有说明，每次攻击伤害为死亡先知攻击力的 15%，对建筑减半；伤害类型按驱使恶灵写成物理",
+    "资料没有说明，HEAL PERCENT 50 理解为按灵魂造成伤害的 50% 治疗死亡先知"
+   ]
+  },
+  "R": {
+   "name": "Exorcism", "kind": "active", "max_rank": 3,
+   "inputs": {"spirit_hits": "灵魂一共命中的次数"},
+   "cast": {"targeting": "self", "radius": 700, "speed": 525, "max_distance": 2000, "give_up_distance": 1200, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[200, 300, 400]"}, "cooldown": "[145, 135, 125]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "exorcism"},
+      {"type": "spawn", "entity": "灵魂", "at": "self", "count": "[10, 18, 26]", "every": 0.25}
+    ]},
+    {"when": "custom", "desc": "一个灵魂攻击命中 700 范围内的敌方单位或建筑", "if": "exorcism", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "([62, 65, 68] + [68, 71, 74]) / 2"},
+      {"type": "state", "op": "accumulate", "name": "exorcism_damage", "amount": "([62, 65, 68] + [68, 71, 74]) / 2"}
+    ]},
+    {"when": "expire", "state": "exorcism", "do": [
+      {"type": "heal", "to": "self", "amount": "0.25 * exorcism_damage"},
+      {"type": "state", "op": "clear", "name": "exorcism_damage"}
+    ]}
+   ],
+   "derived": {"average_damage": "中文：平均伤害 65/68/71 = (最小伤害 + 最大伤害) / 2，已写在伤害表达式里"},
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 40 秒，每 0.25 秒放出一个灵魂，共 10/18/26 个",
+    "每次攻击伤害在最小和最大之间随机，这里取平均值；灵魂攻击后要飞回死亡先知身边才能再次攻击",
+    "灵魂以 525 速度飞行，超过 2000 距离或 1200 放弃距离后返回",
+    "对建筑造成 50% 伤害，未单独建模",
+    "结束时按造成总伤害的 25% 治疗死亡先知"
+   ]
+  }
+ }
+}

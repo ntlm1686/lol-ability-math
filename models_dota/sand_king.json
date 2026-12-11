@@ -1,0 +1,350 @@
+{
+ "hero": "sand_king",
+ "state": {
+  "caustic": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 4.5,
+   "desc": "腐蚀毒液：带着它死亡时爆炸"
+  },
+  "sand_storm": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "沙尘暴区域，时长随技能等级变化"
+  },
+  "epicenter": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "地震进行中"
+  },
+  "epi_pulse": {
+   "kind": "stack",
+   "on": "self",
+   "duration": null,
+   "desc": "地震已发出的脉冲数，每次脉冲半径增大"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Burrowstrike",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "burrow_damage": "掘地穿刺的伤害；描述说有伤害，但数据里没有伤害数值"
+   },
+   "cast": {
+    "targeting": "direction",
+    "range": "[550, 625, 700, 775]",
+    "width": 150,
+    "speed": 2000,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "[14, 13, 12, 11]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_location",
+       "speed": 2000
+      },
+      {
+       "type": "lock",
+       "what": [
+        "attack",
+        "cast"
+       ],
+       "duration": 0.52
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "burrow_damage"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_hit",
+       "duration": "[1.2, 1.4, 1.6, 1.8]"
+      },
+      {
+       "type": "move",
+       "kind": "knockup",
+       "who": "enemies_hit"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "caustic"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "数据里没有伤害数值，伤害用输入 burrow_damage 表示",
+    "沙王钻地以 2000 速度冲到目标点，路径宽 150 上的敌人受伤并被眩晕 1.2/1.4/1.6/1.8 秒；对命中的英雄施加腐蚀毒液",
+    "资料没有说明，BURROW ANIM TIME 0.52 理解为钻地动作时间，写成期间不能攻击、施法",
+    "被眩晕的敌人被顶起（knockup）出自游戏表现，资料只说眩晕，没给高度",
+    "可以切换施法方式直接朝目标方向施放、不先走过去，未建模",
+    "dota 数据里没有施法时间，cast_time 写 0"
+   ]
+  },
+  "W": {
+   "name": "Sand Storm",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "in_storm": "沙王是否还在沙尘暴区域内（1 是，0 否）"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": "[475, 550, 625, 700]",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "85"
+    },
+    "cooldown": "[40, 34, 28, 22]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "sand_storm",
+       "at": "self"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "sand_storm",
+       "amount": "[16, 20, 24, 28]"
+      },
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self",
+       "t": 0.7,
+       "duration": "[16, 20, 24, 28]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "sand_storm",
+     "every": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[30, 50, 70, 90] * 0.2"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "沙王离开沙尘暴区域",
+     "if": "not in_storm",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "sand_storm"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "沙王在区域内隐身，0.7 秒（FADE DELAY）后生效；离开区域后沙尘暴和隐身一起结束",
+    "每秒伤害每 0.2 秒结算一次"
+   ]
+  },
+  "E": {
+   "name": "Stinger",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 200,
+    "radius": "[230, 250, 270, 290]",
+    "inner_radius": "[120, 140, 160, 180]",
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[35, 40, 45, 50]"
+    },
+    "cooldown": "[15, 12, 9, 6]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "AD + [50, 80, 110, 140]",
+       "item_potency": 0.6
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_inner",
+       "amount": "0.40 * (AD + [50, 80, 110, 140])"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.10, 0.12, 0.14, 0.16]",
+       "duration": 5
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "caustic"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "对区域内所有敌人各进行一次攻击，再加 50/80/110/140 额外伤害；攻击的物品效果只有 60% 效力",
+    "内圈敌人多受 40% 伤害（按攻击 + 额外伤害的总和计算，资料没说基数）；描述里写内圈半径 120，数据是 120/140/160/180，按数据写",
+    "减速 5 秒并施加腐蚀毒液",
+    "数据没有标注是否穿透技能免疫，按攻击处理未写"
+   ]
+  },
+  "P": {
+   "name": "Caustic Finale",
+   "kind": "passive",
+   "cast": {
+    "radius": 400
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "caustic"
+      }
+     ]
+    },
+    {
+     "when": "kill",
+     "if": "caustic",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "17 + 0.025 * t_max_hp"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "攻击给敌人施加 4.5 秒腐蚀毒液；带毒液的单位死亡时爆炸，对 400 半径内敌人造成 17 + 死者最大生命值 2.5% 的魔法伤害",
+    "t_max_hp 这里指死亡单位的最大生命值"
+   ]
+  },
+  "R": {
+   "name": "Epicenter",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 450,
+    "cast_time": 2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 225, 300]"
+    },
+    "cooldown": "[120, 110, 100]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "epicenter",
+       "duration": "6"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "epi_pulse"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "epicenter",
+     "every": "6 / [12, 16, 20]",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "radius": "450 + 13 * epi_pulse",
+       "amount": "[60, 70, 80]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "radius": "450 + 13 * epi_pulse",
+       "strength": "[0.30, 0.40, 0.50]",
+       "duration": 3
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "radius": "450 + 13 * epi_pulse",
+       "amount": "[-30, -40, -50]",
+       "duration": 3
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "epi_pulse",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "施法前摇 2 秒；之后 6 秒内均匀发出 12/16/20 次脉冲",
+    "每次脉冲半径 = 450 + 13 × 已发出的脉冲数",
+    "移动和攻击速度降低持续 3 秒，每次脉冲刷新"
+   ]
+  }
+ }
+}

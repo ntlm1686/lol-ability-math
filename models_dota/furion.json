@@ -1,0 +1,116 @@
+{
+ "hero": "furion",
+ "state": {
+  "sprout_trees": {"kind": "entity", "on": "target", "duration": null, "desc": "围住目标的一圈树，时长随等级变化"},
+  "treants": {"kind": "entity", "on": "self", "duration": 50, "desc": "自然的召唤召出的树人"},
+  "curse": {"kind": "mark", "on": "target", "duration": 5, "desc": "古树诅咒：先知的攻击给目标的减速和持续伤害"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Sprout", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": "[625, 700, 775, 850]", "radius": 275, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100]"}, "cooldown": "[14, 12, 10, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[70, 140, 210, 280]"},
+      {"type": "spawn", "entity": "sprout_trees", "at": "target"},
+      {"type": "state", "op": "set", "name": "sprout_trees", "amount": "[2.5, 3, 3.5, 4]"},
+      {"type": "vision", "radius": 400, "duration": "[2.5, 3, 3.5, 4]"}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有说明是否穿透技能免疫和能否驱散",
+    "可以对单位或地面施放；树围成一圈把目标困在中间（地形阻挡，不是定身），持续 2.5/3/3.5/4 秒",
+    "伤害打到目标周围 275 范围内的敌人；资料只说伤害被围住的单位，范围取自数据",
+    "视野 400 半径，持续时间资料没有说明，按与树相同处理"
+   ]
+  },
+  "W": {
+   "name": "Teleportation", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": "global", "cast_time": 3,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80]"}, "cooldown": "[80, 60, 40, 20]"},
+   "events": [
+    {"when": "hit", "t": 3, "do": [{"type": "move", "kind": "blink", "who": "self", "to": "target_point"}]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "引导 3 秒（数据里的施法时间）后传送到地图上任意一点；被打断则不传送",
+    "数据标的伤害类型是物理、目标类型是英雄，描述没有提到伤害，未建模"
+   ]
+  },
+  "E": {
+   "name": "Nature's Call", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 750, "radius": "[150, 225, 300, 375]", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[85, 90, 95, 100]"}, "cooldown": "[45, 40, 35, 30]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "spawn", "entity": "treant", "at": "trees_in_area", "count": "[2, 3, 4, 5]",
+       "hp": "[425, 450, 475, 500]", "damage": "[15, 25, 35, 45]", "bonus_hero_damage": "[5, 10, 15, 20]",
+       "armor": "[1, 2, 3, 4]", "MS": "[300, 315, 330, 345]", "vision_day": 500, "vision_night": 500,
+       "gold_bounty": [18, 24], "xp_bounty": 30, "treewalking": 1, "duration": 50},
+      {"type": "state", "op": "set", "name": "treants"}
+    ]}
+   ],
+   "assumptions": [
+    "把范围内的树变成树人，最多 2/3/4/5 个；范围内树不够时数量更少，资料没有说明",
+    "树人持续 50 秒，可在树间穿行；被击杀给 18–24 金和 30 经验",
+    "树人对英雄额外造成 5/10/15/20 伤害"
+   ]
+  },
+  "D": {
+   "name": "Curse of the Oldgrowth", "kind": "passive",
+   "cast": {"targeting": "auto"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "set", "name": "curse"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.10", "duration": 5}
+    ]},
+    {"when": "tick", "state": "curse", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "24"}
+    ]},
+    {"when": "custom", "desc": "树人攻击敌人", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.05", "duration": 5},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "12", "per_second_for": 5}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "先知的攻击给目标诅咒 5 秒：每秒 24 魔法伤害、减速 10%；同一攻击者再次攻击刷新时长",
+    "树人的诅咒是每秒 12 伤害、减速 5%，持续时间资料没有分开给，按 5 秒处理；每个攻击者的诅咒独立叠加，这里没有建模多份叠加"
+   ]
+  },
+  "P": {
+   "name": "Spirit of the Forest", "kind": "passive",
+   "inputs": {"trees": "目标 300 范围内的树木数（含发芽的树）", "treants_near": "目标 300 范围内的树人数"},
+   "cast": {"targeting": "auto", "radius": 300},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.02 * (AD - bAD) * (trees + 2 * treants_near)", "no_proc": true}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每棵树给 2% 基础攻击力，每个树人按 2 倍计算；基础攻击力写成 AD - bAD",
+    "写成攻击命中时的额外物理伤害，效果等价于提高这次攻击的基础攻击力（暴击等倍率未考虑）",
+    "树人也有这个技能，未单独建模"
+   ]
+  },
+  "R": {
+   "name": "Wrath of Nature", "kind": "active", "max_rank": 3,
+   "inputs": {"bounce": "这次命中之前已经被击中的敌人数（第一个为 0）"},
+   "cast": {"targeting": "unit", "range": "global", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[130, 160, 190]"}, "cooldown": "85"},
+   "events": [
+    {"when": "hit", "t": "0.5 + 0.15 * bounce", "do": [
+      {"type": "damage", "dtype": "magic", "to": "all_enemy_champions", "amount": "[100, 140, 180] * (1 + 0.10 * min(bounce, 16 - 1))"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "从离施法点最近的、在视野内的敌方英雄开始依次弹跳，每跳间隔 0.15 秒",
+    "每多击中一个敌人，伤害加 10% 基础伤害；击中 16 个后不再增加（MAX TARGETS 16）。资料没说加成是按基础伤害还是叠乘，按基础伤害累加",
+    "可以对单位或地面施放"
+   ]
+  }
+ }
+}

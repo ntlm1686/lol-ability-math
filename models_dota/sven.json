@@ -1,0 +1,83 @@
+{
+ "hero": "sven",
+ "state": {
+  "gods_strength": {"kind": "buff", "on": "self", "duration": 30, "desc": "神之力量生效中"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Storm Hammer", "kind": "active", "max_rank": 4,
+   "inputs": {"hammer_damage": "风暴之拳的伤害（数据里没有给出）"},
+   "cast": {"targeting": "unit", "range": 600, "radius": "[250, 270, 290, 310]", "speed": 1000, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "110"}, "cooldown": "[21, 18, 15, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "hammer_damage"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[1, 1.25, 1.5, 1.75]"},
+      {"type": "vision", "duration": null, "radius": 225}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "以 1000 速度飞向目标，命中时间没算飞行时间；对目标周围 250/270/290/310 半径内敌人造成伤害并眩晕",
+    "伤害数值数据里没有给出，用输入 hammer_damage 表示",
+    "飞行时提供 225 范围视野，资料没有给出视野时长，写成 null"
+   ]
+  },
+  "W": {
+   "name": "Great Cleave", "kind": "passive", "max_rank": 4,
+   "cast": {"width": 150, "end_width": "[270, 300, 330, 360]", "range": "[400, 500, 600, 700]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies in cleave area", "amount": "[60, 70, 80, 90] / 100 * AD", "distance": "[400, 500, 600, 700]"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "每次攻击对前方梯形区域（起点宽 150、末端宽 270/300/330/360、长 400/500/600/700）内其他敌人造成攻击力 60/70/80/90% 的顺劈伤害",
+    "资料没有说明顺劈伤害是否计护甲，按游戏知识无视护甲；顺劈对建筑无效，未建模"
+   ]
+  },
+  "E": {
+   "name": "Warcry", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "45"}, "cooldown": "[36, 32, 28, 24]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "buff", "stat": "armor", "to": "allies_in_area", "amount": "[5, 8, 11, 14]", "duration": 8},
+      {"type": "buff", "stat": "MS_pct", "to": "allies_in_area", "amount": "[0.06, 0.09, 0.12, 0.15]", "duration": 8}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "700 范围内的友方英雄（含斯温）获得护甲和移动速度，持续 8 秒；移动速度加成按百分比理解"
+   ]
+  },
+  "R": {
+   "name": "God's Strength", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0.3, "cost": {"resource": "mana", "amount": "[100, 125, 150]"}, "cooldown": "[110, 105, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "gods_strength"},
+      {"type": "buff", "stat": "AD_pct", "to": "self", "amount": "[110, 150, 190] / 100", "duration": 30},
+      {"type": "buff", "stat": "slow_resistance", "to": "self", "amount": "0.30", "duration": 30}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "资料没有说明攻击力加成 110/150/190 是百分比还是固定值，按游戏知识理解为基础攻击力的百分比",
+    "减速抗性 30%，持续 30 秒"
+   ]
+  },
+  "P": {
+   "name": "Wrath of God", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.15 * STR"}
+    ]}
+   ],
+   "assumptions": [
+    "每点力量额外加 0.15 攻击力（在力量本身提供的攻击力之外）"
+   ]
+  }
+ }
+}

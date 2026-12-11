@@ -1,0 +1,143 @@
+{
+ "hero": "rattletrap",
+ "state": {
+  "battery": {"kind": "buff", "on": "self", "duration": 10.5, "desc": "弹幕冲击持续放电中"},
+  "cogs": {"kind": "entity", "on": "self", "duration": null, "desc": "围在发条身边的能量齿轮圈，时长随技能等级变化"},
+  "flare_flying": {"kind": "entity", "on": "self", "duration": null, "desc": "飞行中的照明火箭"},
+  "chainmails": {"kind": "accumulator", "on": "self", "duration": null, "desc": "装甲强化吞下的锁子甲数量"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Battery Assault", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 275, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[70, 75, 80, 85]"}, "cooldown": "[24, 22, 20, 18]"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "battery"}]},
+    {"when": "tick", "state": "battery", "every": 0.7, "do": [
+      {"type": "damage", "dtype": "magic", "to": "random_enemy_in_area", "amount": "[20, 45, 70, 95]"},
+      {"type": "cc", "kind": "stun", "to": "random_enemy_in_area", "duration": null}
+    ]}
+   ],
+   "derived": {
+    "overclocking_radius": "中文：超频（神杖效果）时的半径 330，属于升级效果，不建模",
+    "creep_damage_multiplier": "中文：对小兵伤害倍数 1，即和对英雄一样，不单独建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "持续 10.5 秒，每 0.7 秒随机打 275 范围内一个敌方单位（共 15 次），优先英雄与否资料没有说明",
+    "微晕时长资料没有给出，写成 null"
+   ]
+  },
+  "W": {
+   "name": "Power Cogs", "kind": "active", "max_rank": 4,
+   "inputs": {"cog_hit": "敌人在齿轮圈外碰到齿轮（触发距离 185 内）时为 1"},
+   "cast": {"targeting": "self_area", "radius": 215, "cast_time": 0.2, "trigger_distance": 185,
+            "cost": {"resource": "mana", "amount": "90"}, "cooldown": "[21, 19, 17, 15]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "cogs", "duration": "[5, 6, 7, 8]"},
+      {"type": "spawn", "entity": "cog_ring", "at": "self", "radius": 215},
+      {"type": "special", "desc": "齿轮圈把附近的单位困在圈内；发条可以自由穿过齿轮，经过的齿轮失效"}
+    ]},
+    {"when": "custom", "desc": "圈外的敌人碰到一个还有电的齿轮", "if": "cogs and cog_hit", "do": [
+      {"type": "resource", "op": "burn", "resource": "mana", "to": "enemy_touching_cog", "amount": "min(t_mana, [40, 75, 110, 145])"},
+      {"type": "damage", "dtype": "magic", "to": "enemy_touching_cog", "amount": "[55, 110, 165, 220] + 0.50 * min(t_mana, [40, 75, 110, 145])"},
+      {"type": "move", "kind": "knockback", "who": "enemy_touching_cog", "distance": 300, "duration": 0.7}
+    ]},
+    {"when": "custom", "desc": "敌人攻击齿轮", "do": [
+      {"type": "special", "desc": "齿轮被敌方攻击 2 次后摧毁", "hits": 2}
+    ]},
+    {"when": "custom", "desc": "发条攻击自己的齿轮", "do": [
+      {"type": "move", "kind": "knockback", "who": "cog", "distance": "[850, 900, 950, 1000]", "speed": 1000}
+    ]}
+   ],
+   "derived": {
+    "inside_cogs_distance_reduction": "中文：圈内单位判定距离减少 50，只影响碰撞判定细节，不建模",
+    "extra_pull_buffer": "中文：把单位拉进圈内时的额外缓冲 -10，只影响位置细节，不建模",
+    "push_duration_overclock": "中文：超频（神杖效果）时的击退时间 0.6，属于升级效果，不建模",
+    "cogs_radius_overclock": "中文：超频（神杖效果）时的齿轮圈半径 330，属于升级效果，不建模",
+    "trigger_distance_overclock": "中文：超频（神杖效果）时的触发距离 115，属于升级效果，不建模"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "齿轮持续 5/6/7/8 秒；每个齿轮放一次电后就失效",
+    "放电：烧掉目标 40/75/110/145 魔法（不超过它现有的魔法），伤害 = 55/110/165/220 + 烧掉魔法的 50%，并把目标击退 300，用时 0.7 秒",
+    "resource 效果的 op 用了新造的 burn（烧蓝），词表里没有",
+    "发条攻击自己的齿轮可以把它推出 850/900/950/1000 码，飞行速度 1000；资料描述里只写了 850",
+    "推出去的齿轮碰到敌人的效果资料没有说明，未建模"
+   ]
+  },
+  "E": {
+   "name": "Rocket Flare", "kind": "active", "max_rank": 4,
+   "inputs": {"distance": "发条到目标点的距离"},
+   "cast": {"targeting": "location", "range": "global", "radius": 600, "speed": 2250, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[35, 40, 45, 50]"}, "cooldown": "[20, 18, 16, 14]"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "flare_flying", "duration": "distance / 2250"}]},
+    {"when": "tick", "state": "flare_flying", "every": 0.15, "do": [
+      {"type": "vision", "duration": 1, "radius": 250}
+    ]},
+    {"when": "hit", "t": "0.3 + distance / 2250", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 120, 160, 200]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "1.00", "duration": 0.4},
+      {"type": "vision", "duration": 6, "radius": 600}
+    ]}
+   ],
+   "derived": {
+    "abilitychargerestoretime": "中文：充能恢复时间 20/18/16/14 与冷却相同；基础技能没有充能（充能来自升级），这里只写冷却"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "全图射程；命中时间 = 施法时间 + 距离 / 2250",
+    "MOVEMENT SLOW 100 理解为 100% 减速，持续 0.4 秒",
+    "火箭飞行途中每 0.15 秒在所在位置给 250 半径、1 秒的视野"
+   ]
+  },
+  "R": {
+   "name": "Hookshot", "kind": "active", "max_rank": 3,
+   "inputs": {"distance": "发条到钩中单位的距离"},
+   "cast": {"targeting": "direction", "range": "[2000, 2500, 3000]", "width": 125, "radius": 175, "speed": "[4000, 5000, 6000]", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[100, 125, 150]"}, "cooldown": "[60, 45, 30]"},
+   "events": [
+    {"when": "hit", "t": "0.3 + distance / [4000, 5000, 6000]", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "first_hit", "speed": "[4000, 5000, 6000]"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[75, 175, 275]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[1.2, 1.4, 1.6]"}
+    ]},
+    {"when": "custom", "desc": "发条飞过去途中撞到的敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_on_path", "amount": "[75, 175, 275]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_on_path", "duration": "[1.2, 1.4, 1.6]"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；强驱散才能驱散",
+    "钩子判定半径 125；钩中单位后发条以钩子速度飞过去，对目标周围 175 范围的敌人造成伤害并眩晕",
+    "途中撞到的敌人受到同样的伤害和眩晕，资料没有单独给数值",
+    "radius_ally = 175 理解为途中撞到友方单位的判定半径，钩中友方时只飞过去、不造成伤害，未建模",
+    "命中时间按钩子飞行时间估算，没算发条自己的飞行时间"
+   ]
+  },
+  "D": {
+   "name": "Armor Power", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "damage_out_pct", "to": "self", "amount": "0.0055845 * armor"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "4 * chainmails"}
+    ]},
+    {"when": "custom", "desc": "对自己使用技能，吞下一件锁子甲", "do": [
+      {"type": "state", "op": "add", "name": "chainmails", "amount": "1"}
+    ]}
+   ],
+   "derived": {
+    "can_consume_chainmail": "中文：开关值 1，表示可以吞锁子甲，已用吞甲事件表示",
+    "model_scale_per_chainmail": "中文：每件锁子甲模型放大 5%，只影响外观",
+    "model_scale_maximum": "中文：模型最大 125%，只影响外观",
+    "health_bar_offset_per_stack": "中文：每层血条位置偏移 6，只影响显示"
+   },
+   "assumptions": [
+    "发条造成的所有伤害按每点护甲提高 0.55845%",
+    "每吞一件锁子甲永久加 4 护甲，可以叠加"
+   ]
+  }
+ }
+}

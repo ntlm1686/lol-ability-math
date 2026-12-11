@@ -1,0 +1,124 @@
+{
+ "hero": "venomancer",
+ "state": {
+  "gale": {"kind": "mark", "on": "target", "duration": 15, "desc": "瘴气：持续伤害和减速"},
+  "snakebite": {"kind": "mark", "on": "target", "duration": 6, "desc": "蛇咬毒素：每秒伤害，目标攻击时再受初始伤害"},
+  "plague_ward": {"kind": "entity", "on": "self", "duration": 40, "desc": "瘟疫守卫"},
+  "poison_sting": {"kind": "mark", "on": "target", "duration": 4.5, "desc": "毒刺：减速和每秒伤害"},
+  "noxious_plague": {"kind": "mark", "on": "target", "duration": 4, "desc": "剧毒新星：按最大生命的持续伤害和减速，结束时扩散"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Venomous Gale", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 800, "radius": 125, "speed": 1200,
+            "cost": {"resource": "mana", "amount": "[95, 105, 115, 125]"}, "cooldown": "[21, 20, 19, 18]"},
+   "events": [
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[25, 50, 75, 100]"},
+      {"type": "state", "op": "set", "name": "gale"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.35, 0.40, 0.45, 0.50]", "duration": 15}
+    ]},
+    {"when": "tick", "state": "gale", "every": 3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[10, 40, 70, 100]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "毒球以 1200 速度沿直线飞行，命中时间取决于距离，没写 t",
+    "持续 15 秒，每 3 秒造成一次 10/40/70/100 魔法伤害",
+    "减速 35/40/45/50%，资料没说是否随时间衰减，这里写成全程不变"
+   ]
+  },
+  "W": {
+   "name": "Snakebite", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": "[600, 650, 700, 750]", "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100]"}, "cooldown": "[20, 18, 16, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[40, 70, 100, 130]"},
+      {"type": "state", "op": "set", "name": "snakebite"}
+    ]},
+    {"when": "tick", "state": "snakebite", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 20, 30, 40] * 0.5"}
+    ]},
+    {"when": "custom", "desc": "中毒的目标发起一次攻击", "if": "snakebite", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[40, 70, 100, 130]"}
+    ]}
+   ],
+   "assumptions": [
+    "可被驱散；数据没有给出是否穿透技能免疫",
+    "毒素持续 6 秒，每秒伤害 10/20/30/40，每 0.5 秒结算一半",
+    "目标中毒期间每次攻击都再受一次初始伤害 40/70/100/130"
+   ]
+  },
+  "E": {
+   "name": "Plague Ward", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 850, "cost": {"resource": "mana", "amount": "[24, 26, 28, 30]"}, "cooldown": "5"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "plague_ward", "at": "location", "duration": 40, "hp": "[150, 250, 350, 450]",
+       "attack_damage": "[16, 24, 32, 40]", "damage_spread": 2, "magic_immune": 1, "model_scale": 1,
+       "gold_bounty_min": "[10, 14, 18, 22]", "gold_bounty_max": "[10, 14, 18, 22]", "gold_bounty_pct": 1.00},
+      {"type": "state", "op": "set", "name": "plague_ward", "amount": "40"},
+      {"type": "status", "kind": "spell_immune", "to": "plague_ward", "duration": 40}
+    ]},
+    {"when": "custom", "desc": "瘟疫守卫的攻击命中", "if": "plague_ward", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[16, 24, 32, 40]"},
+      {"type": "state", "op": "set", "name": "poison_sting"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.50 * 9 * 4.5"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.50 * 0.08", "duration": 4.5}
+    ]}
+   ],
+   "assumptions": [
+    "守卫本身穿透技能免疫（魔法免疫）",
+    "守卫存在 40 秒，攻击敌方单位和建筑，攻击伤害写成物理伤害 16/24/32/40（伤害浮动 2）",
+    "守卫攻击附带毒刺，伤害和减速只有 50%；这里把毒刺 4.5 秒的总伤害一次写出，未按秒结算",
+    "守卫赏金金钱 10/14/18/22，gold_bounty_pct 100% 理解为全额给予",
+    "spell_immune 是自造状态名，表示魔法免疫"
+   ]
+  },
+  "P": {
+   "name": "Poison Sting", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "set", "name": "poison_sting"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.08", "duration": 4.5}
+    ]},
+    {"when": "tick", "state": "poison_sting", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "9"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "攻击使目标减速 8%、每秒受 9 点魔法伤害，持续 4.5 秒；每秒结算一次"
+   ]
+  },
+  "R": {
+   "name": "Noxious Plague", "kind": "active", "max_rank": 3,
+   "inputs": {"deals_impact": "最初目标和第一次扩散到的目标为 1，之后再扩散到的目标为 0"},
+   "cast": {"targeting": "unit", "range": 900, "speed": 1200, "cast_time": 0.15,
+            "cost": {"resource": "mana", "amount": "[200, 250, 300]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.15, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[150, 200, 250] * (1 if deals_impact else (1 - 1.00))"},
+      {"type": "state", "op": "set", "name": "noxious_plague"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.50", "duration": 4}
+    ]},
+    {"when": "tick", "state": "noxious_plague", "every": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[0.02, 0.03, 0.04] * t_max_hp * 0.25"}
+    ]},
+    {"when": "expire", "state": "noxious_plague", "do": [
+      {"type": "special", "desc": "最初目标身上剧毒术士的所有减益（剩余时间 100% 转移）连同瘟疫扩散到周围 700 范围内的单位，扩散最多 2 次"},
+      {"type": "state", "op": "set", "name": "noxious_plague", "to": "enemies_near_target", "radius": 700, "spread_count": 2}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "投射物速度 1200，命中时间只算施法时间",
+    "每秒造成目标最大生命 2/3/4% 的魔法伤害，每 0.25 秒结算一次；减速 50%，持续 4 秒",
+    "效果因任何原因结束时，最初目标身上的剧毒术士减益（按剩余时间 100% 转移）和瘟疫扩散到 700 范围内的敌人；最多扩散 2 次",
+    "第一次之后的扩散不造成初始伤害（impact_damage_reduce 100%），用输入 deals_impact 表示"
+   ]
+  }
+ }
+}

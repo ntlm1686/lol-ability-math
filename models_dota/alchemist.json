@@ -1,0 +1,120 @@
+{
+ "hero": "alchemist",
+ "state": {
+  "acid_pool": {"kind": "entity", "on": "self", "duration": 15, "desc": "酸雾覆盖的区域"},
+  "brewing": {"kind": "timer", "on": "self", "duration": 5.5, "desc": "正在调制不稳定化合物"},
+  "corrosion": {"kind": "stack", "on": "target", "duration": 4, "desc": "腐蚀武器层数，每层减速并降低基础攻击力，上限随技能等级变化"},
+  "recent_kill": {"kind": "timer", "on": "self", "duration": 40, "desc": "最近一次击杀后的 40 秒窗口"},
+  "chemical_rage": {"kind": "buff", "on": "self", "duration": 30, "desc": "化学狂暴"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Acid Spray", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 900, "radius": "[350, 400, 450, 500]", "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "120"}, "cooldown": "21"},
+   "events": [
+    {"when": "hit", "t": 0.1, "do": [{"type": "state", "op": "set", "name": "acid_pool"}]},
+    {"when": "tick", "state": "acid_pool", "every": 1, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[25, 30, 35, 40]"},
+      {"type": "buff", "stat": "armor", "to": "enemies_in_area", "amount": "-[3, 4, 5, 6]", "duration": 1}
+    ]}
+   ],
+   "assumptions": [
+    "物理伤害；不穿透技能免疫",
+    "酸雾持续 15 秒，每 1 秒对区域内敌人结算一次每秒伤害",
+    "护甲降低 3/4/5/6 在敌人处于区域内时生效，写成每秒刷新 1 秒；离开区域后是否保留资料没有说明"
+   ]
+  },
+  "W": {
+   "name": "Unstable Concoction", "kind": "active", "max_rank": 4,
+   "inputs": {"brew_time": "从开始调制到扔出的秒数"},
+   "cast": {"targeting": "self", "range": 775, "radius": 250, "cost": {"resource": "mana", "amount": "100"}, "cooldown": "17"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "brewing"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[4, 8, 12, 16] / 100", "duration": 5.5}
+    ]},
+    {"when": "recast", "if": "brewing", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "[150, 220, 290, 360] * min(brew_time, 5) / 5"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "0.25 + ([1.7, 2.2, 2.7, 3.2] - 0.25) * min(brew_time, 5) / 5"},
+      {"type": "state", "op": "clear", "name": "brewing"}
+    ]},
+    {"when": "expire", "state": "brewing", "do": [
+      {"type": "damage", "dtype": "physical", "to": "self", "amount": "[150, 220, 290, 360]"},
+      {"type": "cc", "kind": "stun", "to": "self", "duration": "[1.7, 2.2, 2.7, 3.2]"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_around_self", "amount": "[150, 220, 290, 360]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_around_self", "duration": "[1.7, 2.2, 2.7, 3.2]"}
+    ]}
+   ],
+   "assumptions": [
+    "物理伤害；不穿透技能免疫；强驱散才能驱散；瞬发",
+    "调制期间炼金术士移动速度 +4/8/12/16%",
+    "再施放把化合物扔向 775 范围内的敌方英雄，在其周围 250 半径爆炸；扔出时的飞行时间未计入",
+    "调制 5 秒达到最大伤害和最长眩晕；资料没说怎样增长，这里伤害从 0 线性增长到最大，眩晕从最短 0.25 秒线性增长到最长",
+    "调制 5.5 秒还没扔出就在炼金术士身上爆炸，炸到自己和身边的敌人，按最大值计算（资料没说自爆时的数值）"
+   ]
+  },
+  "E": {
+   "name": "Corrosive Weaponry", "kind": "passive", "max_rank": 4,
+   "inputs": {"brew_time": "不稳定化合物的调制秒数"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "corrosion", "amount": "2"}
+    ]},
+    {"when": "ability_hit", "do": [
+      {"type": "state", "op": "add", "name": "corrosion", "amount": "floor(min(brew_time, 5))"}
+    ]},
+    {"when": "always", "if": "corrosion", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "min(corrosion, [7, 10, 13, 16]) * [2.5, 3, 3.5, 4] / 100", "duration": 4},
+      {"type": "buff", "stat": "AD", "to": "target", "amount": "-min(corrosion, [7, 10, 13, 16]) * [2.5, 3, 3.5, 4]", "duration": 4}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "每次攻击加 2 层；不稳定化合物命中时按调制秒数每秒加 1 层（ability_hit 只指不稳定化合物）",
+    "层数上限 7/10/13/16，写在表达式的 min 里；减益持续 4 秒",
+    "每层减速 2.5/3/3.5/4%，降低基础攻击力 2.5/3/3.5/4 点"
+   ]
+  },
+  "P": {
+   "name": "Greevil's Greed", "kind": "passive",
+   "inputs": {"recent_kills": "40 秒窗口内连续击杀的次数（不含本次）", "rune_gold": "赏金神符原本给的金钱"},
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "resource", "op": "restore", "resource": "gold", "amount": "min(2 + 2 + 2 * recent_kills, 16)"},
+      {"type": "state", "op": "set", "name": "recent_kill"}
+    ]},
+    {"when": "custom", "desc": "拾取赏金神符", "do": [
+      {"type": "resource", "op": "restore", "resource": "gold", "amount": "2 * rune_gold"}
+    ]}
+   ],
+   "derived": {
+    "abilitycastpoint": "中文：被动技能数据里带的 0.2 秒施法时间，没有实际作用"
+   },
+   "assumptions": [
+    "每次击杀获得基础额外金钱 2 和额外奖励金钱 2；40 秒内再击杀有金钱的单位，每次连击再多一份额外奖励 2，额外金钱上限 16",
+    "资料说的赏金神符倍数 2 写成拾取时金钱 × 2；rune_gold 是神符原本给的金钱",
+    "资料没有说明上限 16 是否包括基础额外金钱，这里包括"
+   ]
+  },
+  "R": {
+   "name": "Chemical Rage", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0.35, "cost": {"resource": "mana", "amount": "[50, 75, 100]"}, "cooldown": "60"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "status", "kind": "basic_dispel", "to": "self"},
+      {"type": "state", "op": "set", "name": "chemical_rage"},
+      {"type": "buff", "stat": "base_attack_time", "to": "self", "amount": "[1.2, 1.1, 1]", "duration": 30},
+      {"type": "buff", "stat": "hp_regen", "to": "self", "amount": "[50, 85, 120]", "duration": 30},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[20, 30, 40]", "duration": 30}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散；施放时对自己进行普通驱散",
+    "变身用时 0.35 秒，写成施法时间；持续 30 秒",
+    "基础攻击间隔变为 1.2/1.1/1（buff 的数值是新的基础攻击间隔，不是加成）",
+    "移动速度 +20/30/40 理解为固定数值"
+   ]
+  }
+ }
+}

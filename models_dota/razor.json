@@ -1,0 +1,99 @@
+{
+ "hero": "razor",
+ "state": {
+  "static_link": {"kind": "mark", "on": "target", "duration": 10, "desc": "静电连接正在吸取攻击力的目标"},
+  "link_drained": {"kind": "accumulator", "on": "self", "duration": null, "desc": "已偷取的攻击力，持续时间随技能等级变化"},
+  "eye_storm": {"kind": "buff", "on": "self", "duration": 30, "desc": "风暴之眼持续中"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Plasma Field", "kind": "active", "max_rank": 4,
+   "inputs": {"dist": "目标与剃刀的距离（0 到 700）"},
+   "cast": {"targeting": "self_area", "radius": 700, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "125"}, "cooldown": "[13, 12, 11, 10]"},
+   "events": [
+    {"when": "hit", "t": "2.2 / 2 * dist / 700", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[35, 40, 45, 50] + ([80, 115, 150, 185] - [35, 40, 45, 50]) * dist / 700"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.05 + ([0.25, 0.30, 0.35, 0.40] - 0.05) * dist / 700", "duration": 1.5}
+    ]},
+    {"when": "after", "t": "2.2 - 2.2 / 2 * dist / 700", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[35, 40, 45, 50] + ([80, 115, 150, 185] - [35, 40, 45, 50]) * dist / 700"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.05 + ([0.25, 0.30, 0.35, 0.40] - 0.05) * dist / 700", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "等离子场扩张到 700 再收回，全程 2.2 秒，扩张、收缩各用一半时间；每个单位被打两次（出去一次、回来一次）",
+    "伤害和减速随与剃刀的距离线性增长：伤害 35/40/45/50 到 80/115/150/185，减速 5% 到 25/30/35/40%；线性是推测",
+    "减速持续 1.5 秒"
+   ]
+  },
+  "W": {
+   "name": "Static Link", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 550, "break_range": "550 + 250", "radius": 200, "speed": 900, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[45, 50, 55, 60]"}, "cooldown": "[44, 36, 28, 20]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "static_link", "amount": 10},
+      {"type": "status", "kind": "attack_while_moving", "to": "self", "duration": 10},
+      {"type": "vision", "duration": 3.34}
+    ]},
+    {"when": "tick", "state": "static_link", "every": 1, "do": [
+      {"type": "state", "op": "accumulate", "name": "link_drained", "amount": "[6, 12, 18, 24]"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[6, 12, 18, 24]", "duration": "[12, 14, 16, 18]"},
+      {"type": "buff", "stat": "AD", "to": "target", "amount": "-[6, 12, 18, 24]", "duration": "[12, 14, 16, 18]"}
+    ]},
+    {"when": "custom", "desc": "目标离开 550 + 250 范围", "do": [
+      {"type": "state", "op": "clear", "name": "static_link"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "连接最多持续 10 秒，每秒从目标偷取 6/12/18/24 攻击力；偷到的攻击力保持 12/14/16/18 秒",
+    "目标离开施法距离 + 250 时连接断开",
+    "连接期间剃刀可以边移动边攻击",
+    "资料没有说明，RADIUS 200、SPEED 900 的作用不明（可能是连接特效或投射物），只记在 cast 里",
+    "VISION DURATION 3.34 秒理解为施放后提供目标视野的时间"
+   ]
+  },
+  "E": {
+   "name": "Storm Surge", "kind": "passive", "max_rank": 4,
+   "cast": {"targeting": "auto", "radius": 700, "max_targets": 3, "cooldown": "2.5"},
+   "events": [
+    {"when": "attacked", "chance": "0.20", "do": [
+      {"type": "damage", "dtype": "magic", "to": "attacker_and_nearby_enemies", "amount": "[65, 100, 135, 170]"},
+      {"type": "cc", "kind": "slow", "to": "attacker_and_nearby_enemies", "strength": "[0.25, 0.30, 0.35, 0.40]", "duration": 1}
+    ]},
+    {"when": "custom", "desc": "被敌方技能指向", "do": [
+      {"type": "damage", "dtype": "magic", "to": "attacker_and_nearby_enemies", "amount": "[65, 100, 135, 170]"},
+      {"type": "cc", "kind": "slow", "to": "attacker_and_nearby_enemies", "strength": "[0.25, 0.30, 0.35, 0.40]", "duration": 1}
+    ]}
+   ],
+   "assumptions": [
+    "数据没有标明是否穿透技能免疫和能否驱散",
+    "被攻击时 20% 几率、被技能指向时必定，放出分叉闪电，击中攻击者/施法者和 700 范围内其他敌人，共最多 3 个目标，优先与攻击者同类型的单位",
+    "两次闪电之间至少隔 2.5 秒（STRIKE COOLDOWN），写在 cast.cooldown",
+    "减速 25/30/35/40%，持续 1 秒"
+   ]
+  },
+  "R": {
+   "name": "Eye of the Storm", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 150, 200]"}, "cooldown": "[80, 70, 60]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "eye_storm", "amount": 30}
+    ]},
+    {"when": "tick", "state": "eye_storm", "every": "[0.7, 0.6, 0.5]", "do": [
+      {"type": "damage", "dtype": "physical", "to": "lowest_hp_enemy_in_area", "amount": "[60, 75, 90]"},
+      {"type": "buff", "stat": "armor", "to": "lowest_hp_enemy_in_area", "amount": "-1", "duration": 30}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 30 秒，每 0.7/0.6/0.5 秒打击 500 半径内生命值最低的敌方单位，造成物理伤害并降低 1 点护甲",
+    "每次打击单独降低 1 点护甲，可叠加；资料没说减甲持续多久，这里写成到风暴结束（30 秒）"
+   ]
+  }
+ }
+}

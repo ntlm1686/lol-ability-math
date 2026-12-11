@@ -1,0 +1,426 @@
+{
+ "hero": "oracle",
+ "state": {
+  "flames": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 10,
+   "desc": "净化之焰：目标在持续时间内回复生命"
+  },
+  "rain": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 10,
+   "desc": "命运之雨：目标区域内的雨"
+  },
+  "card": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 90,
+   "desc": "预言牌组：当前抽到的牌"
+  },
+  "barrier_cd": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 7,
+   "desc": "护盾牌：护盾恢复计时"
+  },
+  "promise": {
+   "kind": "buff",
+   "on": "target",
+   "duration": null,
+   "desc": "虚妄之诺：延后目标受到的伤害和治疗，时长随技能等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Fortune's End",
+   "kind": "channel",
+   "max_rank": 4,
+   "inputs": {
+    "channel_time": "持续施法的秒数（0 到 2.5）",
+    "target_is_ally": "目标是友方时为 1，敌方时为 0"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 850,
+    "radius": 350,
+    "speed": 1200,
+    "channel": 2.5,
+    "cost": {
+     "resource": "mana",
+     "amount": "80"
+    },
+    "cooldown": "[18, 14, 10, 6]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "min(channel_time, 2.5)",
+     "if": "not target_is_ally",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[100, 160, 220, 280]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "enemies_in_area",
+       "duration": "0.75 + (2.75 - 0.75) * min(channel_time, 2.5) / 2.5"
+      },
+      {
+       "type": "status",
+       "kind": "basic_dispel",
+       "to": "enemies_in_area",
+       "desc": "驱散敌人身上的增益"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "min(channel_time, 2.5)",
+     "if": "target_is_ally",
+     "do": [
+      {
+       "type": "status",
+       "kind": "basic_dispel",
+       "to": "allies_in_area",
+       "desc": "只驱散友方身上的减益"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；缠绕可被驱散；驱散类型为基础驱散",
+    "持续施法最长 2.5 秒；松开后以 1200 速度射出，命中时间没算飞行时间",
+    "缠绕时长从 0.75 秒随持续施法时间线性增加到 2.75 秒，线性是假设",
+    "目标是友方时只驱散减益，不造成伤害；资料没说友方时是否影响区域内其他友方，这里写成区域内友方"
+   ]
+  },
+  "W": {
+   "name": "Fate's Edict",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 700,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "70"
+    },
+    "cooldown": "[14, 12, 10, 8]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "target",
+       "duration": "[3.5, 4, 4.5, 5]"
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "target",
+       "amount": "1.00",
+       "duration": "[3.5, 4, 4.5, 5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "可以对敌方或友方使用；目标被缴械，并获得 100% 魔法伤害抗性"
+   ]
+  },
+  "E": {
+   "name": "Purifying Flames",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 850,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[60, 65, 70, 75]"
+    },
+    "cooldown": "2.5"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[90, 180, 270, 360]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "flames"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "flames",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "heal",
+       "to": "target",
+       "amount": "[15, 25, 35, 45] * 0.1"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "damage_modifier": "中文：伤害系数 1，即伤害不另外调整，等于伤害数值本身"
+   },
+   "assumptions": [
+    "不穿透技能免疫；回复效果可被驱散",
+    "可对敌方或友方施放：先造成魔法伤害，再在 10 秒内每秒回复 15/25/35/45，每 0.1 秒结算一次",
+    "对友方施放时同样先受到伤害"
+   ]
+  },
+  "D": {
+   "name": "Rain of Destiny",
+   "kind": "active",
+   "cast": {
+    "targeting": "location",
+    "range": 650,
+    "radius": 650,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "150"
+    },
+    "cooldown": "40"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "rain"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "rain",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "30"
+      },
+      {
+       "type": "heal",
+       "to": "allies_in_area",
+       "amount": "30"
+      },
+      {
+       "type": "buff",
+       "stat": "heal_amp",
+       "to": "enemies_in_area",
+       "amount": "-0.15",
+       "duration": 1
+      },
+      {
+       "type": "buff",
+       "stat": "heal_amp",
+       "to": "allies_in_area",
+       "amount": "0.15",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "数据只有一级，不写 max_rank",
+    "雨持续 10 秒，每秒对区域内敌人造成 30 魔法伤害、为友方回复 30；站在雨中时敌人受到的治疗 -15%，友方 +15%",
+    "资料没说治疗增强是否在离开区域后残留，这里写成每秒刷新 1 秒"
+   ]
+  },
+  "F": {
+   "name": "Diviner's Deck",
+   "kind": "passive",
+   "inputs": {
+    "card_kind": "当前抽到的牌：1 法术增强、2 金钱加成、3 智力加成、4 治疗增强、5 护盾"
+   },
+   "events": [
+    {
+     "when": "always",
+     "if": "not card",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "card",
+       "amount": "90"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "card and card_kind == 1",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "spell_amp",
+       "to": "self",
+       "amount": "0.40"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "card and card_kind == 2",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "gold_bonus_pct",
+       "to": "self",
+       "amount": "1.00"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "card and card_kind == 3",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "INT_pct",
+       "to": "self",
+       "amount": "1.50"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "card and card_kind == 4",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "heal_amp",
+       "to": "self",
+       "amount": "0.40"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "card and card_kind == 5 and not barrier_cd",
+     "do": [
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "400"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "card and card_kind == 5",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "barrier_cd",
+       "amount": "7"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "资料没有说明，按名字和数值推测：神谕者每 90 秒抽一张牌，牌的效果持续到下一次抽牌",
+    "资料没有说明，五个数值推测分别对应五张牌：40% 法术增强、100% 金钱加成、150% 智力加成、40% 治疗增强、400 护盾",
+    "资料没有说明，护盾牌的护盾在 7 秒没有受到伤害后恢复（BARRIER RESTORE TIME），这里写成受伤后重新计时 7 秒",
+    "资料没有说明，金钱加成和智力加成的具体作用范围（哪些金钱、基础还是总智力）不清楚",
+    "资料没有说明，抽牌是否随机、能否选择不清楚，用输入 card_kind 表示当前的牌"
+   ]
+  },
+  "R": {
+   "name": "False Promise",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "delayed_damage": "持续期间被延后的伤害总量（已计算抗性后）",
+    "delayed_heal": "持续期间被延后的治疗总量"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[800, 850, 900]",
+    "radius": 400,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 175, 225]"
+    },
+    "cooldown": "[110, 85, 60]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "status",
+       "kind": "strong_dispel",
+       "to": "ally"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "promise",
+       "duration": "[7, 8.5, 10]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "promise",
+     "do": [
+      {
+       "type": "heal",
+       "to": "ally",
+       "amount": "delayed_heal * (1 + 100 / 100)"
+      },
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "ally",
+       "amount": "delayed_damage"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散；施放时对目标强驱散",
+    "持续 7/8.5/10 秒，期间受到的伤害和治疗都延后到结束时结算；延后的治疗提高 100%",
+    "延后的伤害按已经计算过抗性的数值结算，写成纯粹伤害；资料没说治疗和伤害谁先结算，这里先治疗后伤害",
+    "资料没有说明 RADIUS 400 的用途，只记在 cast 里"
+   ]
+  }
+ }
+}

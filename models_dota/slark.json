@@ -1,0 +1,365 @@
+{
+ "hero": "slark",
+ "state": {
+  "dark_pact": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 1,
+   "desc": "能量转移的脉冲阶段"
+  },
+  "essence_stacks": {
+   "kind": "stack",
+   "on": "target",
+   "duration": 10,
+   "desc": "能量转移：从敌方英雄偷取属性的层数，每层单独计时"
+  },
+  "essence_perm": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "击杀带有偷取层数的敌方英雄后永久获得的敏捷"
+  },
+  "shadow_dance": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "暗影之舞主动：免疫侦测，时长随技能等级变化"
+  },
+  "neutral_hit": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 2,
+   "desc": "被中立单位伤害后被动加成暂时失效"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Dark Pact",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 325,
+    "cast_time": 0.001,
+    "cost": {
+     "resource": "mana",
+     "amount": "65"
+    },
+    "cooldown": "[9, 8, 7, 6]"
+   },
+   "events": [
+    {
+     "when": "after",
+     "t": 1.5,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "dark_pact"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "dark_pact",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[75, 150, 225, 300] / 10"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "self",
+       "amount": "[75, 150, 225, 300] / 10 * 0.30"
+      },
+      {
+       "type": "status",
+       "kind": "strong_dispel",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；驱散类型为强驱散",
+    "1.5 秒延迟后在 1 秒内分 10 次脉冲（每 0.1 秒一次），总伤害 75/150/225/300；斯拉克自己受到 30%",
+    "资料只说驱散大部分负面效果，没说是第一次脉冲还是每次脉冲都驱散；这里写成每次脉冲都驱散"
+   ]
+  },
+  "W": {
+   "name": "Pounce",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "direction",
+    "range": 700,
+    "radius": 120,
+    "speed": 933.33,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "[24, 20, 16, 12]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "distance": 700,
+       "speed": 933.33,
+       "acceleration": 7000
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "limit": "once_per_cast",
+     "do": [
+      {
+       "type": "status",
+       "kind": "leashed",
+       "to": "first_hit",
+       "duration": "[2.5, 2.75, 3, 3.25]",
+       "radius": 400
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "essence_stacks",
+       "amount": "[1, 2, 3, 4]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "斯拉克向前跳 700 距离，碰到（半径 120）的第一个敌方英雄被拴住 2.5/2.75/3/3.25 秒，只能在斯拉克落地点 400 范围内移动",
+    "拴住不是现有的控制类型，写成状态 leashed",
+    "同时给目标加 1/2/3/4 层能量转移，效果见 P",
+    "POUNCE ACCELERATION 7000 记在移动效果里，跳跃时间未精确计算"
+   ]
+  },
+  "E": {
+   "name": "Saltwater Shiv",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 150,
+    "range_buffer": 50,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[25, 30, 35, 40]"
+    },
+    "cooldown": "[12, 10.5, 9, 7.5]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "target",
+       "amount": "[-0.04, -0.08, -0.12, -0.16]",
+       "duration": 12
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.04, 0.08, 0.12, 0.16]",
+       "duration": 12
+      },
+      {
+       "type": "buff",
+       "stat": "hp_regen_pct",
+       "to": "target",
+       "amount": "[-0.04, -0.08, -0.12, -0.16]",
+       "duration": 12
+      },
+      {
+       "type": "buff",
+       "stat": "hp_regen_pct",
+       "to": "self",
+       "amount": "[0.04, 0.08, 0.12, 0.16]",
+       "duration": 12
+      },
+      {
+       "type": "buff",
+       "stat": "heal_received_pct",
+       "to": "target",
+       "amount": "[-0.04, -0.08, -0.12, -0.16]",
+       "duration": 12
+      },
+      {
+       "type": "buff",
+       "stat": "heal_received_pct",
+       "to": "self",
+       "amount": "[0.04, 0.08, 0.12, 0.16]",
+       "duration": 12
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "伤害类型物理；不穿透技能免疫；可被驱散",
+    "法球式攻击技能，可自动施放，只能对敌方英雄使用；这次攻击照常造成攻击伤害",
+    "偷取目标 4/8/12/16% 的移动速度、生命回复和治疗效果，持续 12 秒；每次施放单独叠加",
+    "资料没说偷取的是百分比还是固定值，这里按百分比",
+    "MELEE RANGE BUFFER 50 理解为施法距离额外的余量"
+   ]
+  },
+  "P": {
+   "name": "Essence Shift",
+   "kind": "passive",
+   "cast": {
+    "radius": 300
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "essence_stacks",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "STR",
+       "to": "target",
+       "amount": "-1 * essence_stacks"
+      },
+      {
+       "type": "buff",
+       "stat": "AGI",
+       "to": "target",
+       "amount": "-1 * essence_stacks"
+      },
+      {
+       "type": "buff",
+       "stat": "INT",
+       "to": "target",
+       "amount": "-1 * essence_stacks"
+      },
+      {
+       "type": "buff",
+       "stat": "AGI",
+       "to": "self",
+       "amount": "3 * essence_stacks + essence_perm"
+      }
+     ]
+    },
+    {
+     "when": "kill",
+     "if": "essence_stacks",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "essence_perm",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "只对敌方英雄生效：每次攻击偷取目标各 1 点力量、敏捷、智力，斯拉克获得 3 点敏捷，每层持续 10 秒",
+    "击杀带有偷取层数的敌方英雄永久获得 1 点敏捷；STEAL RADIUS 300 按名字理解为目标在斯拉克 300 范围内死亡也算",
+    "属性带来的生命、攻击力等连带效果未建模"
+   ]
+  },
+  "R": {
+   "name": "Shadow Dance",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "unseen": "斯拉克不被敌方看见时为 1，否则为 0"
+   },
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "100"
+    },
+    "cooldown": "[50, 40, 30]"
+   },
+   "events": [
+    {
+     "when": "always",
+     "if": "(unseen or shadow_dance) and not neutral_hit",
+     "t": 0.5,
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.20, 0.30, 0.40]"
+      },
+      {
+       "type": "buff",
+       "stat": "hp_regen",
+       "to": "self",
+       "amount": "[60, 90, 120]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "斯拉克受到中立单位的伤害",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "neutral_hit",
+       "amount": "2"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "shadow_dance",
+       "duration": "[4, 4.25, 4.5]"
+      },
+      {
+       "type": "status",
+       "kind": "unrevealable",
+       "to": "self",
+       "duration": "[4, 4.25, 4.5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "被动：不被敌方看见时获得 20/30/40% 移动速度和每秒 60/90/120 生命回复；ACTIVATION DELAY 0.5 理解为不被看见 0.5 秒后加成才生效",
+    "被中立单位伤害后被动加成失效 2 秒",
+    "主动：持续 4/4.25/4.5 秒，被暗影笼罩，无法被任何侦测发现，攻击、施法、用物品都不会暴露；敌人能看到烟雾本身",
+    "主动期间被动加成一定生效（斯拉克不可见），写成条件里的 shadow_dance",
+    "免疫侦测写成状态 unrevealable"
+   ]
+  }
+ }
+}

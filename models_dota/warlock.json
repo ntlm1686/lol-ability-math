@@ -1,0 +1,368 @@
+{
+ "hero": "warlock",
+ "state": {
+  "fatal_bonds": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 18,
+   "desc": "被致命链接连在一起的敌方单位"
+  },
+  "shadow_word": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 10,
+   "desc": "受到暗言术的单位"
+  },
+  "upheaval": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "混乱之祭持续施法中，最长时间随技能等级变化"
+  },
+  "minor_imp": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 15,
+   "desc": "小鬼，存在 15 秒，死亡时爆炸"
+  },
+  "golem": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 60,
+   "desc": "地狱火"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Fatal Bonds",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "dmg_bound": "某个被链接单位受到的伤害"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 1000,
+    "radius": 700,
+    "max_targets": 6,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[120, 130, 140, 150]"
+    },
+    "cooldown": "[42, 34, 26, 18]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "fatal_bonds"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "某个被链接的单位受到伤害",
+     "if": "fatal_bonds",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "other_bound_enemies",
+       "amount": "[15, 18, 21, 24] / 100 * dmg_bound",
+       "no_proc": true
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "以目标为中心 700 范围内最多 6 个可见敌方单位（含目标）被链接 18 秒",
+    "任一被链接单位受到伤害时，其他被链接单位受到该伤害的 15/18/21/24%；资料没有说明分摊伤害的类型，这里写成纯粹伤害、不触发其他效果"
+   ]
+  },
+  "W": {
+   "name": "Shadow Word",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "on_ally": "施放在友方单位上时为 1，敌方单位上时为 0"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[650, 700, 750, 800]",
+    "radius": 250,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[110, 120, 130, 140]"
+    },
+    "cooldown": "[15, 14, 13, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "shadow_word"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "shadow_word",
+     "every": 0.5,
+     "if": "not on_ally",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[15, 25, 35, 45]"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[15, 25, 35, 45]",
+       "radius": 250
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "shadow_word",
+     "every": 0.5,
+     "if": "on_ally",
+     "do": [
+      {
+       "type": "heal",
+       "to": "ally",
+       "amount": "[15, 25, 35, 45]"
+      },
+      {
+       "type": "heal",
+       "to": "allies_in_area",
+       "amount": "[15, 25, 35, 45]",
+       "radius": 250
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[15, 25, 35, 45]",
+       "radius": 250
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "持续 10 秒，每 0.5 秒结算一次；资料没说 15/25/35/45 是每跳还是每秒，这里按每跳（每 0.5 秒）计算",
+    "目标是敌人时，目标和它周围 250 内的敌人受伤；目标是友方时，目标和周围友方被治疗、周围敌人受伤",
+    "目标是敌人时，它身边的其他敌人受伤，这里与目标写成同一个范围选择器，目标本身可能被算两次（资料没说目标是否在自己的范围里）"
+   ]
+  },
+  "E": {
+   "name": "Upheaval",
+   "kind": "channel",
+   "max_rank": 4,
+   "inputs": {
+    "channel_secs": "已持续施法的秒数"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 800,
+    "radius": "[575, 600, 625, 650]",
+    "cast_time": 0.4,
+    "channel": "[10, 12, 14, 16]",
+    "cost": {
+     "resource": "mana",
+     "amount": "100"
+    },
+    "cooldown": "[45, 40, 35, 30]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "upheaval",
+       "duration": "[10, 12, 14, 16]"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": "[10, 12, 14, 16]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "upheaval",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "min(10 * channel_secs, [35, 60, 85, 110])"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "min([11, 14, 17, 20] / 100 * channel_secs, [55, 70, 85, 100] / 100)",
+       "duration": 1
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "upheaval",
+     "every": 2,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "minor_imp",
+       "at": "area",
+       "duration": 15
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "minor_imp",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "持续施法最长 10/12/14/16 秒（资料描述写“最长 10 秒”，按数据随等级变化）",
+    "减速每秒增加 11/14/17/20%，最高 55/70/85/100%；敌人离开区域或施法结束后减速保留 1 秒，写成每秒刷新 1 秒的减速",
+    "伤害：资料给出每秒伤害 10 和最大伤害 35/60/85/110，没说明怎样增长；这里理解为每秒伤害随施法时间每秒增加 10，最高 35/60/85/110",
+    "施法期间每 2 秒召唤一个小鬼，存在 15 秒；描述没有提到，按数据 imps_interval 推断"
+   ]
+  },
+  "D": {
+   "name": "Eldritch Summoning",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "kill",
+     "if": "fatal_bonds or shadow_word or upheaval",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "minor_imp",
+       "at": "target",
+       "duration": 15,
+       "hp": 5,
+       "move_speed": 297
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "minor_imp",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "小鬼追到目标或死亡时爆炸",
+     "if": "minor_imp",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_near_imp",
+       "amount": "20"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "minor_imp",
+       "amount": "-1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "身上带着术士任一技能效果的敌方单位死亡时召唤一个小鬼，存在 15 秒，生命 5，速度 297；击杀条件用致命链接/暗言术/混乱之祭状态表示（地狱火的效果未计入）",
+    "小鬼自动追向附近单位，优先被致命链接的英雄，到达或死亡时爆炸造成 20 伤害；资料没有给出爆炸半径",
+    "爆炸伤害按技能伤害类型写成魔法伤害"
+   ]
+  },
+  "R": {
+   "name": "Chaotic Offering",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "location",
+    "range": 900,
+    "radius": 600,
+    "cast_time": 0.5,
+    "cost": {
+     "resource": "mana",
+     "amount": "[200, 400, 600]"
+    },
+    "cooldown": "165"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.5 + 0.5",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 0.8
+      },
+      {
+       "type": "spawn",
+       "entity": "golem",
+       "at": "location",
+       "duration": 60,
+       "hp": "[1500, 2250, 3000]",
+       "attack_damage": "[100, 150, 200]",
+       "armor": "[8, 12, 14]",
+       "move_speed": "[320, 340, 360]",
+       "hp_regen": "[25, 50, 75]",
+       "gold_bounty": "[100, 150, 200]",
+       "slow_resistance": "0.60"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "golem"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；强驱散才能驱散",
+    "施法 0.5 秒后再延迟 0.5 秒落下，眩晕 600 范围内敌人 0.8 秒",
+    "地狱火存在 60 秒，生命、攻击力、护甲、移动速度、生命回复、赏金和 60% 减速抗性写在召唤效果里",
+    "地狱火受到技能伤害降低、永久献祭和火焰之拳：资料没有给出这些数值，未建模"
+   ]
+  }
+ }
+}

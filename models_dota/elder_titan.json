@@ -1,0 +1,340 @@
+{
+ "hero": "elder_titan",
+ "state": {
+  "astral_spirit": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 10,
+   "desc": "星体游魂，在外最多 10 秒"
+  },
+  "echo_sleep": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被回音重踏击晕后陷入昏睡，时长随等级变化"
+  },
+  "crack": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "裂地沟壑：施放后 2.7182 秒塌陷"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Echo Stomp",
+   "kind": "channel",
+   "max_rank": 4,
+   "inputs": {
+    "t_dmg_since_sleep": "目标昏睡后累计受到的伤害"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "range": 500,
+    "radius": 475,
+    "cast_time": 0.4,
+    "channel": 1.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "100"
+    },
+    "cooldown": "[14, 13, 12, 11]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": 1.7
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 1.7,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "[65, 110, 155, 200]"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_near_spirit",
+       "amount": "[65, 110, 155, 200]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 0.2
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "echo_sleep",
+       "duration": "0.2 + [2, 2.8, 3.6, 4.4]"
+      },
+      {
+       "type": "cc",
+       "kind": "sleep",
+       "to": "enemies_in_area",
+       "duration": "[2, 2.8, 3.6, 4.4]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "昏睡中的目标受到伤害",
+     "if": "echo_sleep and t_dmg_since_sleep > [100, 150, 200, 250]",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "echo_sleep"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "施法 0.4 秒 + 持续施法 1.3 秒，共 1.7 秒（数据的 CAST TIME 1.7）后在上古巨神和星体游魂两处同时踩地",
+    "上古巨神的踩击造成物理伤害，星体游魂的踩击造成魔法伤害，两处都在 475 半径内；同一敌人是否会被两处都打中，资料没有说明",
+    "先晕 0.2 秒，之后昏睡；昏睡后累计受到超过阈值的伤害会醒来",
+    "数据的施法距离 500 资料没有说明用途，原样写在 cast.range"
+   ]
+  },
+  "W": {
+   "name": "Astral Spirit",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "heroes_hit": "游魂穿过的敌方英雄数",
+    "creeps_hit": "游魂穿过的非英雄单位数"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 1200,
+    "radius": 275,
+    "speed": 900,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 90, 100, 110]"
+    },
+    "cooldown": "[23, 21, 19, 17]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "astral_spirit",
+       "at": "self",
+       "speed": 900,
+       "controllable": 1
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "astral_spirit",
+       "amount": "10"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "50"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "astral_spirit"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "astral_spirit",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "[17, 38, 59, 80] * heroes_hit + [3, 7, 11, 15] * creeps_hit",
+       "duration": 10
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "min(0.4, [0.04, 0.05, 0.06, 0.07] * heroes_hit + 0.015 * creeps_hit)",
+       "duration": 10
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "immunity_resist": "中文：数据里的 IMMUNITY RESIST 50，描述没有说明含义（可能是游魂对技能免疫单位的效果折扣），不建模"
+   },
+   "assumptions": [
+    "穿透技能免疫；增益可被驱散",
+    "游魂以 900 速度飞向目标点，途中对 275 范围内单位造成 50 魔法伤害；到时间（10 秒）或再次施放（Return Spirit）时回到上古巨神身边",
+    "回到身边时按穿过的英雄和非英雄单位数给攻击力和移动速度，移速加成最多 40%，持续 10 秒",
+    "移动速度加成 4/5/6/7 和 1.5 理解为百分比",
+    "回到身边写成游魂状态结束，没算飞回去的时间；游魂可被操控（CONTROLLABLE 1）"
+   ]
+  },
+  "E": {
+   "name": "Natural Order",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "radius": 375
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "base_armor_pct",
+       "to": "enemies_in_area",
+       "amount": "-[0.4, 0.6, 0.8, 1.0]"
+      },
+      {
+       "type": "buff",
+       "stat": "base_MR_pct",
+       "to": "enemies_near_spirit",
+       "amount": "-[0.4, 0.6, 0.8, 1.0]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "减护甲的光环以上古巨神为中心，减魔抗的光环以星体游魂为中心，都是 375 半径；只减基础护甲/基础魔抗的百分比",
+    "游魂不在外时魔抗光环的中心，资料没有说明"
+   ]
+  },
+  "D": {
+   "name": "Momentum",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "self",
+       "amount": "0.07 * b_MS"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "护甲 = 额外移动速度 × 7%"
+   ]
+  },
+  "R": {
+   "name": "Earth Splitter",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "direction",
+    "range": 2400,
+    "width": 315,
+    "speed": 1100,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 175, 225]"
+    },
+    "cooldown": "[100, 95, 90]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "crack",
+       "at": "self",
+       "distance": 2400,
+       "speed": 1100
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "crack",
+       "amount": "2.7182"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "crack",
+     "every": 0.22,
+     "do": [
+      {
+       "type": "vision",
+       "width": 500,
+       "step": 200,
+       "steps": 12,
+       "duration": 4
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "crack",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[0.34, 0.42, 0.50] * t_max_hp / 2"
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "[0.34, 0.42, 0.50] * t_max_hp / 2"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.4, 0.45, 0.5]",
+       "duration": "[3, 4, 5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；减速可被驱散",
+    "描述说 3 秒后塌陷，数据给的是 2.7182 秒，用数据值（从施法完成算起）",
+    "伤害 = 目标最大生命 × 百分比，一半魔法一半物理",
+    "裂缝以 1100 速度向前延伸 2400；每 0.22 秒沿裂缝推进 200 给 500 宽视野，共 12 段，每段 4 秒"
+   ]
+  }
+ }
+}

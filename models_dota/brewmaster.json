@@ -1,0 +1,143 @@
+{
+ "hero": "brewmaster",
+ "state": {
+  "drenched": {"kind": "mark", "on": "target", "duration": 5, "desc": "被火酒浸湿：减速，受到魔法或纯粹伤害后被点燃"},
+  "ignited": {"kind": "mark", "on": "target", "duration": null, "desc": "被点燃：持续受到伤害"},
+  "brewed_up": {"kind": "buff", "on": "self", "duration": 5, "desc": "酒劲上头：架势加成提高 150%"},
+  "hangover": {"kind": "timer", "on": "self", "duration": 9, "desc": "宿醉：期间不能再次酒劲上头"},
+  "courage_damage": {"kind": "accumulator", "on": "self", "duration": 7, "desc": "累计受到玩家单位的伤害，7 秒没受伤清零"},
+  "courage": {"kind": "buff", "on": "self", "duration": 5, "desc": "酒后之勇：状态抗性和忽快忽慢的移动速度"},
+  "courage_cd": {"kind": "timer", "on": "self", "duration": 15, "desc": "酒后之勇的内置冷却"},
+  "split": {"kind": "entity", "on": "self", "duration": null, "desc": "元素分身存在期间"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Thunder Clap", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 400, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[18, 16, 14, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 160, 240, 320]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.20, 0.30, 0.40, 0.50]", "duration": "[3.5, 3.75, 4, 4.25]"},
+      {"type": "buff", "stat": "AS", "to": "enemies_in_area", "amount": "[-20, -30, -40, -50]", "duration": "[3.5, 3.75, 4, 4.25]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "攻击速度减缓 20/30/40/50 写成攻击速度减少同样数值，资料说的是“attack rate”，具体是攻速还是攻击间隔没有说明"
+   ]
+  },
+  "W": {
+   "name": "Cinder Brew", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 950, "radius": 400, "width": 350, "barrel_width": 75, "speed": 950, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80]"}, "cooldown": "[19, 17, 15, 13]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[40, 70, 100, 130]"},
+      {"type": "state", "op": "set", "name": "drenched"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.24, 0.28, 0.32, 0.36]", "duration": 5}
+    ]},
+    {"when": "custom", "desc": "被浸湿的敌人受到魔法或纯粹伤害", "if": "drenched and not ignited", "do": [
+      {"type": "state", "op": "set", "name": "ignited"},
+      {"type": "state", "op": "add", "name": "drenched", "amount": "3"}
+    ]},
+    {"when": "tick", "state": "ignited", "every": 1, "if": "drenched", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[75, 150, 225, 300] / (5 + 3)"}
+    ]}
+   ],
+   "derived": {
+    "min_movement": "中文：资料描述没有提到 -15 这个移动相关数值的用途，不建模",
+    "max_movement": "中文：资料描述没有提到 50 这个移动相关数值的用途，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "酒桶路径（宽 350，酒桶本身宽 75）上的敌人受到撞击伤害；路径和 400 半径溅洒区内的敌人被浸湿 5 秒并减速",
+    "伤害与浸湿用 hit 表示，没有算酒桶飞行时间；溅洒区内没被酒桶撞到的敌人只浸湿不受撞击伤害",
+    "点燃后持续时间延长 3 秒；点燃总伤害如何分布资料没有说明，这里按 5 + 3 秒平均每秒结算"
+   ]
+  },
+  "E": {
+   "name": "Drunken Brawler", "kind": "active", "max_rank": 4,
+   "inputs": {"stance": "当前架势：1 大地，2 风暴，3 火焰"},
+   "cast": {"targeting": "self"},
+   "events": [
+    {"when": "always", "if": "stance == 1", "do": [
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[0.08, 0.12, 0.16, 0.20] * (1 + 1.50 * (brewed_up > 0))"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[3, 5, 7, 9] * (1 + 1.50 * (brewed_up > 0))"}
+    ]},
+    {"when": "always", "if": "stance == 2", "do": [
+      {"type": "buff", "stat": "evasion", "to": "self", "amount": "[0.15, 0.20, 0.25, 0.30] * (1 + 1.50 * (brewed_up > 0))"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.04, 0.06, 0.08, 0.10] * (1 + 1.50 * (brewed_up > 0))"}
+    ]},
+    {"when": "always", "if": "stance == 3", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[10, 20, 30, 40] * (1 + 1.50 * (brewed_up > 0))"},
+      {"type": "buff", "stat": "crit_chance", "to": "self", "amount": "0.20 * (1 + 1.50 * (brewed_up > 0))"},
+      {"type": "buff", "stat": "crit_damage", "to": "self", "amount": "[1.2, 1.4, 1.6, 1.8]"}
+    ]},
+    {"when": "ability_cast", "if": "not brewed_up and not hangover", "do": [
+      {"type": "state", "op": "set", "name": "brewed_up", "amount": "5"}
+    ]},
+    {"when": "ability_cast", "if": "brewed_up", "do": [
+      {"type": "state", "op": "add", "name": "brewed_up", "amount": "2"}
+    ]},
+    {"when": "expire", "state": "brewed_up", "do": [
+      {"type": "state", "op": "set", "name": "hangover", "amount": "9"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "切换架势本身不消耗魔法、没有冷却；三种架势写成输入 stance",
+    "移动速度加成 4/6/8/10 理解为百分比",
+    "酒劲上头把架势加成提高 150%，即乘以 2.5；资料没有说明暴击伤害倍数是否也被提高，这里只提高暴击几率",
+    "酒劲上头期间再施放技能延长 2 秒；结束后宿醉 9 秒不能再次上头",
+    "施放切换架势本身是否触发酒劲上头资料没有说明，按“施放任何技能”都算"
+   ]
+  },
+  "D": {
+   "name": "Liquid Courage", "kind": "passive",
+   "inputs": {"fast_phase": "移动速度处在变快的那一秒为 1，变慢的那一秒为 0"},
+   "events": [
+    {"when": "damage_taken", "do": [{"type": "state", "op": "accumulate", "name": "courage_damage", "amount": "dmg"}]},
+    {"when": "damage_taken", "if": "courage_damage >= 400 and not courage_cd", "do": [
+      {"type": "state", "op": "set", "name": "courage"},
+      {"type": "state", "op": "set", "name": "courage_cd"},
+      {"type": "state", "op": "clear", "name": "courage_damage"},
+      {"type": "buff", "stat": "status_resist", "to": "self", "amount": "0.10", "duration": 5}
+    ]},
+    {"when": "tick", "state": "courage", "every": 1, "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.30 if fast_phase else -0.10", "duration": 1}
+    ]}
+   ],
+   "assumptions": [
+    "只计算来自玩家控制单位的伤害",
+    "累计伤害 7 秒没有新伤害时清零，写成 courage_damage 状态 7 秒持续、每次受伤刷新",
+    "触发后 5 秒内状态抗性 +10%，移动速度每 1 秒在 +30% 和 -10% 之间交替；百分比单位是假设",
+    "每 15 秒最多触发一次"
+   ]
+  },
+  "R": {
+   "name": "Primal Split", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0.55,
+            "cost": {"resource": "mana", "amount": "[150, 200, 250, 250]"}, "cooldown": "[140, 130, 120, 120]"},
+   "events": [
+    {"when": "after", "t": "0.55 + 0.6", "do": [
+      {"type": "spawn", "entity": "大地、风暴、火焰三个元素战士", "at": "self", "count": 3},
+      {"type": "state", "op": "set", "name": "split", "amount": "[16, 20, 24, 24]"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": "[16, 20, 24, 24]"},
+      {"type": "special", "desc": "每个元素战士获得醉拳对应的架势（大地/风暴/火焰）"}
+    ]},
+    {"when": "expire", "state": "split", "if": "split", "do": [
+      {"type": "special", "desc": "任一元素战士存活到召唤结束，酒仙在其位置重生"}
+    ]}
+   ],
+   "derived": {"give_brawler_passive": "中文：开关值 1，表示元素战士获得醉拳架势，已写在 special 里"},
+   "assumptions": [
+    "不能被驱散",
+    "数据里魔法消耗和持续时间有 4 个等级、冷却只有 3 个；这里按 4 级写，第 4 级冷却按第 3 级的 120 补齐，因此 cooldown 与数据的 3 个值不同（提醒）",
+    "分裂需 0.6 秒，期间及分身存在时酒仙本体离场，写成不可选中",
+    "元素战士各自的技能不在数据里，未建模",
+    "全部元素战士死亡时酒仙死亡，资料没有明说，未建模"
+   ]
+  }
+ }
+}

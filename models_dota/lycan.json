@@ -1,0 +1,120 @@
+{
+ "hero": "lycan",
+ "state": {
+  "wolves": {"kind": "entity", "on": "self", "duration": 50, "desc": "召唤出的两只狼"},
+  "crippled": {"kind": "mark", "on": "target", "duration": 4, "desc": "被 4 级狼致残：持续受伤并降低攻击速度"},
+  "pack_marks": {"kind": "stack", "on": "target", "duration": 6, "desc": "群狼猎手标记层数，每次攻击加一层"},
+  "shapeshift": {"kind": "buff", "on": "self", "duration": 25, "desc": "变身为狼形态"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Summon Wolves", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[115, 120, 125, 130]"}, "cooldown": "30"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "spawn", "entity": "wolves", "at": "self", "count": "2", "wolf_level": "[1, 2, 3, 4]",
+       "damage_by_wolf_level": [22, 32, 42, 52, 62, 72], "hp_by_wolf_level": [325, 375, 425, 475, 525, 575],
+       "bat_by_wolf_level": [1.2, 1.1, 1, 0.9, 0.9, 0.9], "bonus_levels": 2},
+      {"type": "state", "op": "set", "name": "wolves", "amount": "50"}
+    ]},
+    {"when": "custom", "desc": "每只狼攻击命中", "if": "wolves", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[22, 32, 42, 52]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1, "chance": "0.15"}
+    ]},
+    {"when": "custom", "desc": "3 级起狼永久隐身", "if": "wolves", "do": [
+      {"type": "status", "kind": "stealth", "to": "wolves", "duration": null}
+    ]},
+    {"when": "custom", "desc": "4 级狼攻击命中时可能致残", "if": "wolves", "chance": "0.20", "do": [
+      {"type": "state", "op": "set", "name": "crippled"},
+      {"type": "buff", "stat": "AS", "to": "target", "amount": "-60", "duration": 4}
+    ]},
+    {"when": "tick", "state": "crippled", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "8"}
+    ]}
+   ],
+   "assumptions": [
+    "召唤 2 只狼，存在 50 秒；狼的等级等于技能等级（WOLF INDEX 1/2/3/4）",
+    "狼的攻击力、生命、基础攻击间隔按狼等级 1 到 6 给出（写在 spawn 效果里）；资料没有说明，BONUS LEVELS 2 理解为某种升级可让狼再升 2 级，所以有 6 级的数值",
+    "资料没有说明，BASH CHANCE 15 / BASH DURATION 1 理解为狼攻击有 15% 几率眩晕 1 秒；资料没说从几级开始，这里每级都算",
+    "3 级起狼永久隐身；4 级起狼攻击有 20% 几率致残目标：每秒 8 点伤害、减 60 攻击速度，持续 4 秒（数值来自描述）",
+    "资料没有说明致残伤害类型，写成魔法伤害",
+    "隐身和致残只在对应技能等级生效，条件没有写等级判断"
+   ]
+  },
+  "W": {
+   "name": "Howl", "kind": "active", "max_rank": 4,
+   "inputs": {"night": "夜晚为 1，白天为 0"},
+   "cast": {"targeting": "self_area", "radius": 2000, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "40"}, "cooldown": "[22, 20, 18, 16]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "buff", "stat": "AD_pct", "to": "all_enemy_champions if night else enemies_in_area", "amount": "-[25, 30, 35, 40] / 100", "duration": 8},
+      {"type": "buff", "stat": "armor", "to": "all_enemy_champions if night else enemies_in_area", "amount": "-[4, 5, 6, 7]", "duration": 8}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "白天影响狼人和他的狼周围 2000 范围内的敌人，夜晚为全图",
+    "资料没有说明攻击力降低是百分比还是固定值，按百分比理解"
+   ]
+  },
+  "E": {
+   "name": "Feral Impulse", "kind": "passive", "max_rank": 4,
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self and own units", "amount": "[10, 20, 30, 40]"},
+      {"type": "buff", "stat": "HP_regen", "to": "self and own units", "amount": "[2, 4, 6, 8]"}
+    ]}
+   ],
+   "assumptions": [
+    "狼人和他控制的所有单位都获得攻击力和生命回复加成",
+    "资料没有说明攻击力加成是固定值还是百分比，按固定值理解"
+   ]
+  },
+  "D": {
+   "name": "Pack Hunter", "kind": "passive",
+   "cast": {"radius": 1200},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.05 * AD * pack_marks"},
+      {"type": "heal", "to": "self", "amount": "0.03 * AD * pack_marks"},
+      {"type": "state", "op": "add", "name": "pack_marks", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "狼人和他控制的单位攻击时给目标加一层标记，每层 6 秒；攻击已标记的目标时，每层额外造成攻击者攻击力 5% 的伤害并回复攻击者攻击力 3% 的生命",
+    "资料没有说明每层是否单独计时，这里写成一个层数状态，每次攻击刷新 6 秒",
+    "只有在狼人 1200 范围内的单位才能加新标记；这里只写狼人自己的攻击"
+   ]
+  },
+  "R": {
+   "name": "Shapeshift", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 1.1, "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[105, 95, 85]"},
+   "events": [
+    {"when": "hit", "t": 1.1, "do": [
+      {"type": "state", "op": "set", "name": "shapeshift"},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "[225, 325, 425]", "duration": 25},
+      {"type": "buff", "stat": "MS_set", "to": "self and own units", "amount": "550", "duration": 25},
+      {"type": "status", "kind": "slow_immune", "to": "self", "duration": 25},
+      {"type": "buff", "stat": "night_vision", "to": "self", "amount": "1000", "duration": 25}
+    ]},
+    {"when": "attack_hit", "if": "shapeshift", "chance": "0.40", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD * ([160, 200, 240] / 100 - 1)"}
+    ]}
+   ],
+   "derived": {
+    "is_wolfpack": "中文：开关量 1，表示变身效果也作用于狼人控制的单位，已写在 to 里"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "变身用 1.1 秒（写成施法时间），之后持续 25 秒",
+    "暴击：40% 几率造成 160/200/240% 伤害，写成额外造成 (倍率 - 1) × 攻击力的物理伤害；狼人控制的单位也有暴击，未单独写",
+    "变身期间移动速度变为 550，且不会被减速；狼人控制的单位也获得此移速",
+    "生命加成 225/325/425；夜晚视野加 1000",
+    "资料描述没有提到生命加成，数值来自数据"
+   ]
+  }
+ }
+}

@@ -1,0 +1,126 @@
+{
+ "hero": "tusk",
+ "state": {
+  "ice_shards": {"kind": "entity", "on": "self", "duration": 4, "desc": "寒冰碎片形成的冰墙"},
+  "snowball": {"kind": "flag", "on": "self", "duration": 3, "desc": "雪球滚动中，可以收集友军"},
+  "tag_team": {"kind": "buff", "on": "self", "duration": 6, "desc": "摔角行动的减益光环开启中"},
+  "drinking_buddies": {"kind": "buff", "on": "self", "duration": 7, "desc": "酒友：巨牙海民和被标记的友方加移速和护甲"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Ice Shards", "kind": "active", "max_rank": 4,
+   "inputs": {"shard_damage": "冰片伤害，资料没有给出数值"},
+   "cast": {"targeting": "location", "range": 1400, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[23, 20, 17, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "shard_damage"}
+    ]},
+    {"when": "custom", "desc": "冰球飞到目标地点", "do": [
+      {"type": "spawn", "entity": "ice_shards", "at": "location", "duration": 4},
+      {"type": "state", "op": "set", "name": "ice_shards", "amount": "4"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "资料没有给出冰球的伤害、速度和半径数值，伤害用输入 shard_damage 表示",
+    "冰球到达终点后形成冰墙，持续 4 秒（数字取自描述）；冰墙阻挡单位移动，未建模"
+   ]
+  },
+  "W": {
+   "name": "Snowball", "kind": "active", "max_rank": 4,
+   "inputs": {"allies_in_ball": "雪球里的友方英雄数", "roll_secs": "雪球已滚动的秒数"},
+   "cast": {"targeting": "unit", "range": 1150, "radius": 200, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "75"}, "cooldown": "[21, 19, 17, 15]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "snowball", "amount": "3"},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 3},
+      {"type": "special", "desc": "蓄力期间（最长 3 秒）可把 325 范围内的友方加入雪球；雪球起始半径 100，每秒增长 40，最大 200"}
+    ]},
+    {"when": "after", "t": 3, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": "[575, 600, 625, 650] + 50 * allies_in_ball", "radius": "min(100 + 40 * roll_secs, 200)", "grab_radius": 325}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[80, 140, 200, 260] + [40, 65, 90, 115] * allies_in_ball"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "[0.6, 0.8, 1, 1.2] + 0.2 * allies_in_ball"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "雪球最长蓄力 3 秒后自动发射（也可提前发射，未建模），滚向目标；滚动中的巨牙海民和友方无敌是游戏知识，资料没有说明",
+    "速度 575/600/625/650，每多一名友方英雄加 50（按 snowball_speed_bonus 的名字理解）",
+    "每多一名友方英雄，伤害加 40/65/90/115，眩晕加 0.2 秒",
+    "snowball_duration 3 与 snowball_windup 3 都写成蓄力 3 秒"
+   ]
+  },
+  "E": {
+   "name": "Tag Team", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 350, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "70"}, "cooldown": "[24, 21, 18, 15]"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "tag_team", "amount": "6"}]},
+    {"when": "custom", "desc": "光环内的敌人受到攻击（任何友方单位的攻击）", "if": "tag_team", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[25, 50, 75, 100]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.75", "duration": 0.5}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "光环持续 6 秒，范围 350；光环内敌人每受到一次攻击就受到 25/50/75/100 额外物理伤害并减速 75% 0.5 秒",
+    "资料没说只算巨牙海民的攻击还是所有友方的攻击，这里写成任何攻击"
+   ]
+  },
+  "D": {
+   "name": "Drinking Buddies", "kind": "active", "max_rank": 1,
+   "inputs": {"distance": "巨牙海民与友方的距离"},
+   "cast": {"targeting": "unit", "range": 1000, "cast_time": 0.1, "cost": {"resource": "mana", "amount": "80"}, "cooldown": "14"},
+   "events": [
+    {"when": "hit", "t": 0.1, "if": "distance <= 1300", "do": [
+      {"type": "move", "kind": "pull", "who": "ally", "to": "self", "duration": 0.2, "min_distance": 250},
+      {"type": "state", "op": "set", "name": "drinking_buddies", "amount": "7"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "30", "duration": 7},
+      {"type": "buff", "stat": "MS", "to": "ally", "amount": "30", "duration": 7},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "7", "duration": 7},
+      {"type": "buff", "stat": "armor", "to": "ally", "amount": "7", "duration": 7}
+    ]}
+   ],
+   "derived": {
+    "alt_cast_castrange_pct": "中文：备用施法的施法距离 50%，描述没有说明备用施法做什么，不建模"
+   },
+   "assumptions": [
+    "可被驱散",
+    "max_rank 写 1：数据只有一个等级",
+    "友方被拉向巨牙海民（0.2 秒），最近拉到 250 距离；距离超过 1300 时无效（按 max_distance 的名字理解）",
+    "移动速度加成 30 资料没说是固定值还是百分比，这里写成固定值"
+   ]
+  },
+  "R": {
+   "name": "Walrus PUNCH!", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 150, "cost": {"resource": "mana", "amount": "75"}, "cooldown": "[16, 13, 10]"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[2.0, 2.5, 3.0] * (AD + [60, 90, 120])"},
+      {"type": "cc", "kind": "airborne", "to": "target", "duration": 1},
+      {"type": "move", "kind": "knockup", "who": "target", "duration": 1, "height": 1000}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "法球（自动施放）技能，下一次攻击触发",
+    "资料没说额外伤害是加在暴击之前还是之后，这里按先加额外伤害再乘暴击倍数",
+    "目标被打飞 1 秒；push_length 1000 理解为击飞高度，资料没有说明"
+   ]
+  },
+  "P": {
+   "name": "Bitter Chill", "kind": "passive",
+   "cast": {"radius": 350},
+   "events": [
+    {"when": "always", "do": [{"type": "buff", "stat": "AS", "to": "enemies_in_area", "amount": "-12"}]}
+   ],
+   "assumptions": [
+    "350 范围内的敌方英雄攻击速度降低 12"
+   ]
+  }
+ }
+}

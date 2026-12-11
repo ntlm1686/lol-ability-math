@@ -1,0 +1,112 @@
+{
+ "hero": "leshrac",
+ "state": {
+  "edict": {"kind": "timer", "on": "self", "duration": 8, "desc": "恶魔敕令：周围持续发生爆炸"},
+  "nihilism": {"kind": "buff", "on": "self", "duration": 4, "desc": "虚无主义光环：周围敌人被缴械并持续驱散，自己也持续驱散"},
+  "nova_on": {"kind": "flag", "on": "self", "duration": null, "desc": "脉冲新星开启中（开关技能）"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Split Earth", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 650, "radius": "[150, 170, 190, 210]", "cast_time": 0.7,
+            "cost": {"resource": "mana", "amount": "[80, 100, 120, 140]"}, "cooldown": "11"},
+   "events": [
+    {"when": "hit", "t": "0.7 + 0.35", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "split_damage"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 1.7}
+    ]}
+   ],
+   "inputs": {"split_damage": "伤害值：数据里没有给出伤害数字"},
+   "derived": {
+    "abilityduration": "中文：数据里另有 DURATION 1.6 秒，描述没提到，与眩晕时长 1.7 不同，含义不明，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "描述说造成伤害，但数据里没有伤害数字，用输入 split_damage 代替",
+    "0.7 秒施法时间后再过 0.35 秒地面裂开，造成伤害并眩晕 1.7 秒",
+    "半径 150/170/190/210 随等级变化"
+   ]
+  },
+  "W": {
+   "name": "Diabolic Edict", "kind": "active", "max_rank": 4,
+   "inputs": {"units_nearby": "450 范围内可被攻击的敌方单位（含建筑）数量"},
+   "cast": {"targeting": "self_area", "radius": 450, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[90, 120, 150, 180]"}, "cooldown": "[22, 21, 20, 19]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [{"type": "state", "op": "set", "name": "edict"}]},
+    {"when": "tick", "state": "edict", "every": "8 / 40", "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_area", "amount": "[9, 16, 23, 30] * 1 / max(1, units_nearby)"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫；不能被驱散",
+    "8 秒内共 40 次爆炸，均匀分布即每 0.2 秒一次；每次爆炸随机打 1 个范围内的敌方单位",
+    "单位越少每个单位挨的爆炸越多：写成每次爆炸的期望伤害 = 单次伤害 ×1 / 单位数，随机分配是假设的平均",
+    "也伤害建筑（AFFECTS BUILDINGS = 1），建筑计入 units_nearby，对建筑的伤害未单独建模"
+   ]
+  },
+  "E": {
+   "name": "Lightning Storm", "kind": "active", "max_rank": 4,
+   "inputs": {"jump_index": "当前是第几次闪电（第一次为 0）"},
+   "cast": {"targeting": "unit", "range": 600, "radius": 450, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[80, 100, 120, 140]"}, "cooldown": "4"},
+   "events": [
+    {"when": "hit", "t": "0.3 + 0.25 * jump_index", "if": "jump_index < [5, 7, 9, 11]", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[90, 140, 190, 240]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.75", "duration": "[0.45, 0.7, 0.95, 1.2]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "先打目标，之后每 0.25 秒跳到 450 范围内另一个敌人，总共 5/7/9/11 次；每次都造成伤害并减速 75%",
+    "一个单位是否会被重复打中资料没有说明，按每个单位只打一次理解"
+   ]
+  },
+  "D": {
+   "name": "Nihilism", "kind": "active",
+   "cast": {"targeting": "self_area", "radius": 550, "cast_time": 0, "cost": {"resource": "mana", "amount": "125"}, "cooldown": "25"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "nihilism"}]},
+    {"when": "always", "if": "nihilism", "do": [
+      {"type": "cc", "kind": "disarm", "to": "enemies_in_area", "duration": 4},
+      {"type": "special", "desc": "持续对 550 范围内敌人和莱失自己施加基础驱散"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散；驱散类型为基础驱散",
+    "光环持续 4 秒，期间进入 550 范围的敌人被缴械；离开范围后缴械是否立即结束资料没有说明，这里写成持续到光环结束",
+    "持续驱散的间隔资料没有给出"
+   ]
+  },
+  "F": {
+   "name": "Defilement", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "aoe_radius_pct", "to": "self", "amount": "0.6 / 100 * INT"}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有说明，按数值名 AOE PER INT 理解为每点智力让莱失技能的作用范围增加 0.6%",
+    "资料没有说明，范围加成作用于哪些技能未区分，模型里各技能的半径没有乘上这个加成"
+   ]
+  },
+  "R": {
+   "name": "Pulse Nova", "kind": "toggle", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70]"}, "cooldown": "1"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "nova_on"}]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "nova_on"}]},
+    {"when": "tick", "state": "nova_on", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 130, 180]"},
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "[20, 40, 60]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "开启时花 50/60/70 法力，之后每秒一次脉冲：对 500 范围内敌人造成伤害并消耗 20/40/60 法力",
+    "法力不足时自动关闭，未建模"
+   ]
+  }
+ }
+}

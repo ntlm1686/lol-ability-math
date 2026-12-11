@@ -1,0 +1,330 @@
+{
+ "hero": "riki",
+ "state": {
+  "smoke": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "烟幕区域，时长随技能等级变化"
+  },
+  "tricks": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 2,
+   "desc": "能量转移（持续施法）：力丸脱离世界"
+  },
+  "revealed": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "攻击后现身的计时，结束后重新隐身，时长随技能等级变化"
+  },
+  "cloaked": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "隐身中（攻击后消失，一段时间不攻击后重新隐身）"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Smoke Screen",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 550,
+    "radius": 400,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "[16, 15, 14, 13]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "smoke",
+       "at": "target_point"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "smoke",
+       "amount": "[4.5, 5, 5.5, 6]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "smoke",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "enemies_in_area",
+       "duration": 0.1
+      },
+      {
+       "type": "cc",
+       "kind": "blind",
+       "to": "enemies_in_area",
+       "strength": "[0.55, 0.60, 0.65, 0.70]",
+       "duration": 0.1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "烟幕持续 4.5/5/5.5/6 秒，留在 400 半径内的敌人被沉默、攻击有 55/60/65/70% 概率落空；离开即失效，这里写成每 0.1 秒刷新（刷新间隔是假设）"
+   ]
+  },
+  "W": {
+   "name": "Blink Strike",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "target_is_enemy": "目标是敌方单位时为 1"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[600, 700, 800, 900]",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 55, 60, 65]"
+    },
+    "cooldown": "[13, 10, 7, 4]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "self",
+       "to": "behind_target"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.3,
+     "if": "target_is_enemy",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "1.00",
+       "duration": 0.75
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "AD + [25, 35, 45, 55]"
+      },
+      {
+       "type": "special",
+       "desc": "这次伤害是一次攻击，从背后命中，触发背刺"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "瞬移到目标身后；目标是敌方时 100% 减速 0.75 秒并带 25/35/45/55 额外伤害攻击一次"
+   ]
+  },
+  "E": {
+   "name": "Tricks of the Trade",
+   "kind": "channel",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 400,
+    "radius": 425,
+    "cast_time": 0.3,
+    "channel": 2,
+    "cost": {
+     "resource": "mana",
+     "amount": "65"
+    },
+    "cooldown": "[21, 18, 15, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "tricks",
+       "amount": 2
+      },
+      {
+       "type": "status",
+       "kind": "untargetable",
+       "to": "self",
+       "duration": 2
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "self",
+       "duration": 2
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "tricks",
+     "every": "2 / 4",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "[25, 50, 75, 100]",
+       "targets": 2,
+       "pick": "random"
+      },
+      {
+       "type": "special",
+       "desc": "每次打击都是从背后的攻击，触发背刺和攻击效果"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "speed_per_attack": "中文：数据值 180，描述没有提到，猜测是每次攻击的动画或攻速相关参数，不建模",
+    "creep_agility_multiplier": "中文：数据值 1，描述没有提到，猜测是打小兵时背刺的敏捷倍数（1 倍即不变），不建模"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "持续施法 2 秒，力丸脱离世界（写成不可选中且无敌），在 425 半径内每 0.5 秒（共 4 次）随机攻击 2 个敌方单位",
+    "期间攻击力固定为 25/50/75/100，写成每次打击的伤害；背刺额外伤害另计（见 P）"
+   ]
+  },
+  "P": {
+   "name": "Backstab",
+   "kind": "passive",
+   "inputs": {
+    "from_behind": "攻击方向在目标背后 105 度以内时为 1"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "if": "from_behind",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "0.55 * AGI",
+       "angle": 105
+      },
+      {
+       "type": "buff",
+       "stat": "item_potency",
+       "to": "self",
+       "amount": "0.10",
+       "duration": 0
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "ally_multiplier": "中文：数据值 30，描述没有提到；猜测是友方或幻象背刺的伤害百分比，资料没有说明，不建模"
+   },
+   "assumptions": [
+    "从目标背后（105 度内）攻击时，额外造成 0.55 × 敏捷 的物理伤害，这次攻击的物品效果强度 +10%",
+    "物品效果强度加成只作用于这次攻击（duration 写 0 表示瞬时）"
+   ]
+  },
+  "R": {
+   "name": "Cloak and Dagger",
+   "kind": "passive",
+   "max_rank": 3,
+   "inputs": {
+    "is_assist": "力丸只是助攻（非击杀）时为 1"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "cloaked"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "revealed",
+       "duration": "[4, 3, 2]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "revealed",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "cloaked"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "not revealed",
+     "do": [
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self"
+      }
+     ]
+    },
+    {
+     "when": "kill",
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "xp",
+       "amount": "[100, 200, 300] * (1 - is_assist) + 50 * is_assist"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "力丸一直隐身，攻击会现身，之后 4/3/2 秒不攻击重新隐身（每次攻击重置计时）",
+    "击杀敌方英雄额外获得 100/200/300 经验，助攻额外 50"
+   ]
+  }
+ }
+}

@@ -1,0 +1,416 @@
+{
+ "hero": "treant",
+ "state": {
+  "vines": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "自然卷握的藤蔓，时长随等级变化"
+  },
+  "leech_seed": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "寄生种子：被定身缴械并发出治疗脉冲的敌人，时长随等级变化"
+  },
+  "living_armor": {
+   "kind": "buff",
+   "on": "target",
+   "duration": 12,
+   "desc": "活体护甲：回血并格挡玩家单位的伤害"
+  },
+  "armor_block": {
+   "kind": "accumulator",
+   "on": "target",
+   "duration": null,
+   "desc": "活体护甲剩余的格挡量"
+  },
+  "undamaged": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 2.75,
+   "desc": "距离上次受到伤害的时间计时，满 2.75 秒获得树林行走"
+  },
+  "overgrowth": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "疯狂生长：被缠住的敌人，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Nature's Grasp",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 1500,
+    "radius": 135,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "90"
+    },
+    "cooldown": "[23, 21, 19, 17]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "藤蔓（每 175 码一段，每 0.1 秒生成一段）",
+       "at": "line_to_target",
+       "spawn_spacing": 175,
+       "every": 0.1
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "vines",
+       "amount": "[9, 10, 11, 12]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "vines",
+     "every": 0.1,
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[35, 50, 65, 80] * 0.1"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.25, 0.30, 0.35, 0.40]",
+       "duration": 0.1
+      },
+      {
+       "type": "vision",
+       "duration": 0.1,
+       "radius": 150
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "vine_spawn_interval": "中文：每段藤蔓之间的距离 175 码（键名带 interval 但它是距离），已写在 spawn 的 spawn_spacing 里；检查器把它当成时间，只能在这里说明"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "藤蔓从大树沿直线长到目标点，每 0.1 秒长出一段、每段间隔 175 码，存在 9/10/11/12 秒",
+    "藤蔓 135 范围内（LATCH RANGE）的敌人每秒受到 35/50/65/80 伤害并被减速；写成每 0.1 秒结算一次，首次缠上有 0.3 秒延迟（INITIAL LATCH DELAY）",
+    "缠住的敌人提供 150 半径视野（LATCH VISION）",
+    "数据的目标类型是树木，资料没有说明（游戏里经过树木的藤蔓会加强，未建模）"
+   ]
+  },
+  "W": {
+   "name": "Leech Seed",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "attack_damage": "这次攻击造成的伤害"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 150,
+    "speed": 450,
+    "cost": {
+     "resource": "mana",
+     "amount": "20"
+    },
+    "cooldown": "[15, 12, 9, 6]"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[20, 40, 60, 80]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "leech_seed",
+       "duration": "[0.75, 1, 1.25, 1.5]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "target",
+       "duration": "[0.75, 1, 1.25, 1.5]"
+      },
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "target",
+       "duration": "[0.75, 1, 1.25, 1.5]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "种子发出治疗脉冲（共 2 次）",
+     "if": "leech_seed",
+     "do": [
+      {
+       "type": "heal",
+       "to": "allies_in_area",
+       "amount": "([15, 25, 35, 45] + [0.10, 0.15, 0.20, 0.25] * attack_damage) / 2",
+       "radius": 650,
+       "max_units": 5,
+       "pulses": 2
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "这是一次攻击修饰（可自动施放）：下一次攻击附带种子",
+    "种子以 450 速度飞向 650 范围内最多 5 个友方单位，共 2 次治疗脉冲",
+    "资料说治疗量“基于攻击伤害”：固定 15/25/35/45 加攻击伤害的 10/15/20/25%；资料没说这是总量还是每次脉冲，这里按总量平分到 2 次"
+   ]
+  },
+  "E": {
+   "name": "Living Armor",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": null,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "80"
+    },
+    "cooldown": "[24, 21, 18, 15]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "living_armor"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "armor_block",
+       "amount": "[60, 80, 100, 120]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "living_armor",
+     "every": 1,
+     "do": [
+      {
+       "type": "heal",
+       "to": "ally",
+       "amount": "[4, 7, 10, 13]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "护甲目标受到玩家控制单位的伤害",
+     "if": "living_armor and dmg > 10",
+     "do": [
+      {
+       "type": "special",
+       "desc": "按当前格挡量格挡这次伤害，然后格挡量减少",
+       "block": "min(dmg, armor_block)",
+       "threshold": 10
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "armor_block",
+       "amount": "-20"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "格挡量降到 0",
+     "if": "armor_block <= 0",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "living_armor"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "可对友方英雄或建筑施放，持续 12 秒，每秒回复 4/7/10/13 生命",
+    "格挡玩家控制单位造成的伤害，最大格挡 60/80/100/120；每格挡一次格挡量减少 20，降到 0 时提前移除",
+    "DAMAGE BLOCK THRESHOLD = 10 资料没有说明，理解为低于 10 的伤害不触发格挡、不减少格挡量",
+    "custom 事件里用了 dmg 变量，表示受到的这次伤害",
+    "数据没有施法距离（游戏里是全图），cast.range 记为 null"
+   ]
+  },
+  "D": {
+   "name": "Nature's Guise",
+   "kind": "active",
+   "inputs": {
+    "near_tree": "大树 200 范围内有树（1 是，0 否）"
+   },
+   "cast": {
+    "targeting": "self",
+    "radius": 200,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "cooldown": "36"
+   },
+   "events": [
+    {
+     "when": "always",
+     "if": "near_tree",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.10"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "undamaged"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "undamaged",
+     "do": [
+      {
+       "type": "status",
+       "kind": "tree_walking",
+       "to": "self",
+       "duration": null
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "if": "near_tree",
+     "do": [
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self",
+       "duration": null
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "special",
+       "desc": "攻击后隐身结束"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "grace_time": "中文：资料没有说明，按名字理解为离开树木后隐身/加速还保留的宽限时间 1 秒，不单独建模"
+   },
+   "assumptions": [
+    "数据把它标为被动，但有 36 秒冷却，描述说处于树林行走时可以主动启用，这里写成 active",
+    "靠近树木（200 范围）时移速 +10%",
+    "2.75 秒没受到伤害就获得树林行走（COOLDOWN TIME），受伤后重新计时",
+    "处于树林行走时可启用，获得隐身直到攻击或离开树木"
+   ]
+  },
+  "R": {
+   "name": "Overgrowth",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 800,
+    "cast_time": 0.5,
+    "cost": {
+     "resource": "mana",
+     "amount": "[200, 250, 300]"
+    },
+    "cooldown": "[110, 100, 90]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.5,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "overgrowth",
+       "duration": "[3, 4, 5]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "enemies_in_area",
+       "duration": "[3, 4, 5]"
+      },
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "enemies_in_area",
+       "duration": "[3, 4, 5]"
+      },
+      {
+       "type": "special",
+       "desc": "被缠住的敌人不能闪烁、不能隐身"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "overgrowth",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "95"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "缠住大树周围 800 范围内的敌人 3/4/5 秒：不能移动、闪烁、隐身、攻击；写成定身加缴械，闪烁和隐身限制写在 special",
+    "每秒 95 魔法伤害，写成每 1 秒结算一次"
+   ]
+  }
+ }
+}

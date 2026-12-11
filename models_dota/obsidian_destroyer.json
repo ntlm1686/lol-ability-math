@@ -1,0 +1,256 @@
+{
+ "hero": "obsidian_destroyer",
+ "state": {
+  "imprisoned": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被关进星体禁锢的单位，时长随技能等级变化"
+  },
+  "objurgation_barrier": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 10,
+   "desc": "斥责屏障"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Arcane Orb",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "range": 450,
+    "cooldown": "[4.5, 3, 1.5, 0]"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "[0.09, 0.10, 0.11, 0.12] * mana"
+      },
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "amount": "0.20 * mana"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫",
+    "自动施法的攻击修饰技能，按被动处理；冷却 4.5/3/1.5/0 秒，冷却好时下一次攻击触发",
+    "额外纯粹伤害 = 当前法力的 9/10/11/12%；每次消耗当前法力的 20%",
+    "伤害按消耗法力之前的法力计算：资料没有说明先后，这里按效果顺序先算伤害"
+   ]
+  },
+  "W": {
+   "name": "Astral Imprisonment",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 650,
+    "cast_time": 0.3,
+    "has_mana_steal": 1,
+    "cost": {
+     "resource": "mana",
+     "amount": "150"
+    },
+    "cooldown": "[18, 16, 14, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "imprisoned",
+       "duration": "[1.75, 2.5, 3.25, 4]"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "target",
+       "duration": "[1.75, 2.5, 3.25, 4]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[1.75, 2.5, 3.25, 4]"
+      },
+      {
+       "type": "buff",
+       "stat": "max_mana",
+       "to": "target",
+       "amount": "-[0.16, 0.19, 0.22, 0.25] * t_max_mana",
+       "duration": "[30, 40, 50, 60]"
+      },
+      {
+       "type": "buff",
+       "stat": "max_mana",
+       "to": "self",
+       "amount": "[0.16, 0.19, 0.22, 0.25] * t_max_mana",
+       "duration": "[30, 40, 50, 60]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "imprisoned",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[90, 180, 270, 360]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "目标被藏起来、无敌且无法行动 1.75/2.5/3.25/4 秒，“无法行动”写成眩晕",
+    "偷取目标最大法力的 16/19/22/25%，加到自己的最大法力上，持续 30/40/50/60 秒",
+    "监禁结束时对目标造成伤害；资料只说对目标，技能带 AOE 标记但没有给出范围，未写范围伤害",
+    "也可以对友方单位施放（用来保护），对友方时偷取法力和伤害的处理资料没有说明"
+   ]
+  },
+  "E": {
+   "name": "Objurgation",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cost": {
+     "resource": "mana",
+     "amount": "175"
+    },
+    "cooldown": "[36, 33, 30, 27]"
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "max_mana",
+       "to": "self",
+       "amount": "[80, 160, 240, 320]"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "objurgation_barrier"
+      },
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "[150, 200, 250, 300] + [0.09, 0.10, 0.11, 0.12] * max_mana",
+       "duration": 10,
+       "blocks": "all",
+       "all_damage": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "可被驱散；瞬发",
+    "被动增加最大法力 80/160/240/320",
+    "施放时获得抵挡所有类型伤害的屏障，数值 = 150/200/250/300 + 最大法力的 9/10/11/12%，持续 10 秒"
+   ]
+  },
+  "P": {
+   "name": "Essence Flux",
+   "kind": "passive",
+   "inputs": {
+    "mana_spent": "这次施法消耗的法力",
+    "is_attack_modifier": "这次施放的是攻击修饰技能（如奥术天球）时为 1"
+   },
+   "events": [
+    {
+     "when": "ability_cast",
+     "chance": "0.30",
+     "if": "not is_attack_modifier",
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.40 * mana_spent"
+      }
+     ]
+    },
+    {
+     "when": "ability_cast",
+     "chance": "0.30",
+     "if": "is_attack_modifier",
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.25 * mana_spent"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "abilitycastpoint": "中文：被动技能数据里带的 0.75 秒施法时间，没有实际作用"
+   },
+   "assumptions": [
+    "每次施放技能有 30% 几率回复法力；攻击修饰技能回复得少（25 对 40）",
+    "资料描述说回复“最大法力的一定百分比”，数据键名是 MAX MANA RESTORE 40；每次施法回复 40% 最大法力不合理，按游戏知识理解为回复这次消耗法力的 40%（攻击修饰技能 25%），用输入 mana_spent 表示"
+   ]
+  },
+  "R": {
+   "name": "Sanity's Eclipse",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "radius": "[500, 525, 550]",
+    "cast_time": 0.25,
+    "cost": {
+     "resource": "mana",
+     "amount": "[200, 300, 400]"
+    },
+    "cooldown": "[140, 130, 120]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[180, 270, 360] + 0.35 * max(0, max_mana - t_max_mana)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "伤害 = 基础伤害 + 0.35 × (自己最大法力 - 目标最大法力)，差值为负时按 0 计算（资料没说差值为负怎样处理）",
+    "可以命中被星体禁锢关住的单位"
+   ]
+  }
+ }
+}

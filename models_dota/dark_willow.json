@@ -1,0 +1,426 @@
+{
+ "hero": "dark_willow",
+ "state": {
+  "brambles": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 12,
+   "desc": "荆棘迷宫：目标区域里的 8 丛荆棘"
+  },
+  "latched": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被荆棘缠住的敌人，时长随技能等级变化"
+  },
+  "shadow_realm": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 5,
+   "desc": "暗影之境：不可被选取，下一次攻击强化"
+  },
+  "realm_ramp": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "暗影之境伤害增长计时：计时结束时伤害达到最大"
+  },
+  "crowned": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 4,
+   "desc": "诅咒王冠：延迟后眩晕目标和周围敌人"
+  },
+  "bedlam": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 5.5,
+   "desc": "暴走：小精灵绕着邪影芳灵飞行并攻击附近敌人"
+  },
+  "terrorize": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "恐吓：小精灵飞往目标区域再飞回，期间不能使用暴走"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Bramble Maze",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "bramble_ticks": "被缠住期间受到伤害的跳数（资料没有给出跳伤间隔）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": "[1000, 1100, 1200, 1300]",
+    "radius": 500,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 120, 140, 160]"
+    },
+    "cooldown": "22"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.3 + 0.3",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "brambles",
+       "at": "target",
+       "count": 8,
+       "radius": 500,
+       "duration": 12,
+       "first_delay": 0.1,
+       "t": 0.075,
+       "desc": "从第 0.1 秒起，每 0.075 秒长出一丛"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "brambles"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "敌人走进一丛荆棘的 90 半径内（该荆棘随后消失）",
+     "if": "brambles",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "latched",
+       "duration": "[1, 1.5, 2, 2.5]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "target",
+       "duration": "[1, 1.5, 2, 2.5]",
+       "radius": 90
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[50, 55, 60, 65] * bramble_ticks"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "latch_creation_delay": "中文：第一丛荆棘在 0.3 秒生长延迟后再过 0.1 秒出现，写在生成效果的 first_delay 里，属于表现上的先后顺序",
+    "extra_brambles_placement_duration": "中文：额外荆棘（来自升级）的持续时间，基础技能不产生额外荆棘，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "0.3 秒施法时间后再过 0.3 秒，荆棘在 500 半径区域内长出 8 丛，持续 12 秒",
+    "资料没有给出缠绕期间的跳伤间隔，用输入 bramble_ticks 表示跳数，每跳 50/55/60/65",
+    "按游戏知识，每丛荆棘缠住一个敌人后消失"
+   ]
+  },
+  "W": {
+   "name": "Shadow Realm",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "realm_time": "进入暗影之境到攻击时经过的秒数"
+   },
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 90, 100, 110]"
+    },
+    "cooldown": "[21, 19, 17, 15]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "shadow_realm"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "realm_ramp",
+       "duration": "3"
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "600",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "status",
+       "kind": "untargetable",
+       "to": "self",
+       "duration": "5 - 0.3"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "shadow_realm",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[120, 200, 280, 360] * min(realm_time, 3) / 3"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "shadow_realm"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "0.3 秒渐隐后不可被选取，持续到 5 秒结束或攻击",
+    "下一次攻击 +600 射程并附带魔法伤害；伤害随停留时间线性增长，3 秒时达到最大，线性是假设"
+   ]
+  },
+  "E": {
+   "name": "Cursed Crown",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 700,
+    "radius": 360,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 90, 100, 110]"
+    },
+    "cooldown": "[17, 15, 13, 11]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "crowned"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "crowned",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[1.5, 1.8, 2.1, 2.4]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "[1.5, 1.8, 2.1, 2.4]",
+       "radius": 360
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "命中后 4 秒延迟，目标和它身边 360 范围内的敌人被眩晕"
+   ]
+  },
+  "R": {
+   "name": "Bedlam",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 150, 200]"
+    },
+    "cooldown": "30"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "if": "not terrorize",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "bedlam",
+       "at": "self",
+       "roaming_radius": 200,
+       "seconds_per_rotation": 1.5,
+       "speed": 1800,
+       "duration": 5.5
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bedlam"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "bedlam",
+     "every": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[70, 110, 150]",
+       "radius": 300,
+       "targets": 1
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "target_count": "中文：每次攻击的目标数 1，与 ATTACK TARGETS 相同"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "小精灵在邪影芳灵身边 200 半径绕圈，1.5 秒一圈，持续 5.5 秒；每 0.25 秒攻击小精灵 300 范围内的 1 个敌人",
+    "TRAVEL SPEED 1800 理解为小精灵攻击弹道（或移动）的速度，写在生成效果里",
+    "恐吓进行中不能施放"
+   ]
+  },
+  "D": {
+   "name": "Pixie Dust",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "if": "not shadow_realm",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "hp_regen_amp",
+       "to": "self",
+       "amount": "0.20"
+      },
+      {
+       "type": "buff",
+       "stat": "mana_regen_amp",
+       "to": "self",
+       "amount": "0.20"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "shadow_realm",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "hp_regen_amp",
+       "to": "self",
+       "amount": "1.00"
+      },
+      {
+       "type": "buff",
+       "stat": "mana_regen_amp",
+       "to": "self",
+       "amount": "1.00"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "生命和魔法回复提高 20%；不可被选取或无敌时提高到 100%",
+    "这里只用暗影之境表示不可被选取；其他来源的不可选取/无敌也应生效，未建模"
+   ]
+  },
+  "R2": {
+   "name": "Terrorize",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "distance": "邪影芳灵到目标点的距离"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 1200,
+    "radius": "[450, 500, 550]",
+    "cast_time": 1,
+    "cost": {
+     "resource": "mana",
+     "amount": "150"
+    },
+    "cooldown": "[100, 90, 80]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "if": "not bedlam",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "terrorize"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "1 + distance / 2000",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "fear",
+       "to": "enemies_in_area",
+       "duration": "[2.8, 3, 3.2]"
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": "1 + distance / 2000 + distance / 800",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "terrorize"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "starting_height": "中文：小精灵飞出时的高度，只影响表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "小精灵以 2000 速度飞到目标点，区域内敌人恐惧（朝己方泉水逃跑）2.8/3/3.2 秒，然后以 800 速度飞回",
+    "“短暂延迟”写成 1 秒施法时间加飞行时间",
+    "暴走进行中不能施放"
+   ]
+  }
+ }
+}

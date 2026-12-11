@@ -1,0 +1,131 @@
+{
+ "hero": "mars",
+ "state": {
+  "skewered": {"kind": "mark", "on": "target", "duration": null, "desc": "被长矛刺穿、随长矛一起被推走的英雄"},
+  "bulwark_on": {"kind": "flag", "on": "self", "duration": null, "desc": "护盾壁垒主动开启中（开关）"},
+  "arena": {"kind": "entity", "on": "self", "duration": 5.5, "desc": "热血竞技场：一圈亡灵战士围成的场地"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Spear of Mars", "kind": "active", "max_rank": 4,
+   "inputs": {"hits_terrain": "被刺穿的英雄撞上树、建筑或悬崖时为 1"},
+   "cast": {"targeting": "direction", "range": "[900, 1000, 1100, 1200]", "width": 125, "speed": 1400, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[90, 100, 110, 120]"}, "cooldown": "[14, 13, 12, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[100, 175, 250, 325]"},
+      {"type": "move", "kind": "knockback", "who": "others_hit", "distance": 75, "duration": 0.25},
+      {"type": "state", "op": "set", "name": "skewered", "max_targets": 1},
+      {"type": "move", "kind": "knockback", "who": "first_hero_hit", "to": "along_spear", "speed": 1400},
+      {"type": "vision", "duration": null, "radius": 300}
+    ]},
+    {"when": "custom", "desc": "被刺穿的英雄撞上树、建筑或悬崖", "if": "skewered and hits_terrain", "do": [
+      {"type": "cc", "kind": "stun", "to": "first_hero_hit", "duration": "[1.3, 1.6, 1.9, 2.2]"},
+      {"type": "state", "op": "clear", "name": "skewered"}
+    ]}
+   ],
+   "derived": {
+    "activity_duration": "中文：玛尔斯投矛动作的动画时长，只影响表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫；眩晕只有强驱散才能驱散",
+    "长矛对路径上每个敌方单位造成伤害；第一个敌方英雄被刺穿并随长矛推走，最多刺穿 1 个",
+    "knockback_distance 75 / knockback_duration 0.25 理解为其余被击中单位被推开的距离和时间，描述没有提到",
+    "长矛飞行中提供 300 半径视野，视野持续时间资料没有给出（写 null）",
+    "命中时间只算施法时间，没算长矛飞行时间"
+   ]
+  },
+  "W": {
+   "name": "God's Rebuke", "kind": "active", "max_rank": 4,
+   "inputs": {"target_is_hero": "被击中的是英雄时为 1"},
+   "cast": {"targeting": "direction", "range": "[500, 525, 550, 575]", "angle": 140, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "90"}, "cooldown": "[14, 12, 10, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "AD * [1.6, 2.0, 2.4, 2.8] + target_is_hero * [5, 10, 15, 20]", "true_strike": true},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_cone", "distance": 150, "duration": 0.3},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_cone", "strength": "0.40", "duration": 2.5}
+    ]}
+   ],
+   "derived": {
+    "activity_duration": "中文：盾击动作的动画时长，只影响表现"
+   },
+   "assumptions": [
+    "资料没有给出是否穿透技能免疫和能否驱散",
+    "伤害是基于攻击力的 160/200/240/280% 暴击，带克敌机先（必定命中）",
+    "对英雄的额外伤害 5/10/15/20 资料没说是固定值还是暴击百分比，这里按固定值加在暴击伤害上",
+    "被击退 150 距离、0.3 秒，之后减速 40% 持续 2.5 秒；资料没有明说减速，按 knockback_slow 理解"
+   ]
+  },
+  "E": {
+   "name": "Bulwark", "kind": "toggle", "max_rank": 4,
+   "inputs": {"from_front": "攻击来自正面 140 度内时为 1", "from_side": "攻击来自侧面（正面以外、240 度以内）时为 1", "attacker_distance": "攻击友方的投射物距离玛尔斯的距离"},
+   "cast": {"targeting": "direction", "cast_time": 0, "cost": {"resource": "none", "amount": "0"}},
+   "events": [
+    {"when": "attacked", "if": "from_front", "do": [
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.40, 0.50, 0.60, 0.70]", "applies_to": "physical_attack", "angle": 140}
+    ]},
+    {"when": "attacked", "if": "from_side and not from_front", "do": [
+      {"type": "status", "kind": "damage_reduction", "to": "self", "amount": "[0.20, 0.25, 0.30, 0.35]", "applies_to": "physical_attack", "angle": 240}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "bulwark_on"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "-0.18"},
+      {"type": "status", "kind": "phased", "to": "self"},
+      {"type": "lock", "what": ["attack", "turn"], "duration": null}
+    ]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "bulwark_on"}]},
+    {"when": "custom", "desc": "开启时，900 范围内有攻击投射物飞向友方", "if": "bulwark_on and attacker_distance <= 900 and attacker_distance >= 200", "chance": "0.70", "do": [
+      {"type": "special", "desc": "投射物改为飞向玛尔斯"}
+    ]}
+   ],
+   "assumptions": [
+    "被动：来自正面（140 度）的物理攻击减伤 40/50/60/70%，侧面（240 度内）减伤 20/25/30/35%，背面不减",
+    "开启：相位移动、不能攻击、朝向锁定，移动速度降低 18%（理解为百分比）；关掉时恢复",
+    "开启时 70% 概率把飞向 900 范围内友方的攻击投射物转向自己；redirect_close_range = 200 理解为太近（200 以内）的不转向，资料没有说明",
+    "资料没有给出是否穿透技能免疫和能否驱散"
+   ]
+  },
+  "P": {
+   "name": "Dauntless", "kind": "passive",
+   "inputs": {"extra_enemies": "900 范围内敌方英雄数量减去友方英雄数量（不小于 0）"},
+   "cast": {"radius": 900},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "hp_regen", "to": "self", "amount": "50 * max(0, extra_enemies)", "radius": 900}
+    ]}
+   ],
+   "assumptions": [
+    "资料只说“被敌方英雄以多打少时”，这里把多出来的敌方英雄数理解为 900 范围内敌方英雄数减去友方英雄数（含玛尔斯自己与否资料没说）",
+    "每多一个敌人加 50 点每秒生命回复"
+   ]
+  },
+  "R": {
+   "name": "Arena Of Blood", "kind": "active", "max_rank": 3,
+   "inputs": {"near_wall": "敌方英雄位于竞技场内侧墙边 160 距离内时为 1"},
+   "cast": {"targeting": "location", "range": 400, "radius": 550, "width": 100, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[150, 200, 250]"}, "cooldown": "[105, 95, 85]"},
+   "events": [
+    {"when": "after", "t": "0.2 + 0.1", "do": [
+      {"type": "spawn", "entity": "arena", "at": "target_point", "count": 14, "radius": 550, "duration": 5.5},
+      {"type": "state", "op": "set", "name": "arena", "amount": 5.5},
+      {"type": "special", "desc": "竞技场墙阻挡敌人的移动和攻击（敌人不能进出，墙外的攻击打不进来）"}
+    ]},
+    {"when": "tick", "state": "arena", "every": 1, "if": "near_wall", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 170, 260]", "wall_distance": 160},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "to": "arena_center", "distance": null}
+    ]}
+   ],
+   "derived": {
+    "warrior_fade_min_dist": "中文：友方靠近时亡灵战士变透明的距离下限，只影响表现",
+    "warrior_fade_max_dist": "中文：友方靠近时亡灵战士变透明的距离上限，只影响表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫；资料没说能否驱散",
+    "施法 0.2 秒后再经过 0.1 秒成形，竞技场持续 5.5 秒，半径 550、墙宽 100，由 14 个亡灵战士组成",
+    "竞技场内侧墙边 160 距离内的敌方英雄每 1 秒被长矛刺一次，造成伤害并被推向竞技场中心；推开距离资料没有给出",
+    "只刺英雄，小兵不受长矛伤害"
+   ]
+  }
+ }
+}

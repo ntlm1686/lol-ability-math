@@ -1,0 +1,329 @@
+{
+ "hero": "nyx_assassin",
+ "state": {
+  "carapace": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 2,
+   "desc": "刺甲：反弹并抵消受到的伤害"
+  },
+  "metabolism": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "一段时间没受伤后的回复和加速"
+  },
+  "vendetta": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "复仇：隐身，下一次攻击附加大量伤害，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Impale",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "direction",
+    "range": 750,
+    "width": 140,
+    "length": 750,
+    "speed": 1600,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 100, 110, 120]"
+    },
+    "cooldown": "[17, 15, 13, 11]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[100, 160, 220, 280]"
+      },
+      {
+       "type": "move",
+       "kind": "knockup",
+       "who": "enemies_hit"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_hit",
+       "duration": "[1.25, 1.5, 1.75, 2]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "命中时间只算 0.3 秒施法时间，没算地刺 1600 速度的推进时间",
+    "资料没有给击飞的高度和时长，眩晕从被击飞时开始计算"
+   ]
+  },
+  "W": {
+   "name": "Mind Flare",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 105, 110, 115]"
+    },
+    "cooldown": "[11, 9.5, 8, 6.5]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[0.20, 0.25, 0.30, 0.35] * t_max_mana"
+      },
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "to": "target",
+       "amount": "[0.125, 0.15, 0.175, 0.20] * t_max_mana"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "伤害 = 目标最大魔法 × 20/25/30/35%，再烧掉目标最大魔法的 12.5/15/17.5/20%",
+    "数据标记为范围技能，但资料没有给范围，按单体处理"
+   ]
+  },
+  "E": {
+   "name": "Spiked Carapace",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "40"
+    },
+    "cooldown": "[20, 16, 12, 8]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "carapace"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "carapace",
+     "limit": "once_per_source",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "dmg"
+      },
+      {
+       "type": "damage",
+       "dtype": "dmg_type",
+       "to": "attacker",
+       "amount": "1.4 * dmg"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "attacker",
+       "duration": "[0.7, 1, 1.3, 1.6]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "持续 2 秒；每个伤害来源只反弹一次：抵消这次伤害（写成受伤后回复同样多的生命，效果等价），把 140% 伤害反弹给来源并眩晕它",
+    "反弹伤害的类型与受到的伤害相同，资料没有说明，dtype 写成 dmg_type",
+    "钻地状态（阿哈利姆神杖）下的效果属于升级内容，未建模；开启不会打破复仇的隐身"
+   ]
+  },
+  "P": {
+   "name": "Scarab Metabolism",
+   "kind": "passive",
+   "cast": {
+    "targeting": "auto"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "距离上次受到伤害已过 3 秒",
+     "t": 3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "metabolism"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "metabolism"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "metabolism",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "HP_regen",
+       "to": "self",
+       "amount": "0.0035 * HP"
+      },
+      {
+       "type": "buff",
+       "stat": "mana_regen",
+       "to": "self",
+       "amount": "0.0035 * max_mana"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.05"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "breaks_on_damage": "中文：受伤即中断（开关值 1），已体现在受伤时清除状态的事件里",
+    "multiplier": "中文：倍数 1，描述没有说明用途（可能用于升级或命石），不建模"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "每秒回复最大生命和最大魔法的 0.35%",
+    "移动速度加成 5 理解为百分比，资料没有写单位"
+   ]
+  },
+  "R": {
+   "name": "Vendetta",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[180, 240, 300]"
+    },
+    "cooldown": "[80, 70, 60]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "vendetta",
+       "duration": "[45, 50, 55]"
+      },
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self",
+       "duration": "[45, 50, 55]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.16, 0.18, 0.20]",
+       "duration": "[45, 50, 55]"
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "75",
+       "duration": "[45, 50, 55]"
+      },
+      {
+       "type": "buff",
+       "stat": "attack_animation_pct",
+       "to": "self",
+       "amount": "0.70",
+       "duration": "[45, 50, 55]"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "vendetta",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "[300, 400, 500]"
+      },
+      {
+       "type": "status",
+       "kind": "break",
+       "to": "target",
+       "duration": 4
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "vendetta"
+      }
+     ]
+    },
+    {
+     "when": "ability_cast",
+     "if": "vendetta",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "vendetta"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫；不能被驱散",
+    "移动速度加成 16/18/20 理解为百分比",
+    "破隐的那一次攻击多 75 攻击距离、攻击前摇快 70%，写成复仇期间的加成",
+    "破坏（禁用被动）不在控制类型里，写成 status break，持续 4 秒",
+    "资料没有说明，施放其他技能也会打破隐身（刺甲除外），这里写成施法结束复仇且不造成额外伤害"
+   ]
+  }
+ }
+}

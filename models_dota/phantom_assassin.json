@@ -1,0 +1,297 @@
+{
+ "hero": "phantom_assassin",
+ "state": {
+  "strike_buff": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 3,
+   "desc": "幻影突袭后对敌方攻击的攻速加成"
+  },
+  "blur": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 20,
+   "desc": "模糊：远离敌方英雄和防御塔时不可见"
+  },
+  "deadly_focus": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "致命专注：下一次攻击必定暴击，时长随技能等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Stifling Dagger",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[700, 850, 1000, 1150]",
+    "speed": 1200,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "30"
+    },
+    "cooldown": "6"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[65, 70, 75, 80] + (1 + [-0.75, -0.60, -0.45, -0.30]) * AD"
+      },
+      {
+       "type": "special",
+       "desc": "这次伤害视为攻击，触发物品和技能的攻击效果"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.50",
+       "duration": "[2.1, 2.4, 2.7, 3]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有给出是否穿透技能免疫；减速可被驱散",
+    "伤害 = 基础 65/70/75/80 + 攻击力 × 25/40/55/70%（attack_factor -75/-60/-45/-30 表示攻击力打折）；描述里的“65 + 25%”是 1 级数值",
+    "命中时间只算施法时间，没算飞行时间（速度 1200）"
+   ]
+  },
+  "W": {
+   "name": "Phantom Strike",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "target_is_enemy": "目标是敌方单位时为 1",
+    "target_is_creep": "攻击的是小兵时为 1"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[650, 750, 850, 950]",
+    "cast_time": 0.25,
+    "cost": {
+     "resource": "mana",
+     "amount": "[35, 40, 45, 50]"
+    },
+    "cooldown": "0.1",
+    "charges": {
+     "max": 2,
+     "recharge": "[21, 18, 15, 12]"
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "self",
+       "to": "target"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.25,
+     "if": "target_is_enemy",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "strike_buff",
+       "amount": 3
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[75, 100, 125, 150]",
+       "duration": 3
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "strike_buff and target_is_creep",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "lifesteal_pct_mult",
+       "to": "self",
+       "amount": "-0.40"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；攻速加成可被驱散",
+    "瞬移到友方或敌方单位身边；目标是敌方时，攻击它期间获得 75/100/125/150 攻击速度，持续 3 秒",
+    "2 次充能，每次充能恢复 21/18/15/12 秒；数据冷却 0.1 秒是两次使用之间的间隔",
+    "creep_lifesteal_penalty = 40 描述没有提到，理解为加成期间攻击小兵的吸血降低 40%"
+   ]
+  },
+  "E": {
+   "name": "Blur",
+   "kind": "active",
+   "inputs": {
+    "enemy_near": "600 范围内有敌方英雄或防御塔时为 1"
+   },
+   "cast": {
+    "targeting": "self",
+    "range": 600,
+    "radius": 600,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "40"
+    },
+    "cooldown": "45"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "blur",
+       "amount": 20
+      },
+      {
+       "type": "special",
+       "desc": "躲开（disjoint）所有飞向自己的投射物"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.12",
+       "duration": 20
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "blur and not enemy_near",
+     "do": [
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self",
+       "duration": 0.8,
+       "fade": 0.8
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "blur",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "blur",
+       "break_on_attack": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散；资料没有给出是否穿透技能免疫",
+    "持续 20 秒：移动速度 +12%（理解为百分比），离 600 范围内敌方英雄或防御塔够远时不可见；靠近后再离开要过 0.8 秒缓冲才重新隐身",
+    "break_on_attack = 1 理解为攻击会结束模糊，描述没有提到",
+    "数据里没有等级列表，不写 max_rank"
+   ]
+  },
+  "D": {
+   "name": "Immaterial",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "evasion",
+       "to": "self",
+       "amount": "[0.20, 0.30, 0.40, 0.50]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "数据有 4 个等级，资料没说怎么升级（游戏里随英雄等级提升，具体等级资料没有给出）",
+    "闪避和其他闪避来源递减叠加：总闪避 = 1 - Π(1 - 各来源)"
+   ]
+  },
+  "R": {
+   "name": "Coup de Grace",
+   "kind": "passive",
+   "max_rank": 3,
+   "events": [
+    {
+     "when": "attack_hit",
+     "chance": "0.17",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "deadly_focus",
+       "duration": "[6, 8, 10]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "窒息之刃命中",
+     "chance": "0.34",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "deadly_focus",
+       "duration": "[6, 8, 10]"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "deadly_focus",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "crit",
+       "to": "self",
+       "amount": "[2.00, 3.25, 4.50]",
+       "desc": "这次攻击必定暴击，暴击伤害 200/325/450%"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "deadly_focus"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "每次攻击有 17% 概率获得致命专注（窒息之刃 34%），持续 6/8/10 秒；带着专注攻击时消耗它并必定暴击",
+    "资料没说获得专注的那次攻击本身是否暴击；这里写成从下一次攻击开始"
+   ]
+  }
+ }
+}

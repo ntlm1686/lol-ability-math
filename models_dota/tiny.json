@@ -1,0 +1,108 @@
+{
+ "hero": "tiny",
+ "state": {
+  "avalanche": {"kind": "timer", "on": "self", "duration": 1.5, "desc": "山崩持续落石"},
+  "tree": {"kind": "stack", "on": "self", "duration": null, "desc": "抓着的树还能用的攻击次数，随技能等级变化"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Avalanche", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 600, "radius": "[325, 340, 355, 370]", "speed": 1500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[105, 120, 135, 150]"}, "cooldown": "[23, 20, 17, 14]"},
+   "events": [
+    {"when": "hit", "do": [{"type": "state", "op": "set", "name": "avalanche", "amount": "0.3 * 5"}]},
+    {"when": "tick", "state": "avalanche", "every": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[90, 180, 270, 360] / 5"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.3}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "AVALANCHE DAMAGE 90/180/270/360 理解为总伤害，在 1.5 秒内分 5 跳（每 0.3 秒一跳），每跳 1/5 并眩晕 0.3 秒",
+    "石块以 1500 速度飞到目标区域，飞行时间未计入；dota 数据里没有施法时间，cast_time 写 0"
+   ]
+  },
+  "W": {
+   "name": "Toss", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": "[800, 900, 1000, 1100]", "grab_radius": 300, "radius": 275, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "125"}, "cooldown": "[20, 17, 14, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "knockup", "who": "nearest_unit_in_grab_radius", "to": "target", "duration": 1.1}
+    ]},
+    {"when": "hit", "t": 1.1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[90, 180, 270, 360]"}
+    ]}
+   ],
+   "assumptions": [
+    "抓起小小身边 300 范围内最近的单位（友方或敌方），用 1.1 秒扔到目标单位或神符处，在落点 275 半径内造成伤害",
+    "被扔的敌方单位本身是否受伤资料没说，未单独建模",
+    "成长（R）会增加投掷伤害，写在 R 里",
+    "数据没有标注是否穿透技能免疫；dota 数据里没有施法时间，cast_time 写 0"
+   ]
+  },
+  "E": {
+   "name": "Tree Grab", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 275, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[40, 35, 30, 25]"}, "cooldown": "[16, 13, 10, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "tree", "amount": "[5, 6, 7, 8]"}
+    ]},
+    {"when": "always", "if": "tree", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "300"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[10, 20, 30, 40]"},
+      {"type": "buff", "stat": "building_damage_pct", "to": "self", "amount": "[0.30, 0.40, 0.50, 0.60]"}
+    ]},
+    {"when": "attack_hit", "if": "tree", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "width": 200, "range": 400, "amount": "[0.70, 0.80, 0.90, 1.00] * AD"},
+      {"type": "state", "op": "add", "name": "tree", "amount": "-1"}
+    ]},
+    {"when": "recast", "if": "tree", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD"},
+      {"type": "state", "op": "clear", "name": "tree"}
+    ]}
+   ],
+   "assumptions": [
+    "物理伤害；穿透技能免疫；不能被驱散",
+    "抓树后可用 5/6/7/8 次攻击；期间攻击力加 10/20/30/40（基础攻击力）、对建筑伤害加 30/40/50/60%",
+    "ATTACK RANGE 300 资料没说是加成还是总值，这里按加成写",
+    "溅射：攻击目标后方宽 200、长 400 的区域内敌人受到攻击伤害的 70/80/90/100%，写成 enemies_in_cone",
+    "可把树扔出去对远处单位造成一次攻击伤害；资料没有给扔树距离，未写距离",
+    "溅射对主目标是否重复计算资料没说"
+   ]
+  },
+  "P": {
+   "name": "Insurmountable", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "slow_resist", "to": "self", "amount": "0.15 * STR / 100"},
+      {"type": "buff", "stat": "status_resist", "to": "self", "amount": "0.10 * STR / 100"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "STRENGTH TO SLOW RESIST 15 / STRENGTH TO STATUS RESIST 10 理解为每点力量 0.15% 减速抗性、0.10% 状态抗性；资料没写换算方式",
+    "减速抗性也会减弱攻击速度降低的效果，未单独建模；slow_resist、status_resist 是自造的属性名"
+   ]
+  },
+  "R": {
+   "name": "Grow", "kind": "passive", "max_rank": 3,
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[5, 10, 15]"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[60, 120, 180]"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[10, 20, 30]"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "-35"}
+    ]},
+    {"when": "custom", "desc": "投掷（W）的单位落地", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 200, 350]"}
+    ]}
+   ],
+   "assumptions": [
+    "移动速度加成 10/20/30 按固定值处理；攻击速度降低 35 按固定攻击速度值处理，资料没写单位",
+    "投掷额外伤害 50/200/350 与投掷基础伤害同时在落点结算，写成单独的事件"
+   ]
+  }
+ }
+}

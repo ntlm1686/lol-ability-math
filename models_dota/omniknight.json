@@ -1,0 +1,99 @@
+{
+ "hero": "omniknight",
+ "state": {
+  "hammer_heal": {"kind": "buff", "on": "self", "duration": 4, "desc": "净化之锤的延时治疗"},
+  "degen_aura": {"kind": "flag", "on": "self", "duration": null, "desc": "衰退光环（学会后一直生效）"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Purification", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 700, "radius": 260, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[90, 105, 120, 135]"}, "cooldown": "[15, 14, 13, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "heal", "to": "ally", "amount": "[90, 160, 230, 300]"},
+      {"type": "damage", "dtype": "true", "to": "enemies_in_area", "amount": "[90, 160, 230, 300]", "radius": 260}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "治疗一个友方单位（可以是自己），并对该单位周围 260 范围内的敌人造成与治疗量相同的纯粹伤害"
+   ]
+  },
+  "W": {
+   "name": "Repel", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 700, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[90, 105, 120, 135]"}, "cooldown": "[40, 35, 30, 25]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "status", "kind": "debuff_immunity", "to": "ally", "duration": 5},
+      {"type": "buff", "stat": "MR", "to": "ally", "amount": "0.60", "duration": 5},
+      {"type": "buff", "stat": "hp_regen", "to": "ally", "amount": "[8, 12, 16, 20]", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "目标友方英雄获得减益免疫、60% 魔法抗性和每秒 8/12/16/20 生命回复，持续 5 秒",
+    "60% 魔抗与原有魔抗怎样叠加资料没有说明，写成加成"
+   ]
+  },
+  "E": {
+   "name": "Hammer of Purity", "kind": "passive", "max_rank": 4,
+   "cast": {"targeting": "auto", "range": 150, "cooldown": "[13, 10, 7, 4]", "attack_cooldown": -1},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "75"}
+    ]},
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[25, 45, 65, 85] + [30, 50, 70, 90] / 100 * (AD - bAD)"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.75", "duration": 0.2},
+      {"type": "state", "op": "set", "name": "hammer_heal"}
+    ]},
+    {"when": "tick", "state": "hammer_heal", "every": "4 / 4", "do": [
+      {"type": "heal", "to": "self", "amount": "0.40 * ([25, 45, 65, 85] + [30, 50, 70, 90] / 100 * (AD - bAD)) / 4"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫；减速可被驱散",
+    "自动施法的攻击修饰技能，按被动处理；冷却 13/10/7/4 秒，冷却好时下一次攻击触发；数据 attack_cooldown = -1 写在 cast 里，含义资料没有说明",
+    "攻击距离 +75 写成常驻加成，资料说的是带锤子的攻击才有，未区分",
+    "纯粹伤害：资料只说“基于基础攻击力的百分比”，数据有 DAMAGE 25/45/65/85 和 BONUS BASE DAMAGE 30/50/70/90；这里理解为 25/45/65/85 + 基础攻击力的 30/50/70/90%，基础攻击力 = AD - bAD",
+    "减速 75% 持续 0.2 秒",
+    "伤害的 40% 在 4 秒内分 4 次回复给全能骑士"
+   ]
+  },
+  "P": {
+   "name": "Degen Aura", "kind": "passive",
+   "cast": {"radius": 325},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "state", "op": "set", "name": "degen_aura"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.11", "duration": 1, "radius": 325}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "325 范围内的敌人移动速度降低 11%，离开后减速保留 1 秒"
+   ]
+  },
+  "R": {
+   "name": "Guardian Angel", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "radius": 700, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[125, 175, 225]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "status", "kind": "physical_immunity", "to": "allies_in_area", "duration": "[4, 4.75, 5.5]", "radius": 700},
+      {"type": "status", "kind": "physical_immunity", "to": "self", "duration": "[4, 4.75, 5.5]"}
+    ]}
+   ],
+   "derived": {
+    "model_scale": "中文：天使模型大小，只影响外观"
+   },
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "全能骑士周围 700 范围内的友方单位（含自己）免疫物理伤害 4/4.75/5.5 秒",
+    "资料没说范围是施放时判定还是持续跟随，这里按施放时判定"
+   ]
+  }
+ }
+}

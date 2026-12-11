@@ -15,7 +15,8 @@ import operator
 from pathlib import Path
 
 WHEN = {"always", "cast", "after", "recast", "hit", "attack_hit", "tick", "expire", "kill", "damage_dealt",
-        "ability_hit", "state_max", "damage_taken", "custom"}
+        "ability_hit", "state_max", "damage_taken", "custom",
+        "attacked", "ability_cast"}  # Dota models: the hero is attacked; the hero casts any of its abilities
 EFFECTS = {
     "damage": {"dtype", "to", "amount"}, "heal": {"to", "amount"}, "shield": {"to", "amount"},
     "cc": {"kind", "to", "duration"}, "move": {"kind", "who"}, "status": {"kind", "to"},
@@ -30,7 +31,9 @@ STATS = {"AD", "bAD", "AP", "HP", "bHP", "cur_hp", "missing_hp", "hp_pct", "armo
          "mana", "max_mana", "b_mana", "AS", "b_AS", "MS", "b_MS", "crit", "lethality", "ability_haste",
          "level", "rank", "armor_pen_pct",
          "t_max_hp", "t_cur_hp", "t_missing_hp", "t_hp_pct", "t_bHP", "t_armor", "t_MR", "t_AP", "t_AD", "t_MS",
-         "dmg", "dmg_type"}
+         "dmg", "dmg_type",
+         # Dota 2 models (models_dota/): attributes, the primary attribute's value, spell amplification, target mana
+         "STR", "AGI", "INT", "b_STR", "b_AGI", "b_INT", "primary", "spell_amp", "t_mana", "t_max_mana", "t_STR", "t_INT"}
 FUNCS = {"min", "max", "lerp_level", "by_level", "per_level", "floor"}
 OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
        ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge,
@@ -63,8 +66,9 @@ def names_and_numbers(expr):
             continue
         if isinstance(n, ast.Name):
             names.add(n.id)
-        elif isinstance(n, ast.List) and all(isinstance(e, ast.Constant) for e in n.elts):
-            lists.append([e.value for e in n.elts])
+        elif isinstance(n, ast.List) and n.elts and all(isinstance(e, ast.Constant) or (isinstance(e, ast.UnaryOp) and isinstance(e.op, ast.USub)
+                                                                    and isinstance(e.operand, ast.Constant)) for e in n.elts):
+            lists.append([e.value if isinstance(e, ast.Constant) else -e.operand.value for e in n.elts])
         elif isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
             nums.append(n.value)
     return names, lists, nums
@@ -293,7 +297,8 @@ class Sim:
         c = dict(self.s)
         c.update(rank=self.ranks.get(slot, 1), t_max_hp=self.t["max_hp"], t_cur_hp=self.t["hp"],
                  t_missing_hp=self.t["max_hp"] - self.t["hp"], t_hp_pct=self.t["hp"] / self.t["max_hp"],
-                 t_armor=self.t["armor"], t_MR=self.t["MR"])
+                 t_armor=self.t["armor"], t_MR=self.t["MR"],
+                 **{k: self.t[k] for k in ("t_mana", "t_max_mana", "t_STR", "t_INT") if k in self.t})
         c.update({k: 0 for k in self.m.get("state", {})})
         c.update({k: v["value"] for k, v in self.states.items()})
         c.update(self.inputs)
@@ -331,13 +336,14 @@ class Sim:
         for ef in ev["do"]:
             self.apply(slot, ef, extra)
 
-    def set_state(self, name, value):
+    def set_state(self, name, value, duration=None):
         d = self.m["state"][name]
         was = self.states.get(name)
         ver = (was["ver"] + 1) if was else 1
         self.states[name] = {"value": value, "ver": ver}
-        if self.num(d.get("duration")):
-            self.at(self.now + self.num(d["duration"]) + 1e-6, lambda: self.expire(name, ver))
+        dur = duration if duration else self.num(d.get("duration"))
+        if dur:
+            self.at(self.now + dur + 1e-6, lambda: self.expire(name, ver))
         if not was:
             for s, ab in self.m["abilities"].items():
                 for ev in ab.get("events", []):
@@ -390,8 +396,8 @@ class Sim:
         elif t == "state":
             n, op = ef["name"], ef["op"]
             amt = evaluate(ef["amount"], c) if "amount" in ef else 1
-            if op == "set":
-                self.set_state(n, amt)
+            if op == "set":  # an effect-level duration (one that changes with rank) overrides the declared one
+                self.set_state(n, amt, self.num(ef["duration"], slot, extra) if ef.get("duration") is not None else None)
             elif op == "add":
                 cur = self.states.get(n, {"value": 0})["value"]
                 self.set_state(n, min(cur + amt, self.m["state"][n].get("max", 1e9)))

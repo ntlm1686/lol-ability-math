@@ -1,0 +1,135 @@
+{
+ "hero": "muerta",
+ "state": {
+  "revenants": {"kind": "entity", "on": "self", "duration": null, "desc": "召唤的亡魂：在目标点周围旋转，时长随技能等级变化"},
+  "veil": {"kind": "buff", "on": "self", "duration": 8, "desc": "穿越帷幕：变身状态"},
+  "supernatural_stacks": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "超自然层数，每层加技能增强"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Dead Shot", "kind": "active", "max_rank": 4,
+   "inputs": {"cast_distance": "穆尔塔到目标（单位或树）的距离"},
+   "cast": {"targeting": "unit", "range": 1000, "radius": 150, "width": 115, "speed": 2000, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[100, 120, 140, 160]"}, "cooldown": "[16, 14, 12, 10]"},
+   "events": [
+    {"when": "hit", "t": "cast_distance / 2000", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 175, 250, 325]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "1.00", "duration": 1}
+    ]},
+    {"when": "custom", "desc": "子弹从目标反弹出去，沿途碰到敌人", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[100, 175, 250, 325]"},
+      {"type": "cc", "kind": "fear", "to": "enemies_hit", "duration": "[0.8, 0.95, 1.1, 1.25]"},
+      {"type": "spawn", "entity": "反弹子弹", "at": "target", "distance": "1.5 * cast_distance", "width_start": 115, "width_end": 115}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "资料没有说明，按数值名理解：对敌方单位或树射出子弹，速度 2000，命中目标造成伤害并 100% 减速 1 秒",
+    "资料没有说明，按数值名理解：子弹从目标反弹出去，反弹距离为施法距离的 1.5 倍，宽度始终 115；被反弹子弹打中的敌人受伤害并恐惧 0.8/0.95/1.1/1.25 秒",
+    "资料没有说明，反弹子弹的伤害按与主目标相同写",
+    "资料没有说明，RADIUS 150 按主子弹的碰撞半径理解，记在 radius",
+    "资料没有说明施法时间，写 0"
+   ]
+  },
+  "W": {
+   "name": "The Calling", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "radius": 340, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[135, 150, 165, 180]"}, "cooldown": "[30, 28, 26, 24]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "revenants", "at": "target_location", "count": 4, "orbit_radius": 340, "hit_radius": 120,
+       "speed_initial": 0.2, "speed_max": 1, "acceleration": 0.75, "rotation": -1},
+      {"type": "state", "op": "set", "name": "revenants", "amount": "[5, 6, 7, 8]"}
+    ]},
+    {"when": "custom", "desc": "旋转的亡魂碰到敌人", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[45, 90, 135, 180]"},
+      {"type": "cc", "kind": "silence", "to": "enemies_hit", "duration": "[1.5, 2, 2.5, 3]"}
+    ]},
+    {"when": "always", "if": "revenants", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.20", "duration": "[5, 6, 7, 8]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "资料没有说明，按数值名理解：在目标点召唤 4 个亡魂，绕着离中心 340 距离（DEAD ZONE DISTANCE）旋转 5/6/7/8 秒，碰撞半径 120",
+    "资料没有说明，旋转速度从 0.2 加速到 1，加速度 0.75，方向 -1（顺时针）；单位不明，只记录不计算",
+    "资料没有说明，亡魂碰到敌人造成伤害并沉默 1.5/2/2.5/3 秒，每个敌人只受一次",
+    "资料没有说明，亡魂的光环让范围内敌人减速 20%，写成持续整个召唤时间；光环实际范围不明",
+    "资料没有说明施法时间，写 0"
+   ]
+  },
+  "E": {
+   "name": "Gunslinger", "kind": "passive", "max_rank": 4,
+   "events": [
+    {"when": "attack_hit", "chance": "[0.20, 0.30, 0.40, 0.50]", "do": [
+      {"type": "special", "desc": "额外向附近另一个目标（攻击距离 +175 内）再打一次攻击"},
+      {"type": "damage", "dtype": "physical", "to": "second_target", "amount": "AD", "search_range_bonus": 175}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有说明，数据的行为是“无目标、立即施放”，但没有冷却和法力消耗；按游戏知识当作被动",
+    "资料没有说明，按数值名理解：每次攻击有 20/30/40/50% 几率多打一发，目标在攻击距离再加 175 范围内寻找（优先另一个单位）",
+    "资料没有说明，额外一发按普通攻击伤害写，是否触发攻击特效未建模"
+   ]
+  },
+  "D": {
+   "name": "Spectral Slug", "kind": "active",
+   "cast": {"targeting": "unit", "speed": 2500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "75"}, "charges": {"max": 2, "recharge": 12}},
+   "events": [
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "125"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": 250, "duration": 0.2},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.30", "duration": 2.25},
+      {"type": "buff", "stat": "spell_amp", "to": "target", "amount": "-0.20", "duration": 2.25}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "资料没有说明，按数值名理解：2 层充能，每层 12 秒恢复；射出速度 2500 的弹道",
+    "资料没有说明，命中后造成 125 伤害，把目标击退 250 距离（0.2 秒），减速 30% 持续 2.25 秒",
+    "资料没有说明，BONUS SPELL DAMAGE PCT -20 理解为目标造成的技能伤害降低 20%，持续 2.25 秒；也可能是别的含义",
+    "资料没有说明施法距离和施法时间，施法时间写 0"
+   ]
+  },
+  "R": {
+   "name": "Pierce the Veil", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "mana", "amount": "[150, 250, 350]"}, "cooldown": "[75, 60, 45]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": 0.35},
+      {"type": "state", "op": "set", "name": "veil"},
+      {"type": "buff", "stat": "bAD", "to": "self", "amount": "[0.70, 0.85, 1.00] * (AD - bAD)", "duration": 8}
+    ]},
+    {"when": "attack_hit", "if": "veil", "do": [
+      {"type": "special", "desc": "变身期间攻击造成魔法伤害而不是物理伤害"}
+    ]}
+   ],
+   "derived": {
+    "modelscale": "中文：变身后模型放大 30%，只影响外观，不建模"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "资料没有说明，按数值名和游戏知识理解：变身 8 秒，变身动作 0.35 秒内不能行动",
+    "资料没有说明，BASE DAMAGE PERCENT 70/85/100 理解为额外攻击力 = 基础攻击力 × 70/85/100%",
+    "资料没有说明，按游戏知识变身期间攻击改为魔法伤害、物理攻击打不到穆尔塔，后者未建模"
+   ]
+  },
+  "P": {
+   "name": "Supernatural", "kind": "passive",
+   "cast": {"radius": 925},
+   "events": [
+    {"when": "custom", "desc": "925 范围内获得一层（触发条件数据没有给出）", "do": [
+      {"type": "state", "op": "add", "name": "supernatural_stacks", "amount": "1"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "spell_amp", "to": "self", "amount": "1 / 100 * supernatural_stacks"}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有说明，按数值名理解：在 925 范围内收集层数，最多 5 层，每层加 1% 技能增强",
+    "资料没有说明，层数从什么事件获得、持续多久都未知，用 custom 事件表示"
+   ]
+  }
+ }
+}

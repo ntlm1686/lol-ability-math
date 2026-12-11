@@ -1,0 +1,120 @@
+{
+ "hero": "void_spirit",
+ "state": {
+  "remnant": {"kind": "entity", "on": "self", "duration": 17, "desc": "以太残影：站在目标点、朝一个方向守望的残影"},
+  "dissimilated": {"kind": "timer", "on": "self", "duration": 1.1, "desc": "异化：虚无之灵遁入以太，可选择从哪个传送门出现"},
+  "void_mark": {"kind": "mark", "on": "target", "duration": 1.25, "desc": "虚空印记：减速，到时引爆"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Aether Remnant", "kind": "active", "max_rank": 4,
+   "inputs": {"enemy_crosses": "敌人在残影存续期间穿过它的注视范围（1 是，0 否）"},
+   "cast": {"targeting": "vector", "range": 850, "radius": 300, "width": 90, "end_width": 90, "speed": 900,
+            "cost": {"resource": "mana", "amount": "[75, 80, 85, 90]"}, "cooldown": "[17, 15, 13, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "以太残影", "at": "target_location", "watch_distance": 450, "watch_radius": 130, "path_vision_radius": 200},
+      {"type": "state", "op": "set", "name": "remnant"}
+    ]},
+    {"when": "custom", "desc": "残影落地后开始守望，敌人穿过它的注视方向", "if": "remnant and enemy_crosses", "t": 0.4, "every": 0.1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "[90, 140, 190, 240]"},
+      {"type": "move", "kind": "pull", "who": "first_hit", "to": "remnant", "duration": "[1, 1.2, 1.4, 1.6]", "distance_pct": "[0.44, 0.50, 0.56, 0.62]"},
+      {"type": "cc", "kind": "charm", "to": "first_hit", "duration": "[1, 1.2, 1.4, 1.6]"},
+      {"type": "state", "op": "clear", "name": "remnant"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "残影以 900 速度飞到目标点，0.4 秒后开始守望，存在 17 秒；守望范围是朝指定方向 450 长、130 半径的区域，每 0.1 秒检测",
+    "被拉的单位在 1/1.2/1.4/1.6 秒内被拉向残影，走过距离的 44/50/56/62%（PULL DESTINATION 理解为百分比），期间无法控制自己，这里写成魅惑（charm）",
+    "资料只说残影拉住“一个单位”，按第一个穿过的敌人处理，之后残影消失",
+    "RADIUS = 300 资料没有说明用途，只记在 cast.radius；投射物宽度 90"
+   ]
+  },
+  "W": {
+   "name": "Dissimilate", "kind": "active", "max_rank": 4,
+   "inputs": {"exit_damage": "出现时对周围敌人造成的伤害；数据里没有这个数值，只能作为输入"},
+   "cast": {"targeting": "self", "radius": 275, "cast_time": 0.3, "cost": {"resource": "mana", "amount": "110"}, "cooldown": "[20, 17, 14, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "dissimilated"},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 1.1},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 1.1},
+      {"type": "spawn", "entity": "传送门（中间 1 个，外圈 6 个，间隔 60 度，距中心 520）", "at": "self", "portals_per_ring": 6, "angle": 60, "ring_distance": 520}
+    ]},
+    {"when": "expire", "state": "dissimilated", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "chosen_portal"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "exit_damage"}
+    ]}
+   ],
+   "derived": {
+    "destination_fx_radius": "中文：目标传送门特效半径 183，只是表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "描述说出现时伤害周围敌人，但数据没有伤害数值（可能随升级数据缺失），伤害写成输入 exit_damage",
+    "资料只说“遁入以太”，按游戏知识写成 1.1 秒期间无敌且不可被选中，结束时从选定的传送门出现并对 275 范围内敌人造成伤害"
+   ]
+  },
+  "E": {
+   "name": "Resonant Pulse", "kind": "active", "max_rank": 4,
+   "inputs": {"heroes_hit": "脉冲命中的敌方英雄数"},
+   "cast": {"targeting": "self_area", "radius": 500, "speed": 1200, "cost": {"resource": "mana", "amount": "[115, 120, 125, 130]"}, "cooldown": "18"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 110, 160, 210]"},
+      {"type": "shield", "to": "self", "amount": "[40, 60, 80, 100] + [50, 70, 90, 110] * heroes_hit", "duration": 10, "dtype": "physical"}
+    ]}
+   ],
+   "derived": {
+    "return_projectile_speed": "中文：命中英雄后能量飞回虚无之灵的速度 900，只影响护盾增加的先后，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；护盾可被驱散",
+    "脉冲以 1200 速度向外扩散到 500 半径，伤害写成施放时结算",
+    "护盾只吸收物理伤害，持续 10 秒；基础 40/60/80/100，每命中一个敌方英雄加 50/70/90/110"
+   ]
+  },
+  "P": {
+   "name": "Intrinsic Edge", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "0.15 * primary"},
+      {"type": "buff", "stat": "hp_regen", "to": "self", "amount": "0.30 * 0.1 * STR"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "0.30 * AGI"},
+      {"type": "buff", "stat": "mana_regen", "to": "self", "amount": "0.30 * 0.05 * INT"}
+    ]}
+   ],
+   "assumptions": [
+    "资料说每点属性多给 15% 攻击力，力量回血、敏捷攻速、智力回蓝各多 30%",
+    "全才英雄的攻击力来自 primary（三属性和 × 0.45），多 15% 写成额外 0.15 × primary",
+    "每点力量 0.1 回血、每点敏捷 1 攻速、每点智力 0.05 回蓝是游戏的基础换算，资料没有给出"
+   ]
+  },
+  "R": {
+   "name": "Astral Step", "kind": "active", "max_rank": 3,
+   "inputs": {"travel_distance": "实际穿行距离"},
+   "cast": {"targeting": "location", "range": "[800, 900, 1000]", "min_range": 200, "width": 170, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "90"}, "charges": {"max": 2, "recharge": "[25, 20, 15]"}},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "distance": "max(200, min(travel_distance, [800, 900, 1000]))"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "AD"},
+      {"type": "special", "desc": "对路径上每个敌人进行一次攻击，攻击特效的物品效能额外提高", "bonus_item_potency_pct": 25},
+      {"type": "state", "op": "set", "name": "void_mark"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.40, 0.60, 0.80]", "duration": 1.25}
+    ]},
+    {"when": "expire", "state": "void_mark", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[130, 230, 330]"}
+    ]}
+   ],
+   "assumptions": [
+    "虚空印记伤害为魔法伤害；穿透技能免疫",
+    "穿行距离最少 200、最多 800/900/1000，路径宽 170（RADIUS）",
+    "对路径上的敌人各进行一次攻击（物理伤害写成一次攻击力），攻击特效物品效能 +25%",
+    "最多 2 次充能，每 25/20/15 秒恢复一次；数据没有普通冷却",
+    "虚空印记减速 40/60/80% 持续 1.25 秒，然后引爆造成 130/230/330 魔法伤害"
+   ]
+  }
+ }
+}

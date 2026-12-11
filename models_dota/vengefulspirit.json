@@ -1,0 +1,106 @@
+{
+ "hero": "vengefulspirit",
+ "state": {
+  "terrified": {"kind": "mark", "on": "target", "duration": 8, "desc": "恐怖波动：降低攻击力和护甲"},
+  "retribution": {"kind": "mark", "on": "target", "duration": null, "desc": "复仇：杀死复仇之魂的敌方英雄，直到其下次死亡前受到她额外 20% 伤害"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Magic Missile", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 650, "speed": 1350, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[90, 95, 100, 105]"}, "cooldown": "[14, 13, 12, 11]"},
+   "events": [
+    {"when": "hit", "t": "0.3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 180, 260, 340]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[1.2, 1.4, 1.6, 1.8]"}
+    ]}
+   ],
+   "derived": {
+    "bounce_range_pct": "中文：资料描述没有提到弹跳，按数值名是弹跳距离占施法距离的 75%，弹跳本身应来自升级，基础技能不弹跳，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "命中时间没算 1350 速度的飞行时间"
+   ]
+  },
+  "W": {
+   "name": "Wave of Terror", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 1400, "width": 325, "speed": 2000, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "[16, 14, 12, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 80, 100, 120]"},
+      {"type": "state", "op": "set", "name": "terrified"},
+      {"type": "buff", "stat": "armor", "to": "enemies_hit", "amount": "-[3, 4, 5, 6]", "duration": 8},
+      {"type": "buff", "stat": "AD_pct", "to": "enemies_hit", "amount": "-[10, 15, 20, 25] / 100", "duration": 8},
+      {"type": "vision", "duration": 4, "radius": 350}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "波动宽 325、速度 2000、射程 1400，命中时间没算飞行时间",
+    "降低总攻击力 10/15/20/25%（资料说 total attack damage，按百分比理解）和护甲 3/4/5/6，持续 8 秒",
+    "沿路径提供 350 范围视野 4 秒"
+   ]
+  },
+  "E": {
+   "name": "Vengeance Aura", "kind": "passive", "max_rank": 4,
+   "cast": {"targeting": "auto", "range": 1200, "radius": 1200},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "base_AD_pct", "to": "allied heroes in area", "amount": "[10, 15, 20, 25] / 100"},
+      {"type": "buff", "stat": "base_AD_pct", "to": "self", "amount": "[10, 15, 20, 25] / 100 * (1 + 25 / 100)"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "1200 范围内的友方英雄基础攻击力提高 10/15/20/25%（资料说 BASE DAMAGE BONUS，按百分比理解）",
+    "复仇之魂自己的加成多 25%，理解为乘以 1.25"
+   ]
+  },
+  "D": {
+   "name": "Retribution", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "复仇之魂被敌方英雄击杀", "do": [
+      {"type": "state", "op": "set", "name": "retribution"}
+    ]},
+    {"when": "damage_dealt", "if": "retribution", "do": [
+      {"type": "buff", "stat": "damage_amp", "to": "self", "amount": "0.20"}
+    ]},
+    {"when": "custom", "desc": "被标记的敌方英雄死亡", "do": [
+      {"type": "state", "op": "clear", "name": "retribution"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "复仇之魂同时算作近战和远程攻击者以获得两类加成（例如物品效果），未建模",
+    "被敌方英雄击杀后，对凶手造成的伤害提高 20%，直到凶手下次死亡；同一时间只存在一个这样的减益"
+   ]
+  },
+  "R": {
+   "name": "Nether Swap", "kind": "active", "max_rank": 3,
+   "inputs": {"is_enemy": "目标是敌方英雄时为 1，友方为 0"},
+   "cast": {"targeting": "unit", "range": "[850, 975, 1100]", "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[100, 150, 200]"}, "cooldown": "[46, 38, 30]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "move", "kind": "swap", "who": "self", "to": "target"}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "is_enemy", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[150, 300, 450]"},
+      {"type": "shield", "to": "self", "amount": "[150, 300, 450]", "duration": 10}
+    ]},
+    {"when": "hit", "t": 0.4, "if": "not is_enemy", "do": [
+      {"type": "shield", "to": "self", "amount": "[150, 300, 450]", "duration": 10},
+      {"type": "shield", "to": "ally", "amount": "[150, 300, 450]", "duration": 10}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "与目标英雄（敌我皆可）瞬间交换位置，并打断目标的持续施法",
+    "敌方目标受到 150/300/450 伤害；复仇之魂和被交换的友方获得等于该伤害的护盾，持续 10 秒",
+    "资料没有说清交换友方时护盾的数值（友方没有受到伤害），这里按 DAMAGE/SHIELD 同一数值给护盾"
+   ]
+  }
+ }
+}

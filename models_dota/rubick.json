@@ -1,0 +1,308 @@
+{
+ "hero": "rubick",
+ "state": {
+  "lifted": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被隔空取物举起的目标，时长随等级变化"
+  },
+  "fade_bolt": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 9,
+   "desc": "弱化能流：降低攻击和技能伤害"
+  },
+  "stolen_spell": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "偷到的技能，持续时间随等级变化或死亡时失去"
+  },
+  "curiosity": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "好奇层数：每级 1 层，看到敌方英雄施法临时 +2，击杀永久 +1"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Telekinesis",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[550, 575, 600, 625]",
+    "radius": "[300, 325, 350, 375]",
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "110"
+    },
+    "cooldown": "[22, 19, 16, 13]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "lifted",
+       "duration": "[0.95, 1.2, 1.45, 1.7]"
+      },
+      {
+       "type": "cc",
+       "kind": "airborne",
+       "to": "target",
+       "duration": "[0.95, 1.2, 1.45, 1.7]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "lifted",
+     "do": [
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "target",
+       "to": "chosen_location",
+       "distance": 375,
+       "duration": 0.3
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": "0.1 + [0.95, 1.2, 1.45, 1.7] + 0.3",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "[0.9, 1.1, 1.3, 1.5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "目标被举起 0.95/1.2/1.45/1.7 秒，然后在 0.3 秒内落向拉比克选定的位置（最远 375）",
+    "落地时眩晕落点 300/325/350/375 范围内的敌人（包括目标本身）"
+   ]
+  },
+  "W": {
+   "name": "Fade Bolt",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "jump": "第几次跳跃（最初目标为 0）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "radius": 440,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[110, 125, 140, 155]"
+    },
+    "cooldown": "[16, 14, 12, 10]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.1 + 0.25 * jump",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[85, 165, 245, 325] * max(0, 1 - 0.06 * jump)"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "fade_bolt"
+      },
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "enemies_hit",
+       "amount": "[-6, -12, -18, -24]",
+       "duration": 9
+      },
+      {
+       "type": "buff",
+       "stat": "damage_out_pct",
+       "to": "enemies_hit",
+       "amount": "[-0.06, -0.12, -0.18, -0.24]",
+       "duration": 9
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "能流在 440 范围内的敌人之间跳跃，每跳间隔 0.25 秒，每跳伤害降低 6%（按原始伤害相减计算是假设）",
+    "资料说降低攻击和技能伤害，数据只给一组 6/12/18/24；这里攻击力降低写成固定值、技能伤害写成百分比，是两种不同理解并列，资料没有说明单位"
+   ]
+  },
+  "E": {
+   "name": "Arcane Supremacy",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "cast_range",
+       "to": "self",
+       "amount": "[50, 100, 150, 200]"
+      },
+      {
+       "type": "buff",
+       "stat": "spell_amp",
+       "to": "self",
+       "amount": "[0.09, 0.13, 0.17, 0.21]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "施法距离 +50/100/150/200，技能增强 +9/13/17/21%"
+   ]
+  },
+  "R": {
+   "name": "Spell Steal",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 1000,
+    "speed": 1500,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "25"
+    },
+    "cooldown": "[16, 10, 4]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "stolen_spell",
+       "duration": "[180, 240, 300]"
+      },
+      {
+       "type": "special",
+       "desc": "学会目标英雄最后施放的技能，可以当作自己的技能使用"
+      },
+      {
+       "type": "cooldown",
+       "op": "reduce_pct",
+       "ability": "stolen",
+       "amount": "[0.10, 0.20, 0.30]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "拉比克死亡",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "stolen_spell"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "curiosity_steal_factor": "中文：数值 1，描述没有说明，可能是偷取技能时好奇层数的计入倍数，不建模"
+   },
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "偷到的技能保留 180/240/300 秒或直到拉比克死亡；拉比克死亡用 custom 触发表示",
+    "偷到的技能冷却缩短 10/20/30%",
+    "投射物速度 1500，命中时间只算施法时间"
+   ]
+  },
+  "P": {
+   "name": "Curiosity",
+   "kind": "passive",
+   "inputs": {
+    "secs_since_damaged": "拉比克最后一次伤害该敌方英雄到它死亡之间的秒数"
+   },
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "1 * (1 * level + curiosity)"
+      },
+      {
+       "type": "buff",
+       "stat": "buff_duration_pct",
+       "to": "self",
+       "amount": "0.003 * (1 * level + curiosity)"
+      },
+      {
+       "type": "buff",
+       "stat": "aoe_bonus",
+       "to": "self",
+       "amount": "2 * (1 * level + curiosity)"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "1200 范围内看到敌方英雄施放技能",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "curiosity",
+       "to": "self",
+       "amount": "2",
+       "duration": 20
+      }
+     ]
+    },
+    {
+     "when": "kill",
+     "if": "secs_since_damaged <= 3",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "curiosity",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "每级 1 层好奇；每层加 1 基础攻击力、0.3% 增益/减益持续时间、2 点范围加成",
+    "临时好奇（看到敌方英雄施法 +2，持续 20 秒）写成 curiosity 增益，常驻层数写成状态 curiosity",
+    "敌方英雄死亡时拉比克身上有来自它的好奇、且 3 秒内伤害过它，永久 +1 层；用输入 secs_since_damaged 表示，是否带着来自它的好奇未单独判断",
+    "aoe_bonus、buff_duration_pct 是属性名，aoe_bonus 为自造"
+   ]
+  }
+ }
+}

@@ -1,0 +1,139 @@
+{
+ "hero": "gyrocopter",
+ "state": {
+  "barrage": {"kind": "buff", "on": "self", "duration": 3, "desc": "火箭弹幕发射中"},
+  "missile": {"kind": "entity", "on": "target", "duration": null, "desc": "追踪导弹：起飞前准备，然后加速追向目标"},
+  "flak": {"kind": "stack", "on": "self", "duration": 12, "desc": "高射火炮剩余的溅射攻击次数，最多 4/5/6/7 次"},
+  "afterburner": {"kind": "stack", "on": "self", "duration": 4.9, "desc": "加力燃烧：每次伤害敌人叠一层移动速度，各层独立计时"},
+  "side_gunner": {"kind": "entity", "on": "self", "duration": null, "desc": "侧翼机枪手：自动开火的副炮"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Rocket Barrage", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 400, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "75"}, "cooldown": "[7, 6.5, 6, 5.5]"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "barrage", "amount": 3}]},
+    {"when": "tick", "state": "barrage", "every": 0.1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[8, 14, 20, 26]", "rockets_per_second": 10, "pick": "random_one"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "3 秒内每 0.1 秒（每秒 10 枚）向 400 半径内随机一个敌方单位发射一枚火箭；单目标时 3 秒共 30 枚全打在它身上",
+    "瞬发，施法时间写 0"
+   ]
+  },
+  "W": {
+   "name": "Homing Missile", "kind": "active", "max_rank": 4,
+   "inputs": {"flight_time": "导弹起飞后飞到目标所需的时间（秒），取决于距离和加速", "flight_distance": "导弹已飞行的距离"},
+   "cast": {"targeting": "unit", "range": 1050, "speed": 500, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "120"}, "cooldown": "[26, 21, 16, 11]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "missile", "at": "self", "hits_to_kill": 3},
+      {"type": "state", "op": "set", "name": "missile"},
+      {"type": "vision", "duration": 4, "to": "target_team", "desc": "敌方获得导弹视野"}
+    ]},
+    {"when": "after", "t": 2.5, "do": [
+      {"type": "move", "kind": "dash", "who": "missile", "to": "target", "speed": "500 + 15 * flight_time"}
+    ]},
+    {"when": "hit", "t": "2.5 + flight_time", "if": "missile", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[90, 180, 270, 360]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[1.3, 1.7, 2.1, 2.5]"},
+      {"type": "state", "op": "clear", "name": "missile"}
+    ]},
+    {"when": "custom", "desc": "导弹被敌人攻击 3 次，或飞行距离超过上限", "if": "flight_distance > 1500", "do": [
+      {"type": "state", "op": "clear", "name": "missile"}
+    ]}
+   ],
+   "derived": {
+    "attack_speed_bonus_pct": "中文：数据里的 400% 攻击速度加成，描述没有提到，用途不明（可能是攻击导弹的单位或导弹本身的属性），不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；眩晕只有强驱散才能驱散",
+    "导弹先在旋翼机身边准备 2.5 秒，然后以 500 速度起飞并每秒加速 15（acceleration 理解为每秒加速），命中造成伤害并眩晕",
+    "敌方单位攻击导弹 3 次可摧毁它；max_distance = 1500 理解为导弹最大飞行距离，资料没有说明",
+    "enemy_vision_time = 4 理解为敌方获得导弹 4 秒视野，资料没有说明",
+    "施法时间资料没有给出，写 0"
+   ]
+  },
+  "E": {
+   "name": "Flak Cannon", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "radius": 1050, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80]"}, "cooldown": "24"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "flak", "amount": "[4, 5, 6, 7]", "duration": 12}]},
+    {"when": "attack_hit", "if": "flak > 0", "do": [
+      {"type": "damage", "dtype": "physical", "to": "other_enemies_in_area", "amount": "AD", "radius": 1050, "projectile_speed": 800},
+      {"type": "special", "desc": "额外攻击以 50% 效果触发攻击特效，不触发吸血和暴击", "item_potency": 0.50},
+      {"type": "state", "op": "add", "name": "flak", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "12 秒内或 4/5/6/7 次攻击用完前，每次攻击同时打到 1050 半径内所有其他敌方单位（额外攻击投射物速度 800）",
+    "额外攻击的伤害按旋翼机攻击力计算，未计护甲"
+   ]
+  },
+  "P": {
+   "name": "Afterburner", "kind": "passive",
+   "inputs": {"target_is_hero": "被伤害的是英雄时为 1，小兵为 0"},
+   "events": [
+    {"when": "damage_dealt", "do": [
+      {"type": "state", "op": "add", "name": "afterburner", "amount": "1", "duration": 4.9},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "1 * target_is_hero + 0.5 * (1 - target_is_hero)", "duration": 4.9}
+    ]}
+   ],
+   "assumptions": [
+    "攻击或技能每伤害一个敌人，移动速度增加（英雄 1、小兵 0.5），持续 4.9 秒，各次独立叠加",
+    "移动速度单位资料没有说明，这里按固定值；同一次攻击/技能对多个目标是否分别叠加资料没有说明，这里按每个目标叠加"
+   ]
+  },
+  "D": {
+   "name": "Side Gunner", "kind": "passive",
+   "inputs": {"enemy_nearby": "附近有可攻击的敌人时为 1"},
+   "events": [
+    {"when": "always", "do": [{"type": "spawn", "entity": "side_gunner", "at": "self"}]},
+    {"when": "tick", "state": "side_gunner", "every": 1.3, "if": "enemy_nearby", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD", "item_potency": 0.75, "double_target": 1}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "资料没有说明，按名字和游戏知识理解为旋翼机有一个副炮手，每 1.3 秒自动攻击附近一个敌人（sidegunner_fire_rate = 1.3 理解为攻击间隔）",
+    "资料没有说明，副炮手的攻击按旋翼机攻击力造成物理伤害，攻击特效以 75% 效果触发（attack_effectiveness = 75）",
+    "资料没有说明，double_target = 1 的含义不明，可能表示副炮手可以和旋翼机打同一个目标，只记在伤害效果上",
+    "资料没有说明副炮手的攻击距离"
+   ]
+  },
+  "R": {
+   "name": "Call Down", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 1000, "radius": 425, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[150, 200, 250]"}, "cooldown": "[75, 65, 55]"},
+   "events": [
+    {"when": "after", "t": "0.3 + 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[200, 350, 500]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.60", "duration": 4}
+    ]},
+    {"when": "after", "t": "0.3 + 2 * 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_next_area", "amount": "[200, 350, 500]", "offset": 500},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_next_area", "strength": "0.60", "duration": 4}
+    ]},
+    {"when": "after", "t": "0.3 + 3 * 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_next_area", "amount": "[200, 350, 500]", "offset": "2 * 500"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_next_area", "strength": "0.60", "duration": 4}
+    ]},
+    {"when": "custom", "desc": "导弹打击期间额外的追踪导弹命中", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "50"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "共 3 次打击（total_strikes = 3），每次间隔 1 秒，每次落点距上一次 500；第一次打击在施法后 1 秒（资料没有说第一次的延迟，这里按间隔 1 秒估算）",
+    "第二、三次落点方向资料没说，同一个目标通常只会被其中一次或两次打中，这里第二三次写成“下一处区域”的敌人",
+    "tracking_missile_damage = 50 描述没有提到，理解为额外一枚追踪导弹造成 50 魔法伤害，触发条件资料没有说明"
+   ]
+  }
+ }
+}

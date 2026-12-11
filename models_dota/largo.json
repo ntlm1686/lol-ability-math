@@ -1,0 +1,407 @@
+{
+ "hero": "largo",
+ "state": {
+  "frogs": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "蛙群：在目标区域每秒踩地一次，次数随等级变化"
+  },
+  "croak": {
+   "kind": "buff",
+   "on": "target",
+   "duration": null,
+   "desc": "天才蛙鸣：友方英雄的增益，时长随等级变化"
+  },
+  "rhapsody": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "两栖狂想曲进行中"
+  },
+  "groovin": {
+   "kind": "stack",
+   "on": "self",
+   "duration": null,
+   "desc": "律动层数，上限随等级变化"
+  },
+  "groovin_linger": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 5,
+   "desc": "曲子结束后律动层数保留的时间"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Catchy Lick",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "is_ally": "目标是友方时为 1，敌方时为 0"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 700,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 85, 90, 95]"
+    },
+    "cooldown": "[15, 12, 9, 6]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "if": "not is_ally",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[85, 170, 255, 340]"
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "target",
+       "to": "self",
+       "distance": "[235, 265, 295, 325]",
+       "duration": 0.3
+      },
+      {
+       "type": "status",
+       "kind": "basic_dispel",
+       "to": "target"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.2,
+     "if": "is_ally",
+     "do": [
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "ally",
+       "to": "self",
+       "distance": 375,
+       "duration": 0.3
+      },
+      {
+       "type": "status",
+       "kind": "basic_dispel",
+       "to": "ally"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "舔舐击杀了目标，或从目标身上驱散掉了效果",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "HP_regen",
+       "to": "self",
+       "amount": "[2.5, 5, 7.5, 10]",
+       "duration": 8
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "对敌方：造成伤害、拉回 235/265/295/325 并基础驱散（去掉敌人身上的增益）；对友方：拉回 375 并基础驱散（去掉友方身上的减益），不造成伤害",
+    "拉动用时 0.3 秒；资料说“拉回”，理解为朝拉戈方向拉"
+   ]
+  },
+  "W": {
+   "name": "Frogstomp",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 800,
+    "radius": 350,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[85, 95, 105, 115]"
+    },
+    "cooldown": "[20, 18, 16, 14]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.2 + 0.5",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "froglings",
+       "at": "target_point"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "frogs",
+       "amount": "[4, 5, 6, 7] * 1"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "frogs",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[36, 48, 60, 72]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 0.1
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.12, 0.18, 0.24, 0.30]",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "施法 0.2 秒后青蛙落地前还有 0.5 秒延迟；之后每 1 秒踩地一次，共 4/5/6/7 次",
+    "范围内敌人一直被减速，写成每次踩地刷新 1 秒"
+   ]
+  },
+  "E": {
+   "name": "Croak of Genius",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "ally_is_largo": "目标是拉戈自己时为 1",
+    "dist": "目标与拉戈的距离"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "40"
+    },
+    "cooldown": "25"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "croak",
+       "duration": "[15, 20, 25, 30]"
+      },
+      {
+       "type": "buff",
+       "stat": "mana_cost_pct",
+       "to": "ally",
+       "amount": "-0.15",
+       "duration": "[15, 20, 25, 30]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "受增益的英雄造成伤害（变量 dmg）",
+     "if": "croak",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[0.25, 0.30, 0.35, 0.40] * dmg",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "受增益的英雄花费魔法",
+     "if": "croak and not ally_is_largo",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "croak",
+       "amount": "-0.5"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "受增益的英雄离拉戈太远",
+     "if": "croak and dist > 2000",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "croak"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "high_damage_speech_threshold": "中文：回响伤害高于 70 时拉戈说一句台词，只影响语音，不建模"
+   },
+   "assumptions": [
+    "资料没有说明是否穿透技能免疫；可被驱散",
+    "受增益英雄的物品和技能魔法消耗降低 15%（理解为百分比）",
+    "受增益英雄造成的伤害有 25/30/35/40% 在之后 5 秒内再结算一次；回响的伤害类型资料没有说明，按魔法处理",
+    "受增益英雄每花一次魔法，剩余时间减 0.5 秒；拉戈自己不减",
+    "距离超过 2000 时增益消失（MAX DISTANCE），描述没有提到，按数据理解"
+   ]
+  },
+  "P": {
+   "name": "Encore",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "buff_duration_pct",
+       "to": "allies_in_area",
+       "amount": "0.15"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "拉戈给自己和队友施加的增益持续时间增加 15%（BONUS DURATION 15 理解为百分比）",
+    "模型里其他技能的增益时长没有乘上这个加成"
+   ]
+  },
+  "R": {
+   "name": "Amphibian Rhapsody",
+   "kind": "toggle",
+   "max_rank": 3,
+   "inputs": {
+    "on_beat": "这次弹奏落在节拍上时为 1，否则为 0"
+   },
+   "cast": {
+    "targeting": "self",
+    "radius": 800,
+    "cast_time": 0,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "cooldown": "1.5"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "rhapsody"
+      },
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "self",
+       "duration": null
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "rhapsody"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "groovin_linger",
+       "amount": "5"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "每 1 秒一拍；拉戈弹奏一首曲子，节拍点前后 0.4 秒内算踩准",
+     "every": 1,
+     "grace": 0.4,
+     "if": "rhapsody and on_beat and groovin < [4, 5, 6]",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "groovin",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "错过一拍",
+     "every": 1,
+     "if": "rhapsody and not on_beat and groovin > 0",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "groovin",
+       "amount": "-1"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "groovin_linger",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "groovin"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "self",
+       "amount": "[2, 3, 4] * groovin"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明是否穿透技能免疫",
+    "开启后拉戈被缴械，技能栏换成 3 首曲子；三首曲子的效果不在数据里，未建模（RADIUS 800 理解为曲子的作用范围）",
+    "每层律动加护甲 2/3/4，并降低每首曲子的魔法消耗，资料没有给降低的数值，未建模",
+    "律动最多 4/5/6 层；曲子结束后层数保留 5 秒",
+    "冷却 1.5 秒、没有魔法消耗，按数据"
+   ]
+  }
+ }
+}

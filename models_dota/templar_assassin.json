@@ -1,0 +1,390 @@
+{
+ "hero": "templar_assassin",
+ "state": {
+  "refraction_shield": {
+   "kind": "stack",
+   "on": "self",
+   "duration": 17,
+   "desc": "折光的屏障次数"
+  },
+  "refraction_damage": {
+   "kind": "stack",
+   "on": "self",
+   "duration": 17,
+   "desc": "折光的伤害加成次数"
+  },
+  "meld": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "隐匿中（不移动时隐身）"
+  },
+  "psionic_trap": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "灵能陷阱，最多 5/8/11 个"
+  },
+  "trap_sprung": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 5,
+   "desc": "被触发的陷阱减速区域里的敌人"
+  },
+  "meditating": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "冥想中：不动且没受伤害"
+  },
+  "meditation_ramp": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 1.85,
+   "desc": "冥想开始到回复达到最大所需的时间"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Refraction",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "95"
+    },
+    "cooldown": "14"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "refraction_shield",
+       "amount": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "refraction_damage",
+       "amount": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "30",
+       "duration": 17
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "refraction_shield",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "dmg if dmg > 30 else 0"
+      },
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "30",
+       "duration": 17
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "refraction_shield",
+       "amount": "-1"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "refraction_damage",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[15, 30, 45, 60]"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "refraction_damage",
+       "amount": "-1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "折光持续 17 秒；屏障和伤害加成各有 3/4/5/6 次，分开计算",
+    "每层屏障吸收 30 伤害，被打破后用掉一次并生成新屏障；一次伤害超过剩余屏障时整次伤害都被吸收，写成受伤后回复超出部分（只在伤害大于 30 时准确）",
+    "伤害加成 15/30/45/60 写成每次攻击命中时追加的物理伤害"
+   ]
+  },
+  "W": {
+   "name": "Meld",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[35, 40, 45, 50]"
+    },
+    "cooldown": "[11, 9, 7, 5]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "meld"
+      },
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self",
+       "duration": null
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "meld",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[50, 100, 150, 200]"
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "target",
+       "amount": "[-2, -4, -6, -8]",
+       "duration": 6
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "psi_blade_enemies",
+       "amount": "[50, 100, 150, 200]"
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "psi_blade_enemies",
+       "amount": "[-2, -4, -6, -8]",
+       "duration": 6
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "meld"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "不移动时一直隐身；移动或攻击时结束，移动结束未建模",
+    "从隐匿中发出的攻击造成 50/100/150/200 额外伤害并降低护甲 2/4/6/8 持续 6 秒；资料没说额外伤害类型，按技能伤害类型写成物理",
+    "效果也作用在灵能之刃溅射到的敌人身上"
+   ]
+  },
+  "E": {
+   "name": "Psi Blades",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "[50, 100, 150, 200]"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "psi_blade_enemies",
+       "amount": "AD * [0.70, 0.80, 0.90, 1.00]",
+       "length": "[400, 500, 600, 700]",
+       "width": 90,
+       "meld_strike_spills": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "攻击命中后，在目标身后 400/500/600/700 长、90 宽的线上溅射，对敌方单位造成纯粹伤害",
+    "溅射伤害是攻击伤害的 70/80/90/100%；描述说每多命中一个单位溅射伤害再降低一个百分比，但数据没有给出这个百分比，未建模",
+    "隐匿的攻击也会溅射（meld_strike_spills）"
+   ]
+  },
+  "R": {
+   "name": "Psionic Trap",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "charge_secs": "陷阱放置后到被触发的秒数"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": "[1600, 1800, 2000]",
+    "radius": 400,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "15"
+    },
+    "cooldown": "[11, 8, 5]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "psionic_trap",
+       "at": "location",
+       "max": "[5, 8, 11]",
+       "hp": 2,
+       "fade_time": 2
+      },
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "psionic_trap",
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "trap_sprung"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "min(0.20 + (0.50 - 0.20) * charge_secs / 3.5, 0.50)",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": 3.5,
+     "if": "trap_sprung",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[200, 300, 400]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "trap_sprung",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "special",
+       "desc": "每 0.5 秒刷新减速；数据另有 EXTRA DAMAGE 400，资料没说明何时造成"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "extra_damage": "中文：数值 400，与 DAMAGE 200/300/400 的最高级相同，描述没有说明它何时造成，不单独建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "最多同时存在 5/8/11 个陷阱；陷阱生命 2，放置后 2 秒内渐隐（trap_fade_time）",
+    "触发后 400 范围内敌人减速，起始 20%，3.5 秒内蓄满到 50%（按放置后经过时间线性增长是假设），减速区域持续 5 秒",
+    "触发后 3.5 秒造成 200/300/400 魔法伤害（描述说 3.5 秒后造成伤害）",
+    "陷阱触发是重新施放（recast），游戏里是子技能按钮"
+   ]
+  },
+  "D": {
+   "name": "Inner Peace",
+   "kind": "passive",
+   "inputs": {
+    "meditate_secs": "已冥想的秒数"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "不移动且没受伤害满 0.2 秒",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "meditating",
+       "duration": "0.2"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "meditation_ramp",
+       "amount": "1.85"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "meditating",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "hp_regen",
+       "to": "self",
+       "amount": "2.7 * min(meditate_secs / 1.85, 1)"
+      },
+      {
+       "type": "buff",
+       "stat": "mana_regen",
+       "to": "self",
+       "amount": "2.2 * min(meditate_secs / 1.85, 1)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "静止且 0.2 秒没受伤害后开始冥想，冥想 1.85 秒达到最大回复：生命回复 2.7、魔法回复 2.2；中间按线性增长是假设",
+    "移动或受到伤害时冥想结束，未单独建模"
+   ]
+  }
+ }
+}

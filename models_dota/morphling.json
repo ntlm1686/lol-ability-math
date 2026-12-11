@@ -1,0 +1,121 @@
+{
+ "hero": "morphling",
+ "state": {
+  "shift_agi": {"kind": "flag", "on": "self", "duration": null, "desc": "属性变换：力量转敏捷（开关）"},
+  "shift_str": {"kind": "flag", "on": "self", "duration": null, "desc": "属性变换：敏捷转力量（开关）"},
+  "shifted_points": {"kind": "accumulator", "on": "self", "duration": null, "desc": "从力量转到敏捷的累计点数（负数表示转到了力量）"},
+  "morphed": {"kind": "buff", "on": "self", "duration": 24, "desc": "变体中：可以在本体和目标形态之间切换"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Waveform", "kind": "active", "max_rank": 4,
+   "inputs": {"dist": "冲刺距离（不超过施法距离）", "wave_damage": "波浪形态的伤害；资料里没有伤害数值"},
+   "cast": {"targeting": "location", "range": "[700, 775, 850, 925]", "width": 200, "speed": 1250, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "115"}, "cooldown": "[21, 18, 15, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": "dist", "speed": 1250},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": "dist / 1250"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "wave_damage"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "化成水向前冲刺，路径宽 200，速度 1250，冲刺期间无敌",
+    "数据的伤害类型是魔法，但没有给出伤害数值，用输入 wave_damage 表示"
+   ]
+  },
+  "W": {
+   "name": "Adaptive Strike", "kind": "active", "max_rank": 4,
+   "inputs": {"dist": "水龙卷到目标的距离"},
+   "cast": {"targeting": "unit", "range": "[600, 675, 750, 825]", "speed": 1150, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "[40, 50, 60, 70]"}, "cooldown": "[17, 14, 11, 8]"},
+   "events": [
+    {"when": "hit", "t": "0.25 + dist / 1150", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target",
+       "amount": "[50, 70, 90, 110] + AGI * (0.5 + ([1, 1.5, 2, 2.5] - 0.5) * min(1, max(0, (AGI / STR - 1) / 0.5)))"},
+      {"type": "cc", "kind": "stun", "to": "target",
+       "duration": "0.5 + ([1.4, 1.8, 2.2, 2.6] - 0.5) * min(1, max(0, (STR / AGI - 1) / 0.5))"},
+      {"type": "move", "kind": "knockback", "who": "target", "duration": 0.5,
+       "distance": "50 + (350 - 50) * min(1, max(0, (STR / AGI - 1) / 0.5))"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "伤害 = 基础 + 敏捷 × 倍数；敏捷比力量高 50% 以上时用最大倍数 1/1.5/2/2.5，资料没说其余情况，这里假设敏捷不高于力量时用最小倍数 0.5，中间线性变化",
+    "眩晕 0.5 到 1.4/1.8/2.2/2.6 秒、击退 50 到 350 码，同理按力量比敏捷高出的比例线性变化，力量高 50% 以上取最大值",
+    "击退用时 0.5 秒；命中时间算了飞行时间（速度 1150）"
+   ]
+  },
+  "E": {
+   "name": "Attribute Shift", "kind": "toggle", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "none", "amount": "0"}},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "shift_agi"}, {"type": "state", "op": "clear", "name": "shift_str"}]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "shift_agi"}, {"type": "state", "op": "clear", "name": "shift_str"}]},
+    {"when": "tick", "state": "shift_agi", "every": "1 / [4, 8, 12, 16]", "if": "STR > 1", "do": [
+      {"type": "state", "op": "add", "name": "shifted_points", "amount": "1"},
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "10 / [4, 8, 12, 16]"}
+    ]},
+    {"when": "tick", "state": "shift_str", "every": "1 / [4, 8, 12, 16]", "if": "AGI > 1", "do": [
+      {"type": "state", "op": "add", "name": "shifted_points", "amount": "-1"},
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "10 / [4, 8, 12, 16]"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AGI", "to": "self", "amount": "shifted_points"},
+      {"type": "buff", "stat": "STR", "to": "self", "amount": "-shifted_points"}
+    ]}
+   ],
+   "assumptions": [
+    "两个按钮（力量转敏捷、敏捷转力量）合在一个键里；cast 写的是开启力量转敏捷，开启另一个按钮是对称的（shift_str），这里没为它单独写开启事件",
+    "每秒转换 4/8/12/16 点，每次 1 点；描述里的“速率 4”是 1 级数值",
+    "开启期间每秒消耗 10 魔法，按每次转换平摊",
+    "转换得到的属性在关闭后保留；属性不能转到 1 以下是按游戏知识补的条件"
+   ]
+  },
+  "R": {
+   "name": "Morph", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": "[700, 850, 1000]", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "[125, 90, 55]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "morphed"},
+      {"type": "special", "desc": "变成目标敌方英雄的样子，获得它的基础技能，主属性改为目标的主属性"}
+    ]},
+    {"when": "recast", "if": "morphed", "do": [
+      {"type": "special", "desc": "在本体和变体形态之间切换"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 24 秒，期间可以随时切换形态",
+    "目标技能的效果取决于被复制的英雄，无法在这里建模"
+   ]
+  },
+  "P": {
+   "name": "Ebb and Flow", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "cast_range", "to": "self", "amount": "0.25 * STR"},
+      {"type": "buff", "stat": "slow_resistance", "to": "self", "amount": "0.0025 * STR"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "0.25 * AGI"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "0.15 * AGI"}
+    ]}
+   ],
+   "derived": {
+    "swell_up_duration": "中文：属性变换时模型胀大的动画时间 1.5 秒，只影响外观",
+    "swell_down_duration": "中文：模型缩回的动画时间 1 秒，只影响外观",
+    "swell_duration": "中文：模型变化动画的持续时间 5.2 秒，只影响外观",
+    "max_swell_duration": "中文：模型变化动画的最长时间 2.7 秒，只影响外观",
+    "model_scale": "中文：模型缩放 40，只影响外观",
+    "model_scale_max": "中文：模型最大缩放 20，只影响外观",
+    "stats_pct": "中文：STATS PCT 25，资料没有说明它是什么，可能和模型变化的属性阈值有关，不建模"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "资料没有给出换算方式：STRENGTH TO CAST RANGE 25、AGILITY TO ATTACK RANGE 25、AGILITY TO MOVEMENT SPEED 15 理解为每点力量/敏捷给 0.25 施法距离、0.25 攻击距离、0.15 移动速度；STRENGTH TO SLOW RESISTANCE 25 理解为每点力量 0.25% 减速抗性",
+    "变体成其他英雄后这些加成保留"
+   ]
+  }
+ }
+}

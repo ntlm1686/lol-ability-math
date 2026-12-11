@@ -1,0 +1,291 @@
+{
+ "hero": "faceless_void",
+ "state": {
+  "recent_damage": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "过去一段时间内受到的伤害，供时间漫游回溯"
+  },
+  "dilated": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "时间膨胀：敌人技能冷却变慢，每层持续伤害并减速，时长随等级变化"
+  },
+  "dilation_stacks": {
+   "kind": "stack",
+   "on": "target",
+   "duration": null,
+   "desc": "时间膨胀层数：施加时 1 层，加上目标正在冷却的技能数"
+  },
+  "chronosphere": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "时间结界：困住其中所有单位，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Time Walk",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": "[650, 700, 750, 800]",
+    "speed": 3000,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "40"
+    },
+    "cooldown": "[21, 16, 11, 6]"
+   },
+   "events": [
+    {
+     "when": "damage_taken",
+     "do": [
+      {
+       "type": "state",
+       "op": "accumulate",
+       "name": "recent_damage",
+       "amount": "dmg",
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "distance": "[650, 700, 750, 800]",
+       "speed": 3000
+      },
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "recent_damage"
+      },
+      {
+       "type": "status",
+       "kind": "evasion",
+       "to": "self",
+       "amount": "1.00",
+       "duration": "[650, 700, 750, 800] / 3000"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "以 3000 速度冲向目标点，并回溯过去 2 秒受到的伤害（写成回复等量生命）；每笔受到的伤害在 recent_damage 里保留 2 秒",
+    "资料没有说明，DODGE CHANCE PCT = 100 理解为冲刺期间 100% 躲避攻击；时长按最远冲刺时间估算"
+   ]
+  },
+  "W": {
+   "name": "Time Dilation",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "t_abilities_on_cd": "目标正在冷却的技能数"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 700,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "90"
+    },
+    "cooldown": "[24, 21, 18, 15]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "dilated",
+       "duration": "[6, 7, 8, 9]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "dilation_stacks",
+       "amount": "1 + t_abilities_on_cd"
+      },
+      {
+       "type": "buff",
+       "stat": "cooldown_speed_pct",
+       "to": "enemies_in_area",
+       "amount": "[-0.30, -0.40, -0.50, -0.60]",
+       "duration": "[6, 7, 8, 9]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.04, 0.05, 0.06, 0.07] * dilation_stacks",
+       "duration": "[6, 7, 8, 9]"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "[-4, -5, -6, -7] * dilation_stacks",
+       "duration": "[6, 7, 8, 9]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "dilated",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[9, 10, 11, 12] * dilation_stacks"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "700 范围内敌人技能冷却进度减慢 30/40/50/60%（cooldown_speed_pct 是自定义属性名），持续 6/7/8/9 秒",
+    "层数 = 1 + 目标正在冷却的技能数；每层每秒 9/10/11/12 伤害、移速减 4/5/6/7%、攻速减 4/5/6/7",
+    "在时间结界里时持续时间暂停（未建模）"
+   ]
+  },
+  "E": {
+   "name": "Time Lock",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "attack_hit",
+     "chance": "[0.12, 0.16, 0.20, 0.24]",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": 0.5
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[18, 22, 26, 30]",
+       "t": 0.4
+      },
+      {
+       "type": "special",
+       "desc": "延迟后对被锁定的目标再进行一次攻击",
+       "attack_again": 1,
+       "t": 0.4
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "duration_creep": "中文：对小兵的锁定时长 0.5 秒，与英雄相同"
+   },
+   "assumptions": [
+    "魔法伤害；穿透技能免疫；只有强驱散才能驱散",
+    "攻击有 12/16/20/24% 几率把目标锁定 0.5 秒（写成眩晕），0.4 秒后再攻击一次并造成 18/22/26/30 额外魔法伤害",
+    "资料没写额外伤害是在第一次还是第二次攻击上，这里放在第二次攻击时"
+   ]
+  },
+  "D": {
+   "name": "Distortion Field",
+   "kind": "passive",
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "enemy_attack_projectile_speed_pct",
+       "to": "allies_in_area",
+       "amount": "-0.40",
+       "within": 500
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "以虚空假面或 1200 范围内友方英雄为目标的敌方攻击投射物，在距离目标 500 以内时减速 40%",
+    "enemy_attack_projectile_speed_pct 是自定义属性名"
+   ]
+  },
+  "R": {
+   "name": "Chronosphere",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "location",
+    "range": 500,
+    "radius": 500,
+    "cast_time": 0.35,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 200, 275]"
+    },
+    "cooldown": "[155, 145, 135]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.35,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "chronosphere",
+       "amount": "[3.75, 4.25, 4.75]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "[3.75, 4.25, 4.75]"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "enemies_in_area",
+       "duration": "[3.75, 4.25, 4.75]"
+      },
+      {
+       "type": "vision",
+       "duration": "[3.75, 4.25, 4.75]",
+       "radius": 475
+      },
+      {
+       "type": "special",
+       "desc": "虚空假面在结界内移动速度极快；他和他控制的单位不受影响，其他所有单位（包括友方）都被困住"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "结界半径 500，持续 3.75/4.25/4.75 秒；其中除虚空假面和他控制的单位外全部被冻结（写成眩晕）",
+    "隐身敌人被显形；结界提供 475 半径视野",
+    "资料只说“移动非常快”，没给数值，写在 special 里"
+   ]
+  }
+ }
+}

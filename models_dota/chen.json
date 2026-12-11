@@ -1,0 +1,401 @@
+{
+ "hero": "chen",
+ "state": {
+  "penitence": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "忏悔：目标减速，攻击它的友方加攻速，时长随技能等级变化"
+  },
+  "persuaded": {
+   "kind": "stack",
+   "on": "self",
+   "duration": null,
+   "desc": "陈控制的小兵数量，最多 1/2/3/4 个"
+  },
+  "recall": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "召回小兵的传送读条，时长随技能等级变化"
+  },
+  "favor": {
+   "kind": "buff",
+   "on": "target",
+   "duration": 6,
+   "desc": "神圣恩赐的主动增益"
+  },
+  "zealot": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被指定为狂热者的小兵"
+  },
+  "hand_of_god": {
+   "kind": "buff",
+   "on": "target",
+   "duration": 10,
+   "desc": "上帝之手的持续治疗"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Penitence",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "speed": 1400,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 90, 100, 110]"
+    },
+    "cooldown": "[20, 17, 14, 11]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "[60, 120, 180, 240]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "penitence",
+       "duration": "[5, 6, 7, 8]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.12, 0.18, 0.24, 0.30]",
+       "duration": "[5, 6, 7, 8]"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "allies_attacking_target",
+       "amount": "[20, 40, 60, 80]",
+       "duration": "[5, 6, 7, 8]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫；可被驱散",
+    "目标减速 12/18/24/30%，攻击该目标的友方获得 20/40/60/80 攻击速度，持续 5/6/7/8 秒",
+    "命中时间只算施法时间，没算投射物飞行时间（速度 1400）"
+   ]
+  },
+  "W": {
+   "name": "Holy Persuasion",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "creep_level": "目标小兵的等级",
+    "creep_bounty": "被控制小兵被击杀时的赏金",
+    "time_since_damaged": "己方小兵上次受伤后经过的秒数",
+    "target_is_chen": "目标是陈自己时为 1"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[110, 130, 150, 170]"
+    },
+    "cooldown": "15"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "if": "creep_level <= [3, 4, 5, 6] and not target_is_chen",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "persuaded",
+       "amount": "1",
+       "max": "[1, 2, 3, 4]"
+      },
+      {
+       "type": "special",
+       "desc": "陈控制这个敌方或中立小兵，超过上限时最早的一个被释放"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "陈控制的小兵被击杀（陈获得其赏金的一部分）",
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "gold",
+       "amount": "[0.25, 0.50, 0.75, 1.00] * creep_bounty"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "对自己的小兵（全图）施放：遣散",
+     "if": "time_since_damaged >= 3",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "persuaded",
+       "amount": "-1"
+      },
+      {
+       "type": "cooldown",
+       "op": "reduce",
+       "ability": "W",
+       "amount": "12"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.3,
+     "if": "target_is_chen",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "recall",
+       "duration": "[6, 5, 4, 3]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "recall",
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "controlled_creeps",
+       "to": "self"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "recall",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "recall"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "只能控制 3/4/5/6 级及以下的小兵，最多 1/2/3/4 个；陈获得其赏金的 25/50/75/100%",
+    "己方小兵 3 秒内没受伤时可全图施放遣散；unsummon_cooldown_reduction = 12 理解为遣散后冷却减少 12 秒，资料没有说明",
+    "对自己施放：3～6 秒后把所有控制的小兵传送到身边；受到敌方英雄或其单位伤害会取消（写成受到任何伤害取消）"
+   ]
+  },
+  "E": {
+   "name": "Divine Favor",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "target_is_chen": "目标是陈自己时为 1"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 1200,
+    "radius": 1200,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    }
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "hp_regen",
+       "to": "allies_in_area",
+       "amount": "[1.5, 3, 4.5, 6]",
+       "radius": 1200
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "favor",
+       "amount": 6
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "ally",
+       "amount": "[5, 10, 15, 20]",
+       "duration": 6
+      },
+      {
+       "type": "buff",
+       "stat": "heal_amp",
+       "to": "ally",
+       "amount": "[0.05, 0.10, 0.15, 0.20]",
+       "duration": 6
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.2,
+     "if": "target_is_chen",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "controlled_units",
+       "amount": "[5, 10, 15, 20] * 1",
+       "duration": 6
+      },
+      {
+       "type": "buff",
+       "stat": "heal_amp",
+       "to": "controlled_units",
+       "amount": "[0.05, 0.10, 0.15, 0.20] * 1",
+       "duration": 6
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "被动光环：1200 范围内友方每秒生命回复 +1.5/3/4.5/6",
+    "主动：友方获得 5/10/15/20 护甲和 5/10/15/20% 治疗与生命回复增强，持续 6 秒；对陈自己施放时陈控制的所有单位也获得",
+    "creep_bonus = 1 描述没有提到，理解为小兵获得的增益倍数（1 倍即与英雄相同），资料没有说明",
+    "数据里没有冷却时间"
+   ]
+  },
+  "D": {
+   "name": "Zealot",
+   "kind": "active",
+   "inputs": {
+    "creep_hp": "被选中小兵的最大生命"
+   },
+   "cast": {
+    "targeting": "unit",
+    "cast_time": 0,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "cooldown": "60"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "zealot",
+       "count": 1
+      },
+      {
+       "type": "buff",
+       "stat": "HP",
+       "to": "zealot_creep",
+       "amount": "max(0, 400 - creep_hp)"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "zealot_creep",
+       "amount": "0.05"
+      },
+      {
+       "type": "buff",
+       "stat": "AD_pct",
+       "to": "zealot_creep",
+       "amount": "0.05"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明，数据描述为空；按名字和数值理解为陈把 1 个（zealots = 1）控制的小兵变成狂热者",
+    "资料没有说明，health_min = 400 理解为狂热者最大生命至少 400，不足的补到 400",
+    "资料没有说明，movement_speed_bonus = 5 和 damage_bonus = 5 理解为 5% 移动速度和 5% 攻击力加成，单位不明",
+    "资料没有说明，施法方式和距离不明，这里写成单位目标、施法时间 0；冷却 60 来自数据"
+   ]
+  },
+  "R": {
+   "name": "Hand of God",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "range": "global",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[200, 300, 400]"
+    },
+    "cooldown": "[150, 130, 110]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "heal",
+       "to": "all_allied_heroes_and_controlled_units",
+       "amount": "[200, 300, 400]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "hand_of_god",
+       "amount": 10
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "hand_of_god",
+     "every": 1,
+     "do": [
+      {
+       "type": "heal",
+       "to": "all_allied_heroes_and_controlled_units",
+       "amount": "[20, 30, 40]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；持续治疗可被驱散",
+    "治疗全图友方英雄和陈控制的所有单位：立即 200/300/400，之后 10 秒每秒 20/30/40"
+   ]
+  }
+ }
+}

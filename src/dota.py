@@ -55,6 +55,7 @@ DOTA_FRESH2 = [("bristleback", "centaur"), ("pugna", "obsidian_destroyer"), ("gy
 CROSS_FRESH2 = [("bane", "Malzahar"), ("faceless_void", "Bard"), ("centaur", "Hecarim"), ("marci", "LeeSin"), ("pangolier", "Rammus"),
                 ("zuus", "Xerath"), ("lina", "Annie"), ("winter_wyvern", "Anivia"), ("tinker", "Heimerdinger"), ("mars", "Pantheon"),
                 ("doom_bringer", "Malzahar"), ("templar_assassin", "Akali"), ("huskar", "DrMundo"), ("windrunner", "Ashe"), ("sniper", "Jhin")]
+UPTIME_W = float(os.environ.get("DOTA_UPTIME", "2"))  # weight of the control-per-minute capabilities
 ULT_W = float(os.environ.get("DOTA_ULT", "0.2"))  # the ultimate is a hero's signature: 20% of the kit score (audit 2026-12-11)
 USE_KEYS = os.environ.get("DOTA_KEYS", "1") == "1"
 ROLE_TO_CLASS = {"Carry": "Marksman", "Support": "Support", "Nuker": "Mage", "Disabler": "Tank", "Initiator": "Tank",
@@ -200,6 +201,76 @@ def lol_rows():
     return rows
 
 
+SRC = os.environ.get("DOTA_SRC", "both")  # text: description rules only; model: hand-built models; both: union
+HARD_CC = {"stun", "root", "airborne", "suppress", "charm", "fear", "taunt", "sleep", "knockdown", "polymorph"}
+
+
+def _at_max(expr, ab, ctx):
+    """value of a number / expression at the ability's top rank with reference stats; None if it cannot be computed"""
+    import model_lib as ml
+    if expr is None:
+        return None
+    try:
+        return float(ml.evaluate(expr, {**ctx, **{k: 1 for k in ab.get("inputs", {})}, "rank": ab.get("max_rank") or 1}))
+    except Exception:
+        import model_similarity as ms
+        return ms.first_number(expr)
+
+
+def model_rows(models_dir, owner_field):
+    """one row per ability of every hand-built model, described by the same atoms League's model similarity uses
+    (model_similarity.atoms_and_numbers), plus what the uptime capabilities need: cooldown and control seconds"""
+    import model_similarity as ms
+    import model_lib as ml
+    ctx = {**ms.REF, "STR": 60, "AGI": 50, "INT": 40, "b_STR": 20, "b_AGI": 15, "b_INT": 10, "primary": 60, "spell_amp": 0.1,
+           "t_mana": 800, "t_max_mana": 1200, "t_STR": 60, "t_INT": 40}
+    rows = []
+    for f in sorted(Path(models_dir).glob("*.json")):
+        m = json.load(open(f, encoding="utf-8"))
+        owner = m.get(owner_field)
+        talk = json.dumps([{a: b for a, b in ab.items() if a not in ("assumptions", "derived")} for ab in m["abilities"].values()],
+                          ensure_ascii=False).lower()
+        forms = sum(len(k) > 1 and k[1:].isdigit() for k in m["abilities"]) if re.search(r"\bforms?\b|形态|transform|变身|变形", talk) and not re.search(r"evol|进化", talk) else 0
+        for key, ab in m["abilities"].items():
+            A, nums = ms.atoms_and_numbers(key, ab, m.get("state", {}), True, forms, None)
+            c = ab.get("cast", {}) or {}
+            cd = _at_max(c.get("cooldown"), ab, ctx) if c.get("cooldown") not in (None, "", 0, "0") else None
+            hard = soft = 0.0
+            for ev, ef in ml.iter_effects(ab):
+                if ef.get("type") != "cc" or ms.side(ef.get("to")) == "self":
+                    continue
+                d = _at_max(ef.get("duration"), ab, ctx) or 0
+                if ef.get("kind") in HARD_CC:
+                    hard += min(max(d, 0), 6)
+                else:
+                    soft += min(max(d, 0), 8)
+            rows.append({"hero": owner, "id": f"{owner}/{key}", "key": key, "name": ab.get("name"), "ult": key[0] == "R",
+                         "passive": key[0] == "P" or ab.get("kind") == "passive", "atoms": sorted(A), "cd": cd,
+                         "hard_s": hard, "soft_s": soft})
+    return rows
+
+
+def uptime(rows, owners):
+    """per owner: seconds of hard / soft control per minute from abilities with a cooldown (an ability that controls
+    every 10 s counts six times more than one that does it every 60 s), and whether the hard control is on a basic ability"""
+    out = {}
+    for o in owners:
+        hm = sm = 0.0
+        basic_hard = 0
+        for r in rows:
+            if r["hero"] != o or not r.get("cd"):
+                continue
+            cd = max(r["cd"], 2)
+            hm += 60 * r["hard_s"] / cd
+            sm += 60 * r["soft_s"] / cd
+            basic_hard += int(r["hard_s"] > 0 and not r["ult"])
+        out[o] = [min(hm, 30), min(sm, 60), min(basic_hard, 3)]
+    return out
+
+
+MODEL_CAPS = None  # filled from model_similarity.PROFILE when the model source is used
+
+
 CAPS = {  # what a kit can do, counted over its abilities
     "hard_cc": r"^cc:hard$", "aoe_hard_cc": r"^cc:hard@area$", "slow": r"^cc:slow$", "silence": r"^cc:silence$", "displace": r"^cc:(pull|knockback)$",
     "aoe_damage": r"^damage@area$", "single_damage": r"^damage@one$", "dot": r"^damage:dot$", "pct_hp": r"^damage:pct_hp$", "execute": r"^execute$",
@@ -227,7 +298,11 @@ def kit_parts(rows, W, owners):
     idx = {o: [i for i, r in enumerate(rows) if r["hero"] == o] for o in owners}
     bag = {o: W[idx[o]].sum(0) for o in owners}
     bag = {o: v / (np.linalg.norm(v) + 1e-12) for o, v in bag.items()}
-    cap = {o: np.array([sum(any(re.search(p, a) for a in rows[i]["atoms"]) for i in idx[o]) for p in CAPS.values()], float) for o in owners}
+    pats = list(CAPS.values()) + (list(MODEL_CAPS.values()) if MODEL_CAPS else [])
+    cap = {o: np.array([sum(any(re.search(p, a) for a in rows[i]["atoms"]) for i in idx[o]) for p in pats], float) for o in owners}
+    if UPTIME_W and any("hard_s" in rows[i] for o in owners for i in idx[o]):
+        up = uptime(rows, owners)
+        cap = {o: np.concatenate([cap[o], np.array(up[o])]) for o in owners}
     return idx, bag, cap
 
 
@@ -244,7 +319,15 @@ def similarity(rows, W, owners_a, owners_b, traits, cap_z=None):
     owners = list(dict.fromkeys(list(owners_a) + list(owners_b)))
     idx, bag, cap = kit_parts(rows, W, owners)
     C = np.array([cap[o] for o in owners])
-    Z = (C - C.mean(0)) / (C.std(0) + 1e-9)
+    if set(owners_a) & set(owners_b):
+        Z = (C - C.mean(0)) / (C.std(0) + 1e-9)
+    else:  # two games: standardise each against its own game, so that Dota's longer cooldowns do not count as a difference
+        Z = np.zeros_like(C)
+        for side_ in (owners_a, owners_b):
+            k = [owners.index(o) for o in side_]
+            Z[k] = (C[k] - C[k].mean(0)) / (C[k].std(0) + 1e-9)
+    if UPTIME_W != 1 and any("hard_s" in r for r in rows):
+        Z[:, -3:] *= UPTIME_W
     Z = Z / (np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12)
     zi = {o: Z[k] for k, o in enumerate(owners)}
     ult = {o: [i for i in idx[o] if rows[i].get("ult")] for o in owners}
@@ -281,9 +364,44 @@ def summary(rk, n):
             "median": float(np.median(rk)), "mean": round(float(rk.mean()), 1), "of": n, "random_median": round((n + 1) / 2, 1)}
 
 
+def game_rows(game, text_rows):
+    """the rows similarity runs on, from the source DOTA_SRC names; text rows are kept for display"""
+    if SRC == "text":
+        return text_rows
+    global MODEL_CAPS
+    import model_similarity as ms
+    MODEL_CAPS = {"m:" + k: v for k, v in ms.PROFILE.items()}
+    mr = model_rows(ROOT / ("models_dota" if game == "dota" else "models"), "hero" if game == "dota" else "champion")
+    if SRC == "both":
+        if game == "dota":
+            import dota_source as ds
+            by_id = {r["id"]: r for r in text_rows}
+            tmap = {}
+            for h in {r["hero"] for r in mr}:
+                for key, ids, row in ds.slots(h):
+                    tmap[f"{h}/{key}"] = by_id.get(row["id"])
+        else:
+            tmap = {r["id"]: r for r in text_rows}
+        for r in mr:
+            t = tmap.get(r["id"])
+            if t:
+                r["atoms"] = sorted(set(r["atoms"]) | {"t:" + a for a in t["atoms"]})
+    if game == "dota":  # the page shows the description next to the features
+        import dota_source as ds
+        by_id = {r["id"]: r for r in text_rows}
+        for h in {r["hero"] for r in mr}:
+            for key, ids, row in ds.slots(h):
+                for r in mr:
+                    if r["id"] == f"{h}/{key}":
+                        r["desc"] = by_id[row["id"]]["desc"] if row["id"] in by_id else ""
+                        r["name"] = row["name"]
+    return mr
+
+
 def main():
     out = Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "out")
-    drows, heroes = dota_rows()
+    text_drows, heroes = dota_rows()
+    drows = game_rows("dota", text_drows)
     hk = sorted(heroes)
     W, F = idf_vectors(drows)
 
@@ -311,14 +429,13 @@ def main():
     print("Dota 内部：", len(drows), "个技能", len(hk), "个英雄 | 技能组", test["kit"], "| 只看定位和属性", test["traits_only"])
 
     # ---- Dota <-> League, both described by the same text rules
-    lrows = lol_rows()
-    allrows = drows + lrows
-    W2, F2 = idf_vectors(allrows)
+    text_lrows = lol_rows()
     DD = json.load(open(ROOT / "data" / "raw" / "ddragon_en.json", encoding="utf-8"))["data"]
     zl = json.load(open(ROOT / "data" / "raw" / "ddragon_zh.json", encoding="utf-8"))["data"]
     M = np.load(out / "model_sim.npz")
     mch = [str(c) for c in M["champs"]]
-    lrows = [r for r in lrows if r["hero"] in mch]  # champions that also have a hand-built model
+    text_lrows = [r for r in text_lrows if r["hero"] in mch]  # champions that also have a hand-built model
+    lrows = game_rows("lol", text_lrows)
     allrows = drows + lrows
     W2, F2 = idf_vectors(allrows)
     champs = sorted({r["hero"] for r in lrows})
@@ -355,7 +472,7 @@ def main():
 
     # League with text rules only, against League's own models, on the League benchmark: how much do text rules lose?
     import benchmark as bm
-    LT = similarity(lrows, *idf_vectors(lrows)[:1], champs, champs,
+    LT = similarity(text_lrows, *idf_vectors(text_lrows)[:1], champs, champs,
                     lambda a, b: 0.3 * float((DD[a]["stats"]["attackrange"] < 300) == (DD[b]["stats"]["attackrange"] < 300))
                     + 0.15 * (1 - min(abs(DD[a]["stats"]["attackrange"] - DD[b]["stats"]["attackrange"]), 400) / 400)
                     + 0.55 * len(set(DD[a]["tags"]) & set(DD[b]["tags"])) / len(set(DD[a]["tags"]) | set(DD[b]["tags"])))
@@ -368,7 +485,13 @@ def main():
     def top(Srow, keys, k=10, skip=None):
         o = [j for j in np.argsort(-Srow) if keys[j] != skip][:k]
         return [[keys[j], round(float(Srow[j]), 3)] for j in o]
-    atoms_zh = {a: st.ZH.get(a, a) for a in F2}
+    import model_similarity as ms
+
+    def zh(a):  # model features by their Chinese name; description-rule features ("t:") by theirs; bookkeeping ones hidden
+        if a.startswith("t:"):
+            return st.ZH.get(a[2:], a[2:])
+        return ms.zh_atom(a) if SRC != "text" else st.ZH.get(a, a)
+    atoms_zh = {a: z for a in F2 for z in [zh(a)] if z}
     json.dump({"heroes": heroes, "abilities": drows, "keys": hk, "sim": np.round(S, 3).tolist(), "test": test, "features_zh": atoms_zh,
                "near": {h: top(S[i], hk, 10, h) for i, h in enumerate(hk)}},
               open(out / "dota.json", "w", encoding="utf-8"), ensure_ascii=False)

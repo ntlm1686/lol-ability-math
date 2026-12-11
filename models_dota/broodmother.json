@@ -1,0 +1,346 @@
+{
+ "hero": "broodmother",
+ "state": {
+  "hunger": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "嗜血渴望生效中"
+  },
+  "webs": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "织网：存在期间不会消失，超过上限时最旧的一张消失"
+  },
+  "bitten": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 2,
+   "desc": "被麻痹之咬咬中的敌人"
+  },
+  "milk": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 3,
+   "desc": "蜘蛛奶：击杀后 3 秒内按受害者生命持续回复"
+  },
+  "infested": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被注入幼蛛的敌人，在此期间死亡会孵出小蜘蛛"
+  },
+  "spiderlings": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 40,
+   "desc": "孵出的小蜘蛛"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Insatiable Hunger",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "radius": 1200,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "70"
+    },
+    "cooldown": "[45, 40, 35, 30]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "hunger",
+       "duration": "[8, 10, 12, 14]"
+      },
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "[40, 50, 60, 70]",
+       "duration": "[8, 10, 12, 14]"
+      },
+      {
+       "type": "buff",
+       "stat": "lifesteal",
+       "to": "self",
+       "amount": "[0.40, 0.60, 0.80, 1.00]",
+       "duration": "[8, 10, 12, 14]"
+      },
+      {
+       "type": "buff",
+       "stat": "lifesteal",
+       "to": "spiderlings within 1200",
+       "amount": "[0.40, 0.60, 0.80, 1.00]",
+       "duration": "[8, 10, 12, 14]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "攻击力加成是基础攻击力加成 40/50/60/70，吸血 40/60/80/100%，持续 8/10/12/14 秒",
+    "1200 范围内的小蜘蛛也获得吸血；资料没有说小蜘蛛是否也加攻击力，这里只给吸血"
+   ]
+  },
+  "W": {
+   "name": "Spin Web",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "in_web": "育母蜘蛛在网的范围内时为 1，否则为 0"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 1200,
+    "radius": 1200,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "40"
+    },
+    "charges": {
+     "max": "[3, 5, 7, 9]",
+     "recharge": "27"
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "webs",
+       "at": "target_location"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "webs",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "网的数量超过上限",
+     "if": "webs > [3, 5, 7, 9]",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "webs",
+       "amount": "-1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "in_web",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.10, 0.20, 0.30, 0.40]"
+      },
+      {
+       "type": "buff",
+       "stat": "turn_rate_pct",
+       "to": "self",
+       "amount": "0.2"
+      },
+      {
+       "type": "status",
+       "kind": "ghost",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "网存在期间不会消失，可手动摧毁；最多同时 3/5/7/9 张，超过时最旧的消失",
+    "数据有 MAX CHARGES 3/5/7/9 和 27 秒充能恢复，没有冷却；写成充能",
+    "新网必须与已有的网接触才能在远处施放，否则受 1200 施法距离限制，未建模接触判断",
+    "在网内移动速度加 10/20/30/40%，转身速度加成 0.2 理解为提高 20%，并可自由穿越地形（写成 ghost 状态）"
+   ]
+  },
+  "E": {
+   "name": "Incapacitating Bite",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bitten"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.15, 0.20, 0.25, 0.30]",
+       "duration": 2
+      },
+      {
+       "type": "cc",
+       "kind": "blind",
+       "to": "target",
+       "strength": "[0.30, 0.40, 0.50, 0.60]",
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "被咬中的目标受到攻击",
+     "if": "bitten",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[3, 6, 9, 12]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "攻击使目标减速 15/20/25/30%，攻击有 30/40/50/60% 几率落空，持续 2 秒",
+    "资料没有说明 ATTACK BONUS 3/6/9/12 是固定值还是百分比，这里理解为目标每次受到攻击额外受到的固定伤害"
+   ]
+  },
+  "P": {
+   "name": "Spider's Milk",
+   "kind": "passive",
+   "inputs": {
+    "victim_max_hp": "被击杀敌人的最大生命值",
+    "victim_is_creep": "被击杀的是小兵时为 1，英雄为 0"
+   },
+   "cast": {
+    "radius": 900
+   },
+   "events": [
+    {
+     "when": "kill",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "milk"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "milk",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "heal",
+       "to": "self and own units near the victim",
+       "amount": "0.029 * victim_max_hp * (1 - 0.40 * victim_is_creep)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "育母蜘蛛或附近她控制的单位击杀敌人时，受害者 900 范围内的己方单位获得 3 秒增益，每 0.5 秒回复受害者生命的 2.9%",
+    "资料没有说明按受害者最大生命还是当前生命，这里按最大生命",
+    "击杀小兵时回复量减少 40%"
+   ]
+  },
+  "R": {
+   "name": "Spawn Spiderlings",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 900,
+    "speed": 1200,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 125, 150]"
+    },
+    "cooldown": "[9, 8, 7]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[220, 320, 420]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.25, 0.35, 0.45]",
+       "duration": 4
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "infested",
+       "duration": "20"
+      }
+     ]
+    },
+    {
+     "when": "kill",
+     "if": "infested",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "spiderlings",
+       "at": "target",
+       "count": "[4, 5, 6]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "spiderlings",
+       "amount": "40"
+      },
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "spiderlings",
+       "amount": "[0, 6, 12]",
+       "duration": 40
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "命中时间没算 1200 速度的弹道飞行时间",
+    "资料没有说明，BUFF DURATION 20 理解为孵化标记持续 20 秒：目标在这 20 秒内死亡就孵出 4/5/6 只小蜘蛛",
+    "小蜘蛛存在 40 秒；资料没有说明，DAMAGE BONUS 0/6/12 理解为小蜘蛛的攻击力加成",
+    "小蜘蛛本身的生命、攻击等属性数据里没有给出，未建模"
+   ]
+  }
+ }
+}

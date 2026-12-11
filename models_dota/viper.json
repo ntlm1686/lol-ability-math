@@ -1,0 +1,370 @@
+{
+ "hero": "viper",
+ "state": {
+  "poison_stacks": {
+   "kind": "stack",
+   "on": "target",
+   "max": 6,
+   "duration": 4,
+   "desc": "毒性攻击层数，每层减速、减魔抗、持续伤害"
+  },
+  "nethertoxin": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "幽冥剧毒区域，时长随技能等级变化"
+  },
+  "corroded": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被腐蚀皮肤沾染的敌人：持续伤害、减攻速"
+  },
+  "viper_strike": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 6,
+   "desc": "蝮蛇突袭：持续伤害、减速、破坏"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Poison Attack",
+   "kind": "toggle",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "575 + 25",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "20"
+    }
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "amount": "20"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "poison_stacks",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "poison_stacks",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[4, 8, 12, 16] * poison_stacks"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.03, 0.06, 0.09, 0.12] * poison_stacks",
+       "duration": 1
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "target",
+       "amount": "-[0.04, 0.06, 0.08, 0.10] * poison_stacks",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "自动施法的攻击法球：每次攻击消耗 20 魔法，命中加一层，最多 6 层，持续 4 秒，再次命中刷新时长",
+    "施法距离 600 = 冥界亚龙攻击距离 575 + BONUS RANGE 25（理解为开法球时攻击距离加 25）",
+    "每秒伤害、减速、魔抗降低都按层数乘算；写成每 1 秒结算一次并刷新 1 秒的减益"
+   ]
+  },
+  "W": {
+   "name": "Nethertoxin",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "time_in": "单位在剧毒区域内已停留的秒数"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 900,
+    "radius": 400,
+    "speed": 2400,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "70"
+    },
+    "cooldown": "14"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "nethertoxin",
+       "at": "target_location"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "nethertoxin",
+       "amount": "[6.5, 7, 7.5, 8]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "nethertoxin",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[15, 25, 35, 45] + ([35, 65, 95, 125] - [15, 25, 35, 45]) * min(time_in, 4) / 4"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "-[30, 40, 50, 60]",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "每秒伤害从最小值随停留时间增长，停留 4 秒达到最大值；资料没说增长方式，按线性处理",
+    "写成每 1 秒结算一次；离开区域后伤害与攻速降低消失（写成刷新 1 秒）",
+    "毒液以 2400 速度飞到目标点，飞行时间未计入"
+   ]
+  },
+  "E": {
+   "name": "Corrosive Skin",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "self",
+       "amount": "[0.10, 0.15, 0.20, 0.25]"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "corroded",
+       "duration": "4"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "corroded",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[10, 15, 20, 25]"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "target",
+       "amount": "-[9, 18, 27, 36]",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减益可被驱散",
+    "1200 范围内对冥界亚龙造成伤害的敌人被沾染 4 秒，每秒受到伤害并降低攻击速度；target 指伤害来源",
+    "魔法抗性加成理解为百分比"
+   ]
+  },
+  "D": {
+   "name": "Nosedive",
+   "kind": "active",
+   "max_rank": 1,
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "radius": 500,
+    "speed": 700,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "25"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_location",
+       "speed": 700,
+       "duration": 0.1,
+       "start_height": 100
+      },
+      {
+       "type": "spawn",
+       "entity": "nethertoxin",
+       "at": "target_location"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "corroded",
+       "duration": "4"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "俯冲到目标点，落地时释放一次幽冥剧毒（按当前等级），并让 500 范围内每个敌人沾染 4 秒腐蚀皮肤效果（伤害、减攻速见 E）",
+    "资料没有说明，DURATION 0.1 理解为俯冲动作时长，START HEIGHT 100 是起始高度（表现）",
+    "数据只有一级，max_rank 写 1"
+   ]
+  },
+  "F": {
+   "name": "Predator",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "AD * 0.24 * (1 - t_hp_pct)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "物理伤害；不穿透技能免疫",
+    "资料没有说明，只有一个数值 DAMAGE 0.24；按游戏知识理解为：目标每损失 1% 生命，冥界亚龙对其攻击伤害提高 0.24%，写成额外伤害 = 攻击力 × 0.24 × 目标已损失生命比例（t_hp_pct 按 0~1 计）"
+   ]
+  },
+  "R": {
+   "name": "Viper Strike",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "elapsed": "蝮蛇突袭已持续的秒数（0 到 6）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 750,
+    "speed": 1500,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 150, 200]"
+    },
+    "cooldown": "[50, 40, 30]",
+    "charges": {
+     "max": 2,
+     "recharge": 30
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "viper_strike"
+      },
+      {
+       "type": "status",
+       "kind": "break",
+       "to": "target",
+       "amount": 1,
+       "duration": 6
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "viper_strike",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[70, 110, 150]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.60, 0.70, 0.80] * (1 - elapsed / 6)",
+       "duration": 1
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "target",
+       "amount": "-[100, 140, 180] * (1 - elapsed / 6)",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 6 秒，每秒伤害；移动和攻击速度降低随时间减弱，资料没说曲线，按线性降到 0 处理，用输入 elapsed 表示",
+    "破坏目标的被动技能（DOES BREAK 1）；break 是自造的状态名",
+    "毒液以 1500 速度飞向目标，飞行时间未计入",
+    "数据里有 MAX CHARGES 2 / CHARGE RESTORE TIME 30，描述没有提到；按数据写成 2 次充能、30 秒恢复，可能实际属于升级效果"
+   ]
+  }
+ }
+}

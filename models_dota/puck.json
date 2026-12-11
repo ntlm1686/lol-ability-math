@@ -1,0 +1,350 @@
+{
+ "hero": "puck",
+ "state": {
+  "orb_flying": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "正在飞行的幻象法球"
+  },
+  "phase_shift": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "相位转移中，时长随技能等级变化"
+  },
+  "coiled": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被梦境缠绕拴住的敌方英雄，时长随技能等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Illusory Orb",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "vector",
+    "range": 1950,
+    "radius": 225,
+    "speed": 750,
+    "cast_time": 0.1,
+    "vector": {
+     "curve_orb": 1,
+     "curve_orb_max_acceleration": 0.0015,
+     "curve_orb_pullback_bonus_launch_speed": 0.25,
+     "curve_strength": 0.6,
+     "vector_reticle_distance": 200
+    },
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 100, 110, 120]"
+    },
+    "cooldown": "[12, 11, 10, 9]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "orb_flying",
+       "amount": "1950 / 750"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[70, 140, 210, 280]"
+      },
+      {
+       "type": "vision",
+       "duration": 2.5,
+       "radius": 450
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "orb_flying",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "0.03 * [70, 140, 210, 280]",
+       "radius": 225
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "warning_sound_time": "中文：法球即将消失前 0.25 秒的提示音，只影响表现",
+    "curve_orb_duration_multiplier": "中文：弯曲路径的飞行时间倍数（100%），只影响路径形状；路径形状未建模，其他曲线参数写在 cast.vector 里",
+    "damage_over_time_pct": "中文：已在 tick 伤害 0.03 × 冲击伤害里建模；检查器把名字里的 over_time 当成时间，要求它出现在时长字段，所以在此登记"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "向量施法：法球沿画出的路径以 750 速度飞行，最远 1950 码，超出最大施法距离就消失；弯曲路径的参数写在 cast.vector 里，路径形状未建模",
+    "飞行时间按直线最远距离 1950 / 750 秒估算",
+    "路径上的敌人受到冲击伤害；法球飞行时每 0.5 秒对其范围内的敌人再造成冲击伤害的 3%",
+    "法球提供 450 半径视野，持续 2.5 秒（资料没说视野是跟随法球还是留在原地）",
+    "随时可以用灵动之翼传送到法球位置，见 D"
+   ]
+  },
+  "W": {
+   "name": "Waning Rift",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 350,
+    "radius": 400,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "[15, 14, 13, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "self",
+       "to": "location",
+       "distance": 350
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[60, 120, 180, 240]"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "enemies_in_area",
+       "duration": "[2, 2.5, 3, 3.5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；沉默可被驱散",
+    "帕克最远传送 350 码，在落点释放 400 半径的仙尘"
+   ]
+  },
+  "E": {
+   "name": "Phase Shift",
+   "kind": "channel",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.01,
+    "channel": "[1, 1.75, 2.5, 3.25]",
+    "cooldown": "[8, 7.5, 7, 6.5]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "phase_shift",
+       "duration": "[1, 1.75, 2.5, 3.25]"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "self",
+       "duration": "[1, 1.75, 2.5, 3.25]"
+      },
+      {
+       "type": "status",
+       "kind": "untargetable",
+       "to": "self",
+       "duration": "[1, 1.75, 2.5, 3.25]"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack"
+       ],
+       "duration": "[1, 1.75, 2.5, 3.25]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明是否穿透技能免疫和能否驱散",
+    "持续施法期间帕克进入另一维度，免疫伤害，写成无敌加不可选中；会躲开飞行中的攻击和技能弹道",
+    "持续施法中不能移动和攻击；可以随时取消，未建模"
+   ]
+  },
+  "D": {
+   "name": "Ethereal Jaunt",
+   "kind": "active",
+   "cast": {
+    "targeting": "self"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "if": "orb_flying",
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "self",
+       "to": "illusory_orb"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "orb_flying"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "只在幻象法球飞行中可用，帕克传送到法球位置",
+    "传送后法球消失：资料没有说，按游戏知识写成清除法球状态"
+   ]
+  },
+  "F": {
+   "name": "Puckish",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "custom",
+     "desc": "帕克躲开（脱离）一次攻击，防御塔的攻击除外",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "0.03 * HP"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.03 * max_mana"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "帕克躲开一个指向性技能弹道",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "3 * 0.03 * HP"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "3 * 0.03 * max_mana"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "每躲开一次攻击回复 3% 最大生命和最大法力；躲开指向性技能弹道回复 3 倍"
+   ]
+  },
+  "R": {
+   "name": "Dream Coil",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "coil_distance": "被缠绕的英雄离线圈中心的距离"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 750,
+    "radius": 375,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 175, 225]"
+    },
+    "cooldown": "[80, 75, 70]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[175, 250, 325]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 0.5
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "coiled",
+       "duration": "[5, 5.5, 6]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "被缠绕的英雄离开线圈中心超过 600 码，线圈断裂",
+     "if": "coiled and coil_distance > 600",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[200, 300, 400]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[1.5, 2, 2.5]"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "coiled"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "只影响 375 范围内的敌方英雄：初始伤害并眩晕 0.5 秒，然后被拴在线圈上 5/5.5/6 秒",
+    "资料没有说初始眩晕 0.5 秒，按数据 stun_duration 推断",
+    "离开线圈中心 600 码时断裂，造成断裂伤害并眩晕 1.5/2/2.5 秒"
+   ]
+  }
+ }
+}

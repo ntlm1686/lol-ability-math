@@ -1,0 +1,330 @@
+{
+ "hero": "enchantress",
+ "state": {
+  "enchanted": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被魅惑的敌方英雄：被减速，魅惑女妖对其攻击距离增加，时长随技能等级变化"
+  },
+  "dominated_creep": {
+   "kind": "entity",
+   "on": "self",
+   "max": 1,
+   "duration": null,
+   "desc": "被控制的小兵，最多 1 个，时长随技能等级变化"
+  },
+  "attendants": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "自然助手的小精灵在治疗，时长随技能等级变化"
+  },
+  "little_friends": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 6,
+   "desc": "被小伙伴们围攻的目标"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Impetus",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "distance": "攻击时魅惑女妖与目标的距离",
+    "is_illusion": "目标是幻象为 1，否则为 0"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 575,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[40, 45, 50, 55]"
+    },
+    "cooldown": "[6, 4, 2, 0]"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "[0.05, 0.10, 0.15, 0.20] * min(distance, 1750) * (2 if is_illusion else 1)"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "abilityduration": "中文：数据里的 DURATION 1.5 秒，描述没有提到，含义不明（可能是附魔攻击的内部计时），不建模"
+   },
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫",
+    "法球技能：开启（自动施放）时每次攻击附加伤害 = 距离 × 5%/10%/15%/20%，距离最多算 1750",
+    "对幻象伤害加倍"
+   ]
+  },
+  "W": {
+   "name": "Enchant",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "target_is_creep": "目标是小兵为 1，是英雄为 0",
+    "creep_level": "目标小兵的等级",
+    "creep_xp": "被控制小兵的经验奖励"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[500, 600, 700, 800]",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "70"
+    },
+    "cooldown": "[30, 24, 18, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "if": "not target_is_creep",
+     "do": [
+      {
+       "type": "special",
+       "desc": "对目标英雄施加基础驱散"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "enchanted",
+       "duration": "[3.5, 4, 4.5, 5]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.30, 0.40, 0.50, 0.60]",
+       "duration": "[3.5, 4, 4.5, 5]"
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "[50, 100, 150, 200]",
+       "duration": "[3.5, 4, 4.5, 5]"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.3,
+     "if": "target_is_creep and creep_level <= [4, 5, 6, 6]",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "dominated_creep",
+       "amount": "[45, 70, 95, 120]"
+      },
+      {
+       "type": "buff",
+       "stat": "HP",
+       "to": "dominated_creep",
+       "amount": "[175, 250, 325, 400]",
+       "duration": "[45, 70, 95, 120]"
+      },
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "dominated_creep",
+       "amount": "[0, 20, 40, 60]",
+       "duration": "[45, 70, 95, 120]"
+      },
+      {
+       "type": "special",
+       "desc": "控制小兵期间获得其经验奖励的 40%；最多同时控制 1 个，新控制的替换旧的"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "xp",
+       "amount": "0.40 * creep_xp"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散；驱散类型为基础驱散",
+    "资料描述里的 3.5 秒是 1 级数值，数据为 3.5/4/4.5/5 秒，用数据；减速 30/40/50/60%",
+    "攻击距离加成只对被魅惑的目标有效，魅惑女妖和她的单位都获得；这里只写了魅惑女妖自己",
+    "资料描述里的 45 秒是 1 级数值，数据为 45/70/95/120 秒，用数据",
+    "能控制的小兵最高等级 4/5/6/6；被控制的小兵加最大生命 175/250/325/400 和攻击力 0/20/40/60",
+    "经验奖励的 40% 指被控制小兵被杀或死亡时的经验，资料没说清楚是什么时候获得，未精确建模"
+   ]
+  },
+  "E": {
+   "name": "Nature's Attendants",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 275,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "140"
+    },
+    "cooldown": "35"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "attendants",
+       "duration": "[7, 9, 11, 13]"
+      },
+      {
+       "type": "spawn",
+       "entity": "9 只小精灵",
+       "at": "self",
+       "count": 9
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "attendants",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "[4, 8, 12, 16] * 0.5"
+      },
+      {
+       "type": "heal",
+       "to": "allies_in_area",
+       "amount": "[4, 8, 12, 16] * 0.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "9 只小精灵在魅惑女妖周围 275 范围持续 7/9/11/13 秒，每 0.5 秒治疗一次",
+    "每秒治疗 4/8/12/16 理解为每只小精灵各自的治疗量还是总量资料没有说清；这里按总量写（每秒 4/8/12/16），如果是每只小精灵则总量要乘 9"
+   ]
+  },
+  "D": {
+   "name": "Little Friends",
+   "kind": "active",
+   "inputs": {
+    "units_nearby": "目标 1200 范围内被吸引去攻击它的单位数量"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 750,
+    "radius": 1200,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "20"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "little_friends"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "target",
+       "duration": "min(5, 2 + 0.5 * units_nearby)"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "units_in_area",
+       "amount": "70",
+       "duration": 6
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "units_in_area",
+       "amount": "100",
+       "duration": 6
+      },
+      {
+       "type": "special",
+       "desc": "1200 范围内的小兵（友方、敌方、中立）攻击被选中的目标 6 秒"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "缠绕时长 = 2 秒 + 每个周围单位 0.5 秒，最多 5 秒；资料没说“单位”具体包括哪些，用输入 units_nearby",
+    "移动速度加成 100 理解为固定值，资料没写是否百分比",
+    "资料没给施法时间，写 0"
+   ]
+  },
+  "R": {
+   "name": "Untouchable",
+   "kind": "passive",
+   "max_rank": 3,
+   "events": [
+    {
+     "when": "attacked",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "attacker",
+       "amount": "-1 * [110, 160, 210]",
+       "duration": 4
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "魅惑女妖被攻击时，攻击者的攻击速度降低 110/160/210，持续 4 秒"
+   ]
+  },
+  "P": {
+   "name": "Rabble-Rouser",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "custom",
+     "desc": "中立小兵或魅惑女妖控制的单位伤害敌方英雄",
+     "do": [
+      {
+       "type": "special",
+       "desc": "这些单位对敌方英雄造成额外伤害；数据里没有加成数值"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "资料没有给出额外伤害的数值，无法量化"
+   ]
+  }
+ }
+}

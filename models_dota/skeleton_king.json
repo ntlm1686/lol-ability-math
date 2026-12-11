@@ -1,0 +1,429 @@
+{
+ "hero": "skeleton_king",
+ "state": {
+  "wraithfire_dot": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 2,
+   "desc": "冥火暴击眩晕结束后的持续伤害和减速"
+  },
+  "skeleton_charges": {
+   "kind": "stack",
+   "on": "self",
+   "duration": null,
+   "desc": "白骨守卫的充能，上限随等级变化"
+  },
+  "kill_progress": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "击杀计数，每 2 个小兵（英雄算 4 个）给 1 层充能"
+  },
+  "spawning": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "正在逐个召唤骷髅"
+  },
+  "mortal_cd": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 5,
+   "desc": "致死一击的冷却"
+  },
+  "wraith_form": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 4.25,
+   "desc": "幽魂形态：死亡被推迟"
+  },
+  "reincarnating": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 3,
+   "desc": "重生中"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Wraithfire Blast",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 525,
+    "speed": 1200,
+    "cast_time": 0.35,
+    "cost": {
+     "resource": "mana",
+     "amount": "[95, 110, 125, 140]"
+    },
+    "cooldown": "[14, 12, 10, 8]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.35,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[80, 100, 120, 140]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[1.2, 1.4, 1.6, 1.8]"
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": "0.35 + [1.2, 1.4, 1.6, 1.8]",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "wraithfire_dot"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.20",
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "wraithfire_dot",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[20, 40, 60, 80]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "命中时间只算 0.35 秒施法时间，没算 1200 速度的弹道飞行时间",
+    "眩晕结束后 2 秒内每秒造成持续伤害并减速 20%（数据的 SLOW DURATION 2 同时当作持续伤害时长）"
+   ]
+  },
+  "W": {
+   "name": "Bone Guard",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "hero_kill": "这次击杀的是英雄时为 1，小兵时为 0"
+   },
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[70, 85, 100, 115]"
+    },
+    "cooldown": "45"
+   },
+   "events": [
+    {
+     "when": "kill",
+     "do": [
+      {
+       "type": "state",
+       "op": "accumulate",
+       "name": "kill_progress",
+       "amount": "4 if hero_kill else 1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "击杀计数满 2",
+     "if": "kill_progress >= 2 and skeleton_charges < [3, 4, 5, 6]",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "skeleton_charges",
+       "amount": "floor(kill_progress / 2)"
+      },
+      {
+       "type": "state",
+       "op": "accumulate",
+       "name": "kill_progress",
+       "amount": "-2 * floor(kill_progress / 2)"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "if": "skeleton_charges > 0",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "spawning",
+       "duration": "0.25 * skeleton_charges"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "spawning",
+     "every": 0.25,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "skeleton",
+       "at": "self",
+       "count": 1,
+       "duration": 40,
+       "bonus_hero_damage": "[24, 28, 32, 36]",
+       "bonus_damage": "[0, 5, 10, 15]",
+       "gold_bounty": 5,
+       "xp_bounty": 5,
+       "building_damage_reduction": 0.35
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "骷髅第一次被击杀，3 秒后原地复活一次",
+     "t": 3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "skeleton",
+       "at": "corpse",
+       "count": 1
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "spawning",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "skeleton_charges"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "每杀 2 个小兵得 1 层充能，击杀英雄按 4 个小兵计（数据 SKELETON CHARGES PER HERO MULTIPLIER 4），即 2 层；上限 3/4/5/6 层",
+    "施放时花掉所有充能，每 0.25 秒召唤一个骷髅，骷髅存在 40 秒；第一次被击杀 3 秒后复活一次",
+    "骷髅对英雄额外造成 24/28/32/36 伤害；对建筑伤害降低 35%；被击杀给 5 金 5 经验",
+    "TALENT SKELETON DAMAGE 0/5/10/15 从名字看是天赋给的骷髅攻击力，写成骷髅的额外攻击力，资料没有说明来源",
+    "骷髅受吸血鬼精神的吸血效果，未建模"
+   ]
+  },
+  "E": {
+   "name": "Mortal Strike",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "cooldown": "5"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "if": "not mortal_cd",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "([1.6, 2.0, 2.4, 2.8] - 1) * AD",
+       "no_proc": true
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "mortal_cd"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "wraith_cd_mult": "中文：幽魂形态下冷却倍数 1（即不变），描述没有提到，不单独建模"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "每 5 秒一次攻击造成暴击，倍率 160/200/240/280%；写成额外 (倍率 - 1) × 攻击力 的物理伤害",
+    "数据的目标类型只有英雄，资料没说对非英雄是否生效"
+   ]
+  },
+  "D": {
+   "name": "Vampiric Spirit",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "lifesteal",
+       "to": "self",
+       "amount": "0.20"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "冥魂大帝受到致命伤害，且这次不会重生",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "wraith_form"
+      },
+      {
+       "type": "status",
+       "kind": "death_delayed",
+       "to": "self",
+       "duration": 4.25
+      },
+      {
+       "type": "status",
+       "kind": "free_pathing",
+       "to": "self",
+       "duration": 4.25
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": null,
+       "duration": 4.25
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": null,
+       "duration": 4.25
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "wraith_form",
+     "do": [
+      {
+       "type": "special",
+       "desc": "幽魂形态结束，冥魂大帝死亡，且不能重生"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "吸血 20%（LIFESTEAL 20 理解为百分比）",
+    "死亡时变成可自由穿行的幽魂 4.25 秒，之后死亡；资料没有给攻速和移速加成的数值，写成 null",
+    "资料说变成幽魂后不能重生；这里理解为重生可用时先重生，不变幽魂，资料没有明确说明顺序"
+   ]
+  },
+  "R": {
+   "name": "Reincarnation",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "radius": 600,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[220, 110, 0]"
+    },
+    "cooldown": "[180, 150, 120]"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "冥魂大帝死亡，且大招冷却完毕、魔法足够",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "reincarnating"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.75",
+       "duration": 4
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "-75",
+       "duration": 4
+      },
+      {
+       "type": "spawn",
+       "entity": "skeleton",
+       "at": "each_nearby_enemy_hero"
+      },
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "amount": "[220, 110, 0]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "reincarnating",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "HP"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "max_mana"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "self",
+       "amount": "cur_hp",
+       "no_proc": true
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "死亡后 3 秒在原地复活；死亡时 600 范围内敌人减速 75% 移速和 75 攻速，持续 4 秒",
+    "复活时为每个附近敌方英雄召出一个骷髅去攻击它，骷髅属性资料没有给出",
+    "资料没有说明，复活后生命和魔法回满，按游戏知识写入",
+    "可以对自己施放立即死亡（从而触发重生），写成对自己造成等于当前生命的伤害；数据目标类型是友方英雄，对队友施放的效果资料没有说明",
+    "魔法消耗 220/110/0 在触发重生时扣除"
+   ]
+  }
+ }
+}

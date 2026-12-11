@@ -35,12 +35,13 @@ from model_lib import evaluate
 CFG = {"w_atom": 0.9, "w_num": 0.1, "w_text": 0.0, "w_champ": 0.25, "w_bag": 0.3, "w_prof": 0.4, "families": True}
 
 HARD = {"stun", "root", "airborne", "suppress", "charm", "fear", "taunt", "sleep", "knockdown", "polymorph"}
-IMMUNE = {"untargetable", "invulnerable", "stasis"}
+IMMUNE = {"untargetable", "invulnerable", "stasis", "banished"}  # last: Dota models
 STEALTH = {"stealth", "camouflage", "invisible"}
-CC_IMMUNE = {"cc_immune", "unstoppable", "displacement_immune", "slow_immune", "debuff_immune"}
+CC_IMMUNE = {"cc_immune", "unstoppable", "displacement_immune", "slow_immune", "debuff_immune", "debuff_immunity", "spell_immune"}
 TOUGH = {"damage_reduction", "magic_damage_reduction", "physical_damage_reduction", "dodge", "dodge_basic_attacks",
-         "block_basic_attacks", "min_health_threshold"}
-CLEANSE = {"cc_cleanse", "cleanse_cc", "cleanse_slows", "cleanse"}
+         "block_basic_attacks", "min_health_threshold",
+         "evasion", "damage_immunity", "physical_immunity", "attack_immune", "damage_block", "cannot_die", "ethereal"}
+CLEANSE = {"cc_cleanse", "cleanse_cc", "cleanse_slows", "cleanse", "basic_dispel", "strong_dispel"}
 KEYWORDS = {  # player concepts that the format has no field for: looked up in the model's free-text parts
     "terrain": r"terrain|wall|pillar|arena|地形|墙",
     "death": r"\bfatal|revive|rebirth|zombie|复活|死亡后|阵亡后|致命伤害",
@@ -98,6 +99,8 @@ def first_number(v):
 
 def stat_family(stat):
     s = re.sub(r"(_pct|_flat|_total|^bonus_|^total_|_cap.*)", "", str(stat))
+    s = {"HP_regen": "hp_regen", "slow_resistance": "slow_resist", "status_resistance": "status_resist", "base_AD": "AD",
+         "base_AS": "AS", "MS_to_max": "MS", "MS_fixed": "MS", "MS_set": "MS", "MS_to_fixed": "MS", "crit_chance": "crit"}.get(s, s)
     return {"armor": "resist", "MR": "resist", "attack_range": "range"}.get(s, s)
 
 

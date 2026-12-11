@@ -1,0 +1,137 @@
+{
+ "hero": "snapfire",
+ "state": {
+  "shredder": {"kind": "stack", "on": "self", "max": 5, "duration": 6, "desc": "小碎嘴：剩余的强化攻击次数"},
+  "shredder_armor": {"kind": "stack", "on": "target", "duration": 5, "desc": "小碎嘴每次攻击叠加的减护甲层数"},
+  "firespit_pool": {"kind": "entity", "on": "self", "duration": 3.5, "desc": "火焰唾沫落地后留下的火池"},
+  "kisses_channel": {"kind": "buff", "on": "self", "duration": 5.5, "desc": "莫提默之吻发射期间"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Scatterblast", "kind": "active", "max_rank": 4,
+   "inputs": {"point_blank": "目标在 450 码以内（近距离）时为 1，否则为 0"},
+   "cast": {"targeting": "direction", "range": 800, "width": 250, "end_width": 400, "speed": 3000, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[85, 90, 95, 100]"}, "cooldown": "[17, 14, 11, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_cone", "amount": "[100, 160, 220, 280] * (1 + 0.25 * point_blank)"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_cone", "strength": "1.00 * (1 + 0.5 * point_blank)", "duration": "1 * (1 + 0.5 * point_blank)"},
+      {"type": "buff", "stat": "AS", "to": "enemies_in_cone", "amount": "-100 * (1 + 0.5 * point_blank)", "duration": "1 * (1 + 0.5 * point_blank)"}
+    ]}
+   ],
+   "derived": {
+    "point_blank_range": "中文：近距离判定距离 450 码，用输入 point_blank 表示目标是否在此距离内"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "命中时间只算 0.4 秒施法时间，没算冲击波以 3000 速度飞行的时间",
+    "冲击波起始宽 250、末端宽 400，写成锥形范围",
+    "移动减速和攻击减速都是 100，资料没写单位；移动减速理解为百分比（100% 减速会被游戏的最低移速限制），攻击减速理解为攻击速度数值",
+    "近距离命中：伤害提高 25%，减速强度和减速时长提高 50%"
+   ]
+  },
+  "W": {
+   "name": "Firesnap Cookie", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 650, "radius": 300, "speed": 1200, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "105"}, "cooldown": "[17, 16, 15, 14]",
+            "charges": {"max": null, "recharge": "[21, 19, 17, 15]"}},
+   "events": [
+    {"when": "hit", "t": "0.2 + 0.3", "do": [
+      {"type": "move", "kind": "dash", "who": "ally", "distance": 425, "duration": 0.484, "height": 257}
+    ]},
+    {"when": "after", "t": "0.2 + 0.3 + 0.484", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 130, 200, 270]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[1, 1.4, 1.8, 2.2]"}
+    ]}
+   ],
+   "derived": {
+    "pre_land_anim_time": "中文：落地前的动画时间，只影响表现",
+    "landing_gesture_duration": "中文：落地动作的动画时长，只影响表现"
+   },
+   "assumptions": [
+    "眩晕强驱散才能驱散",
+    "目标是友方英雄或骑着的莫提默（对自己施放）；被喂饼干的单位向前跳 425 码，跳跃 0.484 秒，高度 257",
+    "饼干以 1200 速度飞向友方目标，命中时间没算饼干飞行时间；0.3 秒 SELF CAST DELAY 按游戏知识理解为对自己施放时的延迟，这里一并算进起跳时间",
+    "落地时对 300 半径内敌人造成伤害并眩晕",
+    "数据同时有 17/16/15/14 的冷却和 21/19/17/15 的充能恢复时间，资料没有说明最大充能次数，写成 null；按游戏知识这是天赋/升级才有的充能，基础版按冷却计算"
+   ]
+  },
+  "E": {
+   "name": "Lil' Shredder", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "range": 800, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75]"}, "cooldown": "[21, 18, 15, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "shredder", "amount": "5"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "[160, 240, 320, 400]", "duration": 6},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "300", "duration": 6},
+      {"type": "buff", "stat": "BAT", "to": "self", "amount": "1", "duration": 6}
+    ]},
+    {"when": "attack_hit", "if": "shredder", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[20, 35, 50, 65] + 0.35 * AD"},
+      {"type": "state", "op": "add", "name": "shredder_armor", "amount": "1"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-0.5 * shredder_armor", "duration": 5},
+      {"type": "state", "op": "add", "name": "shredder", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": [
+    "开启后 6 秒内或打完 5 次强化攻击前有效；强化攻击的伤害写成每次攻击命中时的固定伤害 + 35% 攻击力",
+    "资料说强化攻击伤害“固定值加攻击力的百分比”，这里理解为强化攻击本身只造成这部分伤害（替代普通攻击伤害），按游戏知识",
+    "攻击速度加成 300，基础攻击间隔改为 1 秒（BAT 写成 buff，属性名 BAT 不在通用列表里）",
+    "每次攻击减 0.5 护甲，可叠加，每层持续 5 秒",
+    "800 施法距离按游戏知识是强化攻击可攻击的距离上限之类的显示数值，未单独建模"
+   ]
+  },
+  "R": {
+   "name": "Mortimer Kisses", "kind": "channel", "max_rank": 3,
+   "inputs": {"globs_hit": "命中目标的火焰唾沫数量（最多 8 个）"},
+   "cast": {"targeting": "location", "range": 3000, "radius": 275, "width": 130, "speed": 1300, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[125, 150, 175]"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "kisses_channel"},
+      {"type": "buff", "stat": "turn_rate", "to": "self", "amount": "75", "duration": 5.5}
+    ]},
+    {"when": "tick", "state": "kisses_channel", "every": "5.5 / 8", "do": [
+      {"type": "spawn", "entity": "firespit_pool", "at": "target_location"}
+    ]},
+    {"when": "hit", "t": "0.5 + 0.8", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[180, 250, 320] * globs_hit"},
+      {"type": "vision", "duration": null, "radius": 500}
+    ]},
+    {"when": "tick", "state": "firespit_pool", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 80, 100] * 0.5"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.15, 0.20, 0.25]", "duration": 1}
+    ]}
+   ],
+   "derived": {
+    "min_range": "中文：最小发射距离 600，只限制落点位置",
+    "dist_change_speed": "中文：持续施法时落点跟随右键调整的速度，只影响瞄准",
+    "max_lob_travel_time": "中文：唾沫飞行时间在 0.8 到 2 秒之间随距离变化，命中时间按最短 0.8 秒写",
+    "delay_after_last_projectile": "中文：最后一发后 0.5 秒才结束施法，只影响持续施法结束时间"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "5.5 秒内发射 8 个唾沫，写成每 5.5/8 秒一个；每个落地造成 275 半径冲击伤害并留下持续 3.5 秒的火池",
+    "火池每 0.5 秒造成一次灼烧伤害（每秒 60/80/100），减速 15/20/25%；离开火池后灼烧和减速还会持续 1 秒（BURN LINGER DURATION），写在减速时长里",
+    "唾沫飞行时间 0.8 到 2 秒，命中时间按最短的 0.8 秒；飞行中提供 500 范围视野，视野持续时间资料没有给出，写成 null",
+    "持续施法期间转身速度改为 75（资料说转身速度降低）",
+    "最小发射距离 600 码；每个唾沫可以用右键重新指定落点，未建模",
+    "冲击伤害用输入 globs_hit 表示命中的唾沫个数"
+   ]
+  },
+  "P": {
+   "name": "Boomstick", "kind": "passive",
+   "inputs": {"distance": "斯纳普菲尔与目标的距离（码）"},
+   "events": [
+    {"when": "damage_dealt", "do": [
+      {"type": "buff", "stat": "damage_amp", "to": "self", "amount": "0.35 * min(1, max(0, (495 - distance) / (495 - 50)))"}
+    ]}
+   ],
+   "assumptions": [
+    "距离 50 码以内伤害提高 35%（最大值），495 码以外不提高；中间按线性变化，资料没有说明是线性",
+    "资料只说“对附近敌人造成更多伤害”，理解为对所有伤害都生效"
+   ]
+  }
+ }
+}

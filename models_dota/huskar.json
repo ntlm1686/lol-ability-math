@@ -1,0 +1,257 @@
+{
+ "hero": "huskar",
+ "state": {
+  "burning_spear": {
+   "kind": "stack",
+   "on": "target",
+   "duration": 9,
+   "desc": "燃烧之矛的灼烧层数，每次攻击加一层"
+  },
+  "life_break": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "牺牲的减速，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Inner Fire",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "dist": "敌人与哈斯卡的距离"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 500,
+    "cast_time": 0.35,
+    "cost": {
+     "resource": "health",
+     "amount": "[75, 100, 125, 150]"
+    },
+    "cooldown": "[17, 15, 13, 11]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.35,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[110, 180, 250, 320]"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "enemies_in_area",
+       "duration": "[1.5, 2, 2.5, 3]"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_in_area",
+       "to": "away_from_self",
+       "distance": "max(400 - dist, 25)",
+       "duration": "max(1 * (400 - dist) / 400, 0.4)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "消耗 75/100/125/150 生命，没有魔法消耗",
+    "描述说沉默，但数据的持续时间键名是 disarm_duration（缴械）；按描述写成沉默，实际可能是缴械",
+    "把敌人击退到离哈斯卡 400 的距离，最少推 25；击退时间最长 1 秒、最短 0.4 秒，按推的距离线性换算是假设"
+   ]
+  },
+  "W": {
+   "name": "Burning Spear",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 450
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "self",
+       "amount": "0.02 * cur_hp"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "burning_spear",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "burning_spear",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "burning_spear * ([4, 8, 12, 16] + 0.006 * HP)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "法球（自动施放）技能，每次攻击消耗 2% 生命；资料没说是当前生命还是最大生命，这里写成当前生命，并按血魔法写成每次攻击对自己的魔法伤害（不写在 cast.cost 里，避免重复）",
+    "每层灼烧每秒造成 4/8/12/16 + 哈斯卡最大生命 0.6% 的魔法伤害；MAX HEALTH BURN 0.6 理解为哈斯卡最大生命的 0.6%，资料没说明是谁的最大生命",
+    "每次攻击加一层并刷新 9 秒持续时间；游戏里每层独立计时，这里简化为一起刷新"
+   ]
+  },
+  "E": {
+   "name": "Berserker's Blood",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[170, 220, 270, 320] * min((1 - hp_pct) / (1 - 0.10), 1)"
+      },
+      {
+       "type": "buff",
+       "stat": "hp_regen",
+       "to": "self",
+       "amount": "[0.25, 0.40, 0.55, 0.70] * STR * min((1 - hp_pct) / (1 - 0.10), 1)"
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "self",
+       "amount": "[0.15, 0.20, 0.25, 0.30] * min((1 - hp_pct) / (1 - 0.10), 1)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "加成随损失生命线性增长，生命降到 10% 时达到最大：攻速 170/220/270/320，生命回复为力量的 25/40/55/70%，魔抗 15/20/25/30%；线性增长是假设"
+   ]
+  },
+  "D": {
+   "name": "Blood Magic",
+   "kind": "passive",
+   "inputs": {
+    "item_mana_cost": "物品的魔法消耗"
+   },
+   "events": [
+    {
+     "when": "ability_cast",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "self",
+       "amount": "item_mana_cost"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "哈斯卡没有魔法；物品的魔法消耗改为生命消耗",
+    "哈斯卡的所有生命消耗都算魔法伤害，可被魔抗减免；这里只写了物品消耗，技能的生命消耗写在各技能里",
+    "ability_cast 这里借用表示使用物品，词汇里没有“使用物品”的触发"
+   ]
+  },
+  "R": {
+   "name": "Life Break",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 550,
+    "speed": 1200,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "health",
+     "amount": "[0.32, 0.38, 0.44] * cur_hp"
+    },
+    "cooldown": "[15, 13, 11]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target",
+       "speed": 1200
+      },
+      {
+       "type": "status",
+       "kind": "debuff_immunity",
+       "to": "self",
+       "duration": null
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "self",
+       "amount": "0.80",
+       "duration": null
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[0.32, 0.38, 0.44] * t_cur_hp"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "life_break",
+       "duration": "[3, 4, 5]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.60",
+       "duration": "[3, 4, 5]"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "target",
+       "amount": "[-60, -100, -140]",
+       "duration": "[3, 4, 5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散（基础驱散）",
+    "哈斯卡以 1200 速度跃向目标，跃起期间免疫减益并有 80% 魔抗；命中时间只算施法时间，没算飞行时间",
+    "造成目标当前生命 32/38/44% 的魔法伤害，自己付出当前生命 32/38/44%，写在 cast.cost 里（按血魔法，这个消耗算魔法伤害、可被魔抗减免）",
+    "目标移速降低 60%，攻速降低 60/100/140，持续 3/4/5 秒"
+   ]
+  }
+ }
+}

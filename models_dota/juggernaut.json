@@ -1,0 +1,338 @@
+{
+ "hero": "juggernaut",
+ "state": {
+  "blade_fury": {
+   "kind": "flag",
+   "on": "self",
+   "duration": 5,
+   "desc": "剑刃风暴旋转中"
+  },
+  "healing_ward": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "治疗守卫，持续时间随等级变化"
+  },
+  "bladeform": {
+   "kind": "stack",
+   "on": "self",
+   "max": 12,
+   "duration": null,
+   "desc": "剑形层数：不受伤害每 2 秒加一层"
+  },
+  "omnislash": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "无敌斩进行中，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Blade Fury",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 260,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "110"
+    },
+    "cooldown": "[30, 26, 22, 18]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "blade_fury",
+       "amount": "5"
+      },
+      {
+       "type": "status",
+       "kind": "debuff_immunity",
+       "to": "self",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "self",
+       "amount": "0.80",
+       "duration": 5
+      },
+      {
+       "type": "status",
+       "kind": "basic_dispel",
+       "to": "self"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "blade_fury",
+     "every": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[85, 115, 145, 175] * 0.2"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "blade_fury",
+     "do": [
+      {
+       "type": "status",
+       "kind": "basic_dispel",
+       "to": "self"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "旋转 5 秒，期间免疫减益并有 80% 魔抗；开始和结束时各做一次基础驱散",
+    "每秒伤害 85/115/145/175，每 0.2 秒结算一次；剑舞的暴击也作用于剑刃风暴（写在剑舞里）"
+   ]
+  },
+  "W": {
+   "name": "Healing Ward",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 350,
+    "radius": 400,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "110"
+    },
+    "cooldown": "60"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "healing_ward",
+       "at": "location",
+       "duration": "[18, 20, 22, 24]",
+       "move_speed": 325
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "healing_ward",
+       "amount": "[18, 20, 22, 24]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "healing_ward",
+     "every": 1,
+     "do": [
+      {
+       "type": "heal",
+       "to": "allies_in_area",
+       "amount": "[0.02, 0.03, 0.04, 0.05] * HP"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "守卫 400 范围内的友方单位每秒回复最大生命的 2/3/4/5%；HP 这里表示接受治疗者的最大生命",
+    "描述写“持续 18 秒”，数据是 18/20/22/24，按数据写",
+    "守卫以 325 移动速度移动（描述给出的数字）"
+   ]
+  },
+  "E": {
+   "name": "Blade Dance",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "attack_hit",
+     "chance": "0.35",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "([1.40, 1.60, 1.80, 2.00] - 1) * AD"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "blade_fury",
+     "every": 0.2,
+     "chance": "0.35",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "([1.40, 1.60, 1.80, 2.00] - 1) * [85, 115, 145, 175] * 0.2"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "35% 几率暴击，暴击伤害 140/160/180/200%；写成暴击时额外造成 (倍数 − 1) × 攻击力",
+    "剑刃风暴的每跳伤害也能暴击；伤害数值 85/115/145/175 来自剑刃风暴"
+   ]
+  },
+  "D": {
+   "name": "Bladeform",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "custom",
+     "desc": "主宰连续 2 秒没有受到伤害",
+     "t": 2,
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "bladeform",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "base_AGI_pct",
+       "to": "self",
+       "amount": "0.025 * bladeform"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.01 * bladeform"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "bladeform",
+       "t": 2
+      },
+      {
+       "type": "special",
+       "desc": "受到伤害后层数在 2 秒内消失"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "每层加 2.5% 基础敏捷和 1% 移动速度，最多 12 层；base_AGI_pct 是自造属性名",
+    "受到伤害后层数在 2 秒内全部消失（写成 2 秒后清空）"
+   ]
+  },
+  "R": {
+   "name": "Omnislash",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "slash_count": "无敌斩期间的斩击次数（由攻速 × 1.4 决定）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 450,
+    "radius": 425,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[200, 275, 350]"
+    },
+    "cooldown": "120"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "omnislash",
+       "duration": "[3, 3.25, 3.5]"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "self",
+       "duration": "[3, 3.25, 3.5]"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "40",
+       "duration": "[3, 3.25, 3.5]"
+      },
+      {
+       "type": "buff",
+       "stat": "attack_rate_mult",
+       "to": "self",
+       "amount": "1.4",
+       "duration": "[3, 3.25, 3.5]"
+      },
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "self",
+       "to": "target"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "每次斩击：跳到 425 范围内随机一个敌人（可以是上一个）并攻击",
+     "if": "omnislash",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "AD + [25, 30, 35]"
+      },
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "self",
+       "to": "random_enemy_in_area"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 3/3.25/3.5 秒，期间无敌、攻速 +40；斩击频率 = 攻击频率 × 1.4",
+    "每次斩击是一次带 25/30/35 额外伤害的攻击；额外伤害理解为加到攻击力上",
+    "附近没有敌人时提前结束"
+   ]
+  }
+ }
+}

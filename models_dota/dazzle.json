@@ -1,0 +1,407 @@
+{
+ "hero": "dazzle",
+ "state": {
+  "poisoned": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "剧毒之触：持续伤害和减速，时长随技能等级变化"
+  },
+  "poison_hits": {
+   "kind": "stack",
+   "on": "target",
+   "duration": null,
+   "desc": "剧毒之触期间被戴泽攻击的次数，每次加深减速"
+  },
+  "grave": {
+   "kind": "buff",
+   "on": "target",
+   "duration": null,
+   "desc": "薄葬：友方不会死亡，时长随技能等级变化"
+  },
+  "weave": {
+   "kind": "stack",
+   "on": "target",
+   "duration": 6.9,
+   "desc": "编织层数：友方每层加护甲，敌方每层减护甲，各层独立计时"
+  },
+  "nothl": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "暗影投射：戴泽灵魂出窍，1～12 秒"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Poison Touch",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[500, 600, 700, 800]",
+    "radius": 200,
+    "end_radius": 300,
+    "length": "[600, 700, 800, 900]",
+    "speed": 1300,
+    "cast_time": 0.3,
+    "max_targets": "[2, 4, 6, 8]",
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 130, 135, 140]"
+    },
+    "cooldown": "[24, 21, 18, 15]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "poisoned",
+       "duration": "[3.5, 5, 6.5, 8]"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "poison_hits"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "poisoned",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_cone",
+       "amount": "[16, 28, 40, 52]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_cone",
+       "strength": "[0.13, 0.16, 0.19, 0.22] + [0.025, 0.03, 0.035, 0.04] * poison_hits",
+       "duration": 1
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "poisoned",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "poisoned",
+       "duration": "[3.5, 5, 6.5, 8]"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "poison_hits",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "向目标方向放出一个锥形毒雾，起点宽 200、终点宽 300、长 600/700/800/900，最多命中 2/4/6/8 个敌方单位；命中时间只算施法时间",
+    "每秒伤害写成每 1 秒结算一次，减速写成每秒刷新 1 秒",
+    "戴泽每次攻击中毒目标都会刷新持续时间并让减速多 2.5/3/3.5/4%",
+    "游戏里锥形的“目标单位”就是施法方向，这里 cast.targeting 写成单位目标"
+   ]
+  },
+  "W": {
+   "name": "Shallow Grave",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "ally_missing_pct": "友方损失生命的比例（0～1）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 900,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 100, 110, 120]"
+    },
+    "cooldown": "[30, 26, 22, 18]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "grave",
+       "duration": "[4, 4.5, 5, 5.5]"
+      },
+      {
+       "type": "status",
+       "kind": "cannot_die",
+       "to": "ally",
+       "duration": "[4, 4.5, 5, 5.5]"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "grave",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "heal_amp",
+       "to": "ally",
+       "amount": "[0.03, 0.05, 0.07, 0.09] * floor(ally_missing_pct * 10)"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "fx_halo_height": "中文：光环特效的高度，只影响表现"
+   },
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "生命最低降到 1 点，不会死亡",
+    "每损失 10% 生命，受到的治疗增强 3/5/7/9%；按整 10% 计算（向下取整），资料没有说明是否取整"
+   ]
+  },
+  "E": {
+   "name": "Shadow Wave",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "radius": 185,
+    "bounce_radius": 475,
+    "max_targets": "[3, 4, 5, 6]",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "90"
+    },
+    "cooldown": "[10, 9, 8, 7]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "heal",
+       "to": "allies_bounced",
+       "amount": "[85, 105, 125, 145]"
+      },
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "[85, 105, 125, 145]"
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "[85, 105, 125, 145]",
+       "radius": 185
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "暗影波在 475 范围内的友方之间弹跳，最多 3/4/5/6 个目标（含戴泽）；戴泽总会被治疗",
+    "资料只给了伤害数值，治疗量按游戏知识取同一个数值，资料没有单独给出",
+    "每个被治疗的友方周围 185 半径内的敌人受到伤害；同一个敌人能否被多次伤害资料没有说明，这里只算一次"
+   ]
+  },
+  "P": {
+   "name": "Weave",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "ability_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "weave",
+       "amount": "1"
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "allies_affected",
+       "amount": "1",
+       "duration": 6.9
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "target",
+       "amount": "-1",
+       "duration": 6.9
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "戴泽的技能作用到的友方每层 +1 护甲、敌方每层 -1 护甲，持续 6.9 秒；多次作用可叠加，各层独立计时",
+    "affects_allies = 1 和 affects_enemies = 1 表示友方和敌方都受影响，已体现在两条增益里"
+   ]
+  },
+  "R": {
+   "name": "Nothl Projection",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "leash_distance": "灵魂离身体的距离",
+    "projection_time": "灵魂出窍已持续的时间（秒）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 450,
+    "speed": 1700,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 150, 200]"
+    },
+    "cooldown": "[70, 60, 50]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self_spirit",
+       "to": "target_point",
+       "speed": 1700
+      },
+      {
+       "type": "spawn",
+       "entity": "dazzle_body",
+       "at": "self"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "nothl",
+       "duration": 12
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "self",
+       "duration": 12
+      },
+      {
+       "type": "lock",
+       "what": [
+        "end_projection"
+       ],
+       "duration": 1
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "if": "projection_time >= 1",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "nothl"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "灵魂离身体超过拴绳距离",
+     "if": "nothl and leash_distance > 1600",
+     "do": [
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "self",
+       "to": "dazzle_body",
+       "speed": "50 + 1.5 * (leash_distance - 1600)"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "nothl",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "dazzle_body",
+       "duration": 0.5,
+       "min_speed": 500
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "暗影投射期间剧毒之触命中",
+     "if": "nothl",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "polymorph",
+       "to": "enemies_in_cone",
+       "duration": "[1.4, 1.6, 1.8]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "暗影投射期间施放的薄葬结束",
+     "if": "nothl",
+     "do": [
+      {
+       "type": "heal",
+       "to": "ally",
+       "amount": "[225, 300, 375]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "暗影投射期间施放暗影波",
+     "if": "nothl",
+     "do": [
+      {
+       "type": "cooldown",
+       "op": "reduce_pct",
+       "ability": "E",
+       "amount": "[0.30, 0.40, 0.50]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散；资料没有给出是否穿透技能免疫",
+    "灵魂以 1700 速度飞向目标点，无敌，可以施法、攻击、用物品；身体留在原地，有可见的拴绳",
+    "持续最少 1 秒、最多 12 秒，1 秒后可提前结束；结束时灵魂用 0.5 秒（最低速度 500）回到身体",
+    "拴绳：灵魂超过 1600 距离时被拉回，基础拉力 50，距离越远拉力增加（leash_increase 1.5）；具体公式资料没有给出，这里写的拉力公式只是示意",
+    "强化：剧毒之触附带 1.4/1.6/1.8 秒妖术，薄葬结束时治疗 225/300/375，暗影波冷却减少 30/40/50%",
+    "身体是否可以被攻击、身体受伤如何处理资料没有说明，未建模"
+   ]
+  }
+ }
+}

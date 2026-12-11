@@ -1,0 +1,372 @@
+{
+ "hero": "storm_spirit",
+ "state": {
+  "remnant": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 12,
+   "desc": "残影：走向目标点，敌人靠近时爆炸"
+  },
+  "vortexed": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被电子漩涡拉扯的目标，时长随技能等级变化"
+  },
+  "overload_charge": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "超负荷充能：施放技能后获得，下次攻击释放"
+  },
+  "ball": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "球状闪电飞行中"
+  },
+  "galvanized_charges": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "电化的击杀层数（死亡时失去 2 层），每层加法力回复"
+  },
+  "galvanized_total": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "电化累计获得过的层数（不因死亡减少），每层永久加法力回复"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Static Remnant",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 800,
+    "radius": 300,
+    "speed": 300,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[70, 80, 90, 100]"
+    },
+    "cooldown": "3.5"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "remnant",
+       "at": "self",
+       "moves_to": "target_location",
+       "speed": 300
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "remnant",
+       "amount": "12"
+      },
+      {
+       "type": "vision",
+       "duration": 12,
+       "radius": 100,
+       "radius_night": 100
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "残影出现 0.75 秒后（t 为最早触发时间），有敌方单位进入其 235 范围",
+     "t": 0.75,
+     "window": [
+      0.75,
+      12
+     ],
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[100, 160, 220, 280]",
+       "radius": 300,
+       "trigger_radius": 235
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "remnant"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "is_point_targeted": "中文：数据标记“可对地点施放”（值 1），不是数值，体现在 targeting = location"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "资料没给施法时间，写 0",
+    "残影以 300 速度走向目标点，持续 12 秒；0.75 秒的延迟理解为残影出现后要过 0.75 秒才能被触发，资料只给数值名 STATIC REMNANT DELAY",
+    "敌人进入 235 范围时触发，对 300 范围内敌人造成伤害；残影本身提供 100 范围视野（白天夜晚相同）"
+   ]
+  },
+  "W": {
+   "name": "Electric Vortex",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 300,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[60, 70, 80, 90]"
+    },
+    "cooldown": "[20, 18, 16, 14]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "vortexed",
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "target",
+       "to": "self",
+       "distance": "[180, 220, 260, 300]",
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "self",
+       "strength": "0.50",
+       "duration": 3
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "目标与风暴之灵的距离超过 1200",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "vortexed"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "资料只说把敌人拉向风暴之灵；按游戏知识，被拉期间目标不能行动，写成同等时长的眩晕，这是假设",
+    "在 1.1/1.4/1.7/2 秒内把目标拉近 180/220/260/300 距离",
+    "风暴之灵自己被减速 50%，持续 3 秒",
+    "两者距离超过 1200 时拉扯中断"
+   ]
+  },
+  "E": {
+   "name": "Overload",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "ability_cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "overload_charge"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "overload_charge",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[25, 50, 75, 100]",
+       "radius": 300
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.80",
+       "duration": 0.8
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "-90",
+       "duration": 0.8
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "overload_charge"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "施放任意技能后获得一次充能，下一次攻击在目标周围 300 范围爆发：伤害、减速 80% 移动速度和 90 攻击速度，持续 0.8 秒",
+    "多次施法是否叠加多次充能资料没有说明，按只存一次"
+   ]
+  },
+  "R": {
+   "name": "Ball Lightning",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "travel": "球状闪电飞行的距离",
+    "ball_damage_per_100": "每 100 距离的伤害：数据里没有给出数字"
+   },
+   "cast": {
+    "targeting": "location",
+    "radius": 200,
+    "speed": "[1400, 1850, 2300]",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "25 + 7.5 / 100 * max_mana"
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ball"
+      },
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_location",
+       "distance": "travel",
+       "speed": "[1400, 1850, 2300]"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "self",
+       "duration": "travel / [1400, 1850, 2300]"
+      },
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "amount": "(10 + 0.65 / 100 * max_mana) * travel / 100"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "ball_damage_per_100 * travel / 100",
+       "radius": 200
+      },
+      {
+       "type": "vision",
+       "duration": "travel / [1400, 1850, 2300]",
+       "radius": 400
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "blocker_duration": "中文：数据里的 BLOCKER DURATION 5 秒，描述没有提到，含义不明（可能和路径阻挡有关），不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "数据的法力消耗是 30，但描述写明启动消耗 = 25 + 最大法力 × 7.5%，与数值名一致；按描述写在 cost 里，所以检查器提示法力消耗与数据不同",
+    "数据没有冷却，未写 cooldown",
+    "每飞 100 距离消耗 10 + 最大法力 × 0.65%；法力耗尽或到达目标点时停止",
+    "伤害按每 100 距离计算，但数据里没有伤害数字，用输入 ball_damage_per_100 代替；对 200 范围内路过的敌人造成",
+    "资料没说飞行中无敌；按游戏知识飞行中无敌，这是假设",
+    "飞行中提供 400 范围视野"
+   ]
+  },
+  "D": {
+   "name": "Galvanized",
+   "kind": "passive",
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "kill",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "galvanized_charges",
+       "amount": "1"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "galvanized_total",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "风暴之灵死亡",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "galvanized_charges",
+       "amount": "-2"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "mana_regen",
+       "to": "self",
+       "amount": "0.25 * (galvanized_charges + floor(level / 3)) + 0.1 * (galvanized_total + floor(level / 3))"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "1200 范围内敌方英雄死亡（或风暴之灵击杀）加一层，范围取自数据，资料只说“每次击杀”",
+    "每 3 级自动加一层，写成 floor(等级 / 3)",
+    "每层加 0.25 法力回复；死亡时失去 2 层（层数不低于 0，未建模下限）；每获得一层还永久加 0.1 法力回复，不因死亡失去"
+   ]
+  }
+ }
+}

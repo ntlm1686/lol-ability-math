@@ -1,0 +1,141 @@
+{
+ "hero": "wisp",
+ "state": {
+  "tethered": {"kind": "flag", "on": "target", "duration": null, "desc": "羁绊连接中的友方单位"},
+  "spirits": {"kind": "entity", "on": "self", "duration": 15, "desc": "绕着艾欧转的 5 个幽魂"},
+  "overcharge": {"kind": "buff", "on": "self", "duration": 7, "desc": "过载"},
+  "relocated": {"kind": "timer", "on": "self", "duration": 12, "desc": "降临后等待返回原地"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Tether", "kind": "active", "max_rank": 4,
+   "inputs": {"heal_amt": "艾欧回复的生命值", "mana_amt": "艾欧回复的魔法值", "dist": "施法时与友方的距离"},
+   "cast": {"targeting": "unit", "range": 1600, "break_range": 1000,
+            "cost": {"resource": "mana", "amount": "40"}, "cooldown": "12"},
+   "events": [
+    {"when": "hit", "do": [
+      {"type": "state", "op": "set", "name": "tethered"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.06, 0.08, 0.10, 0.12]"},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "[0.06, 0.08, 0.10, 0.12]"}
+    ]},
+    {"when": "hit", "if": "dist > 700", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "ally", "speed": 1000, "stop_distance": 700}
+    ]},
+    {"when": "custom", "desc": "艾欧回复生命或魔法", "if": "tethered", "do": [
+      {"type": "heal", "to": "ally", "amount": "[0.55, 0.75, 0.95, 1.15] * heal_amt"},
+      {"type": "resource", "op": "restore", "resource": "mana", "to": "ally", "amount": "[0.55, 0.75, 0.95, 1.15] * mana_amt"}
+    ]},
+    {"when": "tick", "state": "tethered", "every": 0.5, "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_touching_tether", "strength": "[0.15, 0.30, 0.45, 0.60]", "duration": 0.2},
+      {"type": "buff", "stat": "AS", "to": "enemies_touching_tether", "amount": "[-15, -30, -45, -60]", "duration": 0.2}
+    ]},
+    {"when": "custom", "desc": "友方离艾欧超过 1000 码", "do": [{"type": "state", "op": "clear", "name": "tethered"}]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "tethered"}]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "移动速度加成 6/8/10/12 理解为百分比，连接期间双方都有",
+    "生命和魔法转移比例相同：艾欧回复量的 55/75/95/115% 也给到被连接的友方",
+    "连接时若相距超过 700，艾欧以 1000 速度被拉向友方直到 700 距离内（LATCH，资料没有明说）",
+    "碰到连线的敌人移动速度和攻击速度都被减 15/30/45/60，每 0.5 秒检测一次，减速持续 0.2 秒；攻速减少写成同数值的 AS 减少",
+    "友方超出 1000 码或艾欧主动取消时断开"
+   ]
+  },
+  "W": {
+   "name": "Spirits", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "min_range": 200, "default_radius": 425, "max_range": 650, "hero_hit_radius": 110, "hit_radius": 150,
+            "spirit_movement_rate": 250, "radius": 360,
+            "cost": {"resource": "mana", "amount": "[90, 100, 110, 120]"}, "cooldown": "15"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "spirits", "amount": 15},
+      {"type": "spawn", "entity": "幽魂", "at": "self", "count": 5, "t": 1}
+    ]},
+    {"when": "tick", "state": "spirits", "every": 5, "do": [
+      {"type": "special", "desc": "幽魂绕艾欧转完一圈"}
+    ]},
+    {"when": "custom", "desc": "一个幽魂碰到敌方英雄", "if": "spirits", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 50, 70, 90]", "radius": 360}
+    ]},
+    {"when": "custom", "desc": "幽魂碰到小兵", "if": "spirits", "do": [
+      {"type": "damage", "dtype": "magic", "to": "creep", "amount": "[12, 18, 24, 30]"}
+    ]},
+    {"when": "expire", "state": "spirits", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 50, 70, 90]", "radius": 360}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "5 个幽魂在 1 秒内展开，绕艾欧每 5 秒转一圈，持续 15 秒",
+    "幽魂环半径默认 425，可在 200 到 650 之间以每秒 250 的速度收放（游戏里是两个子技能按钮，合在这个技能里）",
+    "碰到敌方英雄（判定半径 110）时爆炸，对 360 半径内敌人造成伤害；小兵碰到（判定半径 150）只受少量伤害、不引爆",
+    "持续时间结束时剩下的幽魂全部爆炸；没写剩余个数，按一次爆炸写"
+   ]
+  },
+  "E": {
+   "name": "Overcharge", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cost": {"resource": "mana", "amount": "[40, 60, 80, 100]"}, "cooldown": "[25, 22, 19, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "overcharge"},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[35, 60, 85, 110]", "duration": 7},
+      {"type": "buff", "stat": "spell_amp", "to": "self", "amount": "[0.08, 0.10, 0.12, 0.14]", "duration": 7},
+      {"type": "buff", "stat": "hp_regen", "to": "self", "amount": "[0.005, 0.006, 0.007, 0.008] * HP", "duration": 7}
+    ]},
+    {"when": "cast", "if": "tethered", "do": [
+      {"type": "buff", "stat": "AS", "to": "ally", "amount": "[35, 60, 85, 110]", "duration": 7},
+      {"type": "buff", "stat": "spell_amp", "to": "ally", "amount": "[0.08, 0.10, 0.12, 0.14]", "duration": 7},
+      {"type": "buff", "stat": "hp_regen", "to": "ally", "amount": "[0.005, 0.006, 0.007, 0.008] * HP", "duration": 7}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "生命回复为每秒最大生命的 0.5/0.6/0.7/0.8%（百分比单位是假设）；给友方的回复按友方自己的最大生命计算，这里写成 HP 指接受者",
+    "施放时被羁绊连接的友方获得同样加成；施放后才连接的情况资料没有说明"
+   ]
+  },
+  "R": {
+   "name": "Relocate", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "cast_time": "[3.5, 3.25, 3]",
+            "cost": {"resource": "mana", "amount": "175"}, "cooldown": "[90, 80, 70]"},
+   "events": [
+    {"when": "hit", "t": "[3.5, 3.25, 3]", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "target_location"},
+      {"type": "state", "op": "set", "name": "relocated"}
+    ]},
+    {"when": "hit", "t": "[3.5, 3.25, 3]", "if": "tethered", "do": [
+      {"type": "move", "kind": "blink", "who": "ally", "to": "target_location"}
+    ]},
+    {"when": "expire", "state": "relocated", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "original_location"},
+      {"type": "move", "kind": "blink", "who": "ally", "to": "original_location", "if": "tethered"}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "state", "op": "clear", "name": "relocated"},
+      {"type": "move", "kind": "blink", "who": "self", "to": "original_location"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "延迟 3.5/3.25/3 秒后艾欧和被连接的友方传送到目标点，12 秒后返回原地",
+    "双击传送到己方泉水，未单独建模",
+    "资料没有说明，提前再次施放返回原地是游戏知识"
+   ]
+  },
+  "P": {
+   "name": "Equilibrium", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "damage_out_pct", "to": "self", "amount": "0.04 * hp_pct"},
+      {"type": "buff", "stat": "heal_amp", "to": "self", "amount": "0.04 * (1 - hp_pct)"},
+      {"type": "buff", "stat": "hp_regen_amp", "to": "self", "amount": "0.04 * (1 - hp_pct)"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "生命越满输出伤害加成越高，最多 4%；生命越低生命恢复和治疗加成越高，最多 4%；按生命百分比线性变化（线性是假设）",
+    "资料没有分开给生命恢复加成的数值，按治疗加成同一个 4% 写"
+   ]
+  }
+ }
+}

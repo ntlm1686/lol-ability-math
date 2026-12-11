@@ -1,0 +1,260 @@
+{
+ "hero": "skywrath_mage",
+ "state": {
+  "sealed": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "远古封印：沉默并降低魔法抗性"
+  },
+  "scion_int": {
+   "kind": "stack",
+   "on": "self",
+   "duration": 25,
+   "desc": "天选之盾的智力层数，每层独立计时 25 秒"
+  },
+  "mystic_flare": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 2,
+   "desc": "神秘之耀区域，持续 2 秒"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Arcane Bolt",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 875,
+    "speed": 500,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "70"
+    },
+    "cooldown": "[5, 4, 3, 2]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[60, 90, 120, 150] + 1.5 * INT",
+       "count": 1
+      },
+      {
+       "type": "vision",
+       "duration": 3.34,
+       "radius": 325
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "extra_bolt_search_radius": "中文：500，额外飞弹寻找目标的范围；总飞弹数只有 1 发，没有额外飞弹，用不上",
+    "secondary_bolt_interval": "中文：1 秒，额外飞弹的间隔；总飞弹数只有 1 发，用不上"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "伤害 = 基础 + 1.5 × 智力",
+    "飞弹速度 500，飞行时间未计入；飞弹提供 325 半径视野，命中后视野保留 3.34 秒"
+   ]
+  },
+  "W": {
+   "name": "Concussive Shot",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "range": 1600,
+    "radius": 250,
+    "speed": 800,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 85, 90, 95]"
+    },
+    "cooldown": "[15, 14, 13, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[120, 180, 240, 300]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.40",
+       "duration": 4
+      },
+      {
+       "type": "vision",
+       "duration": 3.34,
+       "radius": 300
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "自动打向 1600 范围内最近的敌方英雄，命中后在 250 半径内造成伤害和 40% 减速 4 秒",
+    "飞行速度 800，飞行时间未计入；300 半径视野持续 3.34 秒"
+   ]
+  },
+  "E": {
+   "name": "Ancient Seal",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[700, 750, 800, 850]",
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 90, 100, 110]"
+    },
+    "cooldown": "14"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "sealed",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "target",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "target",
+       "amount": "[-0.16, -0.20, -0.24, -0.28]",
+       "duration": "[3, 4, 5, 6]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "“受到更多法术伤害”按数值标题 INCREASED MAGIC DAMAGE 和键名 resist_debuff 理解为魔法抗性降低 16/20/24/28%"
+   ]
+  },
+  "P": {
+   "name": "Shield of the Scion",
+   "kind": "passive",
+   "inputs": {
+    "vs_hero_ability": "这次是用技能对敌方英雄造成的魔法伤害（1 是，0 否）"
+   },
+   "events": [
+    {
+     "when": "damage_dealt",
+     "if": "dmg_type == 'magic' and vs_hero_ability",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "scion_int",
+       "amount": "1"
+      },
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "13.5",
+       "duration": 10,
+       "vs": "magic"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "INT",
+       "to": "self",
+       "amount": "1 * scion_int"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "每次用技能对敌方英雄造成魔法伤害，获得 1 点智力（持续 25 秒）和 13.5 点魔法伤害护盾（持续 10 秒），每层独立计时",
+    "护盾只抵挡魔法伤害"
+   ]
+  },
+  "R": {
+   "name": "Mystic Flare",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "heroes_in_area": "区域内敌方英雄数量（至少 1）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 1200,
+    "radius": 170,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[300, 550, 800]"
+    },
+    "cooldown": "[55, 35, 15]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "mystic_flare",
+       "at": "target_location"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "mystic_flare"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "mystic_flare",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[800, 1125, 1450] * 0.1 / 2 / max(heroes_in_area, 1)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "总伤害在 2 秒内每 0.1 秒结算一次，由区域内的敌方英雄平分；只对英雄造成伤害"
+   ]
+  }
+ }
+}

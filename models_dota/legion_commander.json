@@ -1,0 +1,296 @@
+{
+ "hero": "legion_commander",
+ "state": {
+  "courage_count": {
+   "kind": "stack",
+   "on": "self",
+   "duration": null,
+   "desc": "勇气之霎的被攻击计数"
+  },
+  "duel": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "决斗中的敌方英雄，时长随等级变化"
+  },
+  "duel_damage": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "决斗胜利累积的永久攻击力"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Overwhelming Odds",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "heroes": "范围内敌方英雄数",
+    "creeps": "范围内敌方非英雄单位数"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 600,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 105, 120, 135]"
+    },
+    "cooldown": "18"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[40, 70, 100, 130] + [40, 70, 100, 130] * heroes + [14, 16, 18, 20] * creeps"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "1.00",
+       "duration": 0.3
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[50, 75, 100, 125]",
+       "duration": 6
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "伤害 = 基础 + 每个敌方英雄 + 每个非英雄单位的加成，范围 600",
+    "攻击速度加成资料没有说明是否随人数增加，这里写成固定值，持续 6 秒"
+   ]
+  },
+  "W": {
+   "name": "Press The Attack",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 700,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "90"
+    },
+    "cooldown": "[16, 15, 14, 13]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "special",
+       "desc": "对目标友方施加强驱散，移除负面效果和控制"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "ally",
+       "amount": "[0.13, 0.16, 0.19, 0.22]",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "hp_regen",
+       "to": "ally",
+       "amount": "[24, 36, 48, 60]",
+       "duration": 5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；增益可被驱散",
+    "移动速度加成 13/16/19/22 理解为百分比；生命回复为每秒数值"
+   ]
+  },
+  "E": {
+   "name": "Moment of Courage",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "cooldown": "0.3"
+   },
+   "events": [
+    {
+     "when": "attacked",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "courage_count",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "attacked",
+     "if": "courage_count >= [7, 6, 5, 4]",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "courage_count"
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "attacker",
+       "amount": "1.00 * AD"
+      },
+      {
+       "type": "buff",
+       "stat": "lifesteal",
+       "to": "self",
+       "amount": "[0.55, 0.65, 0.75, 0.85]",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "被攻击 7/6/5/4 次后立刻反击攻击者一次，反击造成 100% 攻击伤害，并在 1 秒内获得 55/65/75/85% 吸血",
+    "资料没有明说计数方式，按“被攻击若干次”理解为计数；两次反击之间至少隔 0.3 秒"
+   ]
+  },
+  "P": {
+   "name": "Outfight Them!",
+   "kind": "passive",
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "ability_cast",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "self",
+       "amount": "1",
+       "duration": 6
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "1200 范围内的友方英雄施放技能",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "ally",
+       "amount": "1 * 0.50",
+       "duration": 6
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "每次施法获得的护甲各自独立计时、可以叠加",
+    "友方获得 50% 数值，即 0.5 护甲"
+   ]
+  },
+  "R": {
+   "name": "Duel",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 200,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 100, 120]"
+    },
+    "cooldown": "[60, 55, 50]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "duel",
+       "duration": "[4, 4.5, 5]"
+      },
+      {
+       "type": "cc",
+       "kind": "taunt",
+       "to": "target",
+       "duration": "[4, 4.5, 5]"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "target",
+       "duration": "[4, 4.5, 5]"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "items"
+       ],
+       "duration": "[4, 4.5, 5]"
+      },
+      {
+       "type": "special",
+       "desc": "目标也不能使用物品"
+      }
+     ]
+    },
+    {
+     "when": "kill",
+     "if": "duel",
+     "do": [
+      {
+       "type": "state",
+       "op": "accumulate",
+       "name": "duel_damage",
+       "amount": "[10, 20, 30]"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "duel"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "duel_damage"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "双方被迫互相攻击，写成目标被嘲讽、军团指挥官被锁定（不能移动、不能用物品，只能攻击目标；仍可施放技能）",
+    "军团指挥官击杀目标时永久获得 10/20/30 攻击力（按当次的技能等级累积）；目标反杀时由对方获得加成，未建模"
+   ]
+  }
+ }
+}

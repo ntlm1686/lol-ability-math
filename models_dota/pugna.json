@@ -1,0 +1,120 @@
+{
+ "hero": "pugna",
+ "state": {
+  "decrepified": {"kind": "mark", "on": "target", "duration": 3.5, "desc": "衰老：不能攻击也不能被攻击"},
+  "nether_ward": {"kind": "entity", "on": "self", "duration": null, "desc": "幽冥守卫，时长随技能等级变化；同时只能有一个"},
+  "life_drain": {"kind": "mark", "on": "target", "duration": 10, "desc": "正在被生命汲取的目标"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Nether Blast", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 600, "radius": 400, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[100, 115, 130, 145]"}, "cooldown": "5"},
+   "events": [
+    {"when": "hit", "t": "0.2 + 0.8", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[95, 170, 245, 320]"},
+      {"type": "damage", "dtype": "magic", "to": "structures_in_area", "amount": "0.65 * [95, 170, 245, 320]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "施法后 0.8 秒爆炸；对建筑造成 65% 伤害"
+   ]
+  },
+  "W": {
+   "name": "Decrepify", "kind": "active", "max_rank": 4,
+   "inputs": {"on_ally": "目标是友方（1 是，0 是敌方）"},
+   "cast": {"targeting": "unit", "range": "[550, 600, 650, 700]", "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80]"}, "cooldown": "[16, 13, 10, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "decrepified"},
+      {"type": "cc", "kind": "disarm", "to": "target", "duration": 3.5},
+      {"type": "status", "kind": "attack_immune", "to": "target", "duration": 3.5}
+    ]},
+    {"when": "hit", "t": 0.2, "if": "not on_ally", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.45, 0.50, 0.55, 0.60]", "duration": 3.5},
+      {"type": "buff", "stat": "MR", "to": "target", "amount": "[-0.16, -0.24, -0.32, -0.40]", "duration": 3.5}
+    ]},
+    {"when": "hit", "t": 0.2, "if": "on_ally", "do": [
+      {"type": "buff", "stat": "heal_amp", "to": "target", "amount": "[0.10, 0.15, 0.20, 0.25]", "duration": 3.5}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "目标 3.5 秒内不能攻击也不能被攻击（attack_immune 是自造的状态名）",
+    "敌方：移动速度降低 45/50/55/60%，受到的魔法伤害增加 16/24/32/40%（写成魔法抗性降低）",
+    "友方：受到和造成的治疗增加 10/15/20/25%（heal_amp 是自造的属性名）；资料只说“减速一个单位”，按数值标题只减速敌方"
+   ]
+  },
+  "E": {
+   "name": "Nether Ward", "kind": "active", "max_rank": 4,
+   "inputs": {"mana_spent": "敌方英雄这次施法消耗的魔法值"},
+   "cast": {"targeting": "location", "range": 175, "radius": 1400, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[75, 100, 125, 150]"}, "cooldown": "40"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "spawn", "entity": "nether_ward", "at": "target_location", "hp_attacks": "[3, 4, 5, 6]"},
+      {"type": "state", "op": "set", "name": "nether_ward", "amount": "[21, 24, 27, 30]"}
+    ]},
+    {"when": "custom", "desc": "守卫 1400 范围内的敌方英雄施放技能", "if": "nether_ward", "do": [
+      {"type": "damage", "dtype": "magic", "to": "casting_enemy", "amount": "[50, 70, 90, 110] + [1, 1.2, 1.4, 1.6] * mana_spent"}
+    ]},
+    {"when": "custom", "desc": "守卫被敌方摧毁", "do": [
+      {"type": "resource", "op": "restore", "resource": "gold", "to": "killer", "amount": "[20, 40, 60, 80]"},
+      {"type": "state", "op": "clear", "name": "nether_ward"}
+    ]}
+   ],
+   "derived": {
+    "self_restoration_range": "中文：1200，看名字是帕格纳在守卫附近一定范围内获得某种恢复，描述没有提到，看不出恢复什么，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "守卫存在 21/24/27/30 秒，需要被攻击 3/4/5/6 次才会摧毁（PIP HEALTH）；被摧毁时击杀方获得 20/40/60/80 金钱",
+    "同一时间只能有一个守卫，放新的会摧毁旧的"
+   ]
+  },
+  "P": {
+   "name": "Oblivion Savant", "kind": "passive",
+   "inputs": {"towers_destroyed": "已被摧毁的防御塔数量"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "spell_amp", "to": "self", "amount": "0.015 * towers_destroyed"},
+      {"type": "status", "kind": "cast_while_channeling", "to": "self"}
+    ]}
+   ],
+   "assumptions": [
+    "每摧毁一座防御塔获得 1.5% 技能增强；资料没说是己方还是敌方的塔，按所有被摧毁的塔计",
+    "持续施法时可以施放技能和使用物品；cast_while_channeling 是自造的状态名"
+   ]
+  },
+  "R": {
+   "name": "Life Drain", "kind": "channel", "max_rank": 3,
+   "inputs": {"on_ally": "目标是友方（1 是，0 是敌方）"},
+   "cast": {"targeting": "unit", "range": 700, "break_range": "700 + 200", "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[100, 150, 200]"}, "cooldown": "7"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "life_drain"},
+      {"type": "lock", "what": ["move", "attack"], "duration": 10},
+      {"type": "vision", "duration": 10}
+    ]},
+    {"when": "tick", "state": "life_drain", "every": 0.25, "if": "not on_ally", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[150, 250, 350] * 0.25"},
+      {"type": "heal", "to": "self", "amount": "[150, 250, 350] * 0.25"}
+    ]},
+    {"when": "tick", "state": "life_drain", "every": 0.25, "if": "on_ally", "do": [
+      {"type": "heal", "to": "target", "amount": "[150, 250, 350] * 0.25"},
+      {"type": "damage", "dtype": "magic", "to": "self", "amount": "min([150, 250, 350] * 0.25, cur_hp - 1)"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "持续施法最长 10 秒，每 0.25 秒结算一次；对敌方：造成伤害并治疗帕格纳等量生命，并获得目标视野",
+    "对友方：治疗友方，帕格纳受到等量魔法伤害，但这伤害不会杀死帕格纳",
+    "DRAIN BUFFER 200 理解为目标超出 700 + 200 距离时汲取中断",
+    "回复量按伤害数值算，没计入目标魔抗"
+   ]
+  }
+ }
+}

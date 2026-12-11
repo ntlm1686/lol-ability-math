@@ -1,0 +1,363 @@
+{
+ "hero": "abaddon",
+ "state": {
+  "aphotic_shield": {
+   "kind": "buff",
+   "on": "ally",
+   "duration": 12,
+   "desc": "无光之盾：抵挡伤害的护盾，破裂时对周围造成伤害"
+  },
+  "cursed": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 3,
+   "desc": "被阿瓦隆之咒诅咒的敌人：减速、持续伤害、对它攻击的单位加攻速"
+  },
+  "withered": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 5,
+   "desc": "凋零之雾：被亚巴顿伤害的敌人生命恢复降低"
+  },
+  "borrowed_time": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "回光返照：受到的伤害改为治疗，时长随技能等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Mist Coil",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 625,
+    "speed": 1300,
+    "cast_time": 0.25,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 55, 60, 65]"
+    },
+    "cooldown": "[8, 7, 6, 5]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "self",
+       "amount": "0.40 * [95, 170, 245, 320]",
+       "no_proc": true
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[95, 170, 245, 320]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.60",
+       "duration": "[0.7, 0.8, 0.9, 1]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "目标是友方单位时（与打敌人二选一）",
+     "do": [
+      {
+       "type": "heal",
+       "to": "ally",
+       "amount": "[95, 170, 245, 320]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "ally",
+       "amount": "0.60",
+       "duration": "[0.7, 0.8, 0.9, 1]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有给出是否穿透技能免疫和能否驱散（数据为空），未注明",
+    "生命消耗是伤害/治疗量的 40%，写成施法时对自己的伤害；伤害类型资料没有说明，按游戏知识写成不触发其他效果的伤害，实际不会致死这一点未建模",
+    "命中时间只算 0.25 秒施法时间，没算弹道以 1300 速度飞行的时间",
+    "友方目标被治疗并加 60% 移动速度，敌方目标受魔法伤害并被减速 60%；两者时长都是 0.7/0.8/0.9/1 秒，资料的 DURATION 同时用于两者",
+    "数据的目标类型只写英雄，对小兵等单位的效果未建模"
+   ]
+  },
+  "W": {
+   "name": "Aphotic Shield",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "absorbed": "护盾已经抵挡的伤害量"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 550,
+    "radius": 675,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[110, 120, 130, 140]"
+    },
+    "cooldown": "[13, 11, 9, 7]",
+    "charges": {
+     "max": null,
+     "recharge": "[12, 10, 8, 6]"
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "special",
+       "desc": "强驱散目标友方单位"
+      },
+      {
+       "type": "shield",
+       "to": "ally",
+       "amount": "[120, 150, 180, 210]",
+       "duration": 12
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "aphotic_shield"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "护盾被打破（抵挡满额度）",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[120, 150, 180, 210]",
+       "radius": 675
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "aphotic_shield"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "aphotic_shield",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "absorbed",
+       "radius": 675
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散；施放时对目标强驱散",
+    "护盾抵挡任何类型伤害 120/150/180/210，持续 12 秒",
+    "资料说护盾被打破时爆炸，伤害等于护盾的抵挡额度；按游戏知识，护盾到时间消失时也会爆炸，伤害为已抵挡的量（输入 absorbed），这一点资料没有说",
+    "数据同时有冷却 13/11/9/7 和充能恢复时间 12/10/8/6，但没给充能层数；按数据把两者都写上，层数写 null",
+    "爆炸也伤害小兵等单位，未单独区分"
+   ]
+  },
+  "E": {
+   "name": "Curse of Avernus",
+   "kind": "passive",
+   "max_rank": 4,
+   "inputs": {
+    "attacking_cursed": "亚巴顿是否正在攻击被诅咒的目标（1 是，0 否）"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "cursed"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.10, 0.15, 0.20, 0.25]",
+       "duration": 3
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "cursed",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[12, 20, 28, 36] * 0.5"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "cursed",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "allies_attacking_target",
+       "amount": "[15, 20, 25, 30]"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "cursed and attacking_cursed",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[22.5, 30, 37.5, 45]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "tower_dps_penalty_pct": "中文：持续伤害对建筑减少 100%，即诅咒不伤害建筑；模型只算英雄，建筑不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "亚巴顿每次攻击命中都给目标挂上（并刷新）3 秒诅咒",
+    "每秒伤害每 0.5 秒结算一次，每次为每秒伤害的一半",
+    "攻击被诅咒目标的单位加 15/20/25/30 攻击速度，亚巴顿自己加 1.5 倍即 22.5/30/37.5/45",
+    "持续伤害对建筑减少 100%（即不伤害建筑），未建模"
+   ]
+  },
+  "P": {
+   "name": "Withering Mist",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "damage_dealt",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "withered"
+      },
+      {
+       "type": "buff",
+       "stat": "heal_received_pct",
+       "to": "target",
+       "amount": "-(0.10 + (0.35 - 0.10) * (1 - t_hp_pct))",
+       "duration": 5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "伤害敌人后 5 秒内降低其生命恢复；满血时降低 10%，生命为 0 时降低 35%",
+    "中间按目标生命百分比线性插值，资料只说“生命越低效果越强”，线性是假设",
+    "物品造成的伤害不触发，未区分"
+   ]
+  },
+  "R": {
+   "name": "Borrowed Time",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cooldown": "[85, 75, 65]",
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    }
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "special",
+       "desc": "强驱散亚巴顿自己"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "borrowed_time",
+       "duration": "[4, 5, 6]"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "borrowed_time",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "dmg"
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "self",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "cur_hp < 400",
+     "do": [
+      {
+       "type": "special",
+       "desc": "技能不在冷却时自动施放（等同主动施放）"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "borrowed_time",
+       "duration": "[4, 5, 6]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "immolate_tick": "中文：数据里的 IMMOLATE TICK 0.25 秒，描述没有提到相关效果，应属于升级（神杖/魔晶）用的数值，不建模"
+   },
+   "assumptions": [
+    "不能被驱散；施放时强驱散自己",
+    "受到的所有伤害改为等量治疗：写成伤害减免 100% 再回复等量生命",
+    "生命低于 400 时如果技能不在冷却会自动施放，持续 4/5/6 秒"
+   ]
+  }
+ }
+}

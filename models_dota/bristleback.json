@@ -1,0 +1,372 @@
+{
+ "hero": "bristleback",
+ "state": {
+  "goo": {
+   "kind": "stack",
+   "on": "target",
+   "max": 6,
+   "duration": 5,
+   "desc": "粘稠鼻液层数，每层降低护甲和移动速度"
+  },
+  "quill_stacks": {
+   "kind": "stack",
+   "on": "target",
+   "duration": 14,
+   "desc": "14 秒内被针刺扫射命中的次数"
+  },
+  "back_damage": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "背后受到的伤害累计，达到阈值释放一次针刺扫射"
+  },
+  "quill_release_cd": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "两次自动释放针刺之间的最短间隔"
+  },
+  "bb_spraying": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "主动激活刚毛后背后连续喷针"
+  },
+  "warpath": {
+   "kind": "stack",
+   "on": "self",
+   "duration": null,
+   "desc": "战意层数，上限随技能等级变化"
+  },
+  "warpath_timer": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "战意层数的剩余时间，每次施法刷新"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Viscous Nasal Goo",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 650,
+    "speed": 1000,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[10, 15, 20, 25]"
+    },
+    "cooldown": "1.75"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "goo",
+       "amount": "1"
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "target",
+       "amount": "-([1, 2, 3, 4] + [1, 2, 3, 4] * goo)",
+       "duration": 5
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.12 + [0.03, 0.06, 0.09, 0.12] * goo",
+       "duration": 5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "每次施放加一层（最多 6 层）并刷新 5 秒持续时间",
+    "护甲降低 = 基础 1/2/3/4 + 每层 1/2/3/4 × 层数；减速 = 基础 12% + 每层 3/6/9/12% × 层数；资料只给数值，组合方式按标题理解",
+    "鼻液以 1000 速度飞向目标，飞行时间未计入"
+   ]
+  },
+  "W": {
+   "name": "Quill Spray",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 700,
+    "speed": 2400,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "35"
+    },
+    "cooldown": "3"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "min([25, 45, 65, 85] + 30 * quill_stacks, 500)"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "quill_stacks",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "物理伤害；穿透技能免疫；不能被驱散",
+    "每层（14 秒内每被命中一次）额外 30 伤害，单次总伤害最多 500；每次命中刷新 14 秒",
+    "立即施放，可自动施法；针以 2400 速度向外扩散，到达时间未计入"
+   ]
+  },
+  "E": {
+   "name": "Bristleback",
+   "kind": "passive",
+   "max_rank": 4,
+   "inputs": {
+    "from_side": "伤害来自侧面（1 是，0 否）",
+    "from_back": "伤害来自背后（1 是，0 否）"
+   },
+   "cast": {
+    "targeting": "auto",
+    "side_angle": 110,
+    "back_angle": 70
+   },
+   "events": [
+    {
+     "when": "damage_taken",
+     "do": [
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "self",
+       "amount": "[0.16, 0.24, 0.32, 0.40] if from_back else ([0.08, 0.12, 0.16, 0.20] if from_side else 0)"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "from_back",
+     "do": [
+      {
+       "type": "state",
+       "op": "accumulate",
+       "name": "back_damage",
+       "amount": "dmg"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "back_damage >= [275, 250, 225, 200] and not quill_release_cd",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "radius": 700,
+       "amount": "min([25, 45, 65, 85] + 30 * quill_stacks, 500)"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "quill_stacks",
+       "amount": "1"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "back_damage"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "quill_release_cd",
+       "duration": "0.1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "主动激活刚毛（数据里有激活冷却和耗蓝，描述没有提到）",
+     "do": [
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "amount": "125"
+      },
+      {
+       "type": "cooldown",
+       "op": "set",
+       "ability": "E",
+       "amount": "24"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bb_spraying",
+       "t": 0.5,
+       "duration": "5 * 0.4"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "-0.40",
+       "duration": "0.5 + 5 * 0.4"
+      },
+      {
+       "type": "buff",
+       "stat": "turn_rate_pct",
+       "to": "self",
+       "amount": "-1.00",
+       "duration": "0.5 + 5 * 0.4"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "bb_spraying",
+     "every": 0.4,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_cone",
+       "angle": 45,
+       "radius": 700,
+       "amount": "min([25, 45, 65, 85] + 30 * quill_stacks, 500)"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "quill_stacks",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "activation_disable_turning": "中文：值为 1 的开关，激活期间不能转身；已由转身速度 -100% 表达",
+    "activation_ignore_cast_angle": "中文：值为 1 的开关，激活时不需要先转向；只影响施法朝向，不建模",
+    "activation_turn_rate": "中文：500，看名字是激活时的转身速度，与 -100% 转身速度的关系看不出，不建模"
+   },
+   "assumptions": [
+    "侧面（110 度角以内的侧向）受到的伤害减少 8/12/16/20%，背后（70 度）减少 16/24/32/40%；角度的具体划分按数值标题理解",
+    "背后受到的伤害累计达到 275/250/225/200 时释放一次当前等级的针刺扫射（数值取自 W，W 未学时不触发），两次自动释放至少间隔 0.1 秒",
+    "资料没有说明，主动激活部分只按数值标题理解：耗蓝 125、冷却 24 秒，0.5 秒后向身后 45 度锥形连续喷 5 次针刺扫射、每次间隔 0.4 秒，期间移动速度 -40%、转身速度 -100%；可能是升级（魔晶）效果，数据没有标出"
+   ]
+  },
+  "R": {
+   "name": "Warpath",
+   "kind": "passive",
+   "max_rank": 3,
+   "events": [
+    {
+     "when": "ability_cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "warpath",
+       "amount": "1"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "warpath_timer",
+       "duration": "[16, 18, 20]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "warpath_timer",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "warpath"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "[12, 16, 20] * min(warpath, [8, 10, 12])"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.02, 0.025, 0.03] * min(warpath, [8, 10, 12])"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每次施法加一层并刷新全部层数的持续时间 16/18/20 秒，最多 8/10/12 层",
+    "每层移动速度加成 2/2.5/3 按百分比处理，资料没写单位",
+    "层数是一起消失还是逐层消失资料没说，这里按一起消失处理"
+   ]
+  },
+  "D": {
+   "name": "Prickly",
+   "kind": "passive",
+   "inputs": {
+    "target_behind": "目标是在刚背兽身后的敌方英雄（1 是，0 否）"
+   },
+   "cast": {
+    "angle": 110
+   },
+   "events": [
+    {
+     "when": "damage_dealt",
+     "if": "target_behind",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "0.05 * dmg"
+      },
+      {
+       "type": "buff",
+       "stat": "debuff_duration_amp",
+       "to": "target",
+       "amount": "0.05"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "对身后（110 度角）的敌方英雄造成的伤害和施加的减益持续时间都提高 5%；伤害增幅写成每次伤害后追加 5% 的物理伤害，实际是按原伤害类型增幅",
+    "debuff_duration_amp 是自造的属性名，表示对该目标施加的减益持续时间增幅"
+   ]
+  }
+ }
+}

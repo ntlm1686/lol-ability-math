@@ -1,0 +1,108 @@
+{
+ "hero": "pudge",
+ "state": {
+  "hooked": {"kind": "mark", "on": "target", "duration": null, "desc": "被钩中、正被拖回帕吉身边的单位"},
+  "rot_on": {"kind": "flag", "on": "self", "duration": null, "desc": "腐烂开启中（开关技能）"},
+  "meat_shield": {"kind": "buff", "on": "self", "duration": null, "desc": "肉盾：抵挡每次受到的伤害，时长随技能等级变化"},
+  "flesh_stacks": {"kind": "accumulator", "on": "self", "duration": null, "desc": "附近敌方英雄死亡累积的层数，每层加力量"},
+  "dismembered": {"kind": "mark", "on": "target", "duration": 2.75, "desc": "正在被肢解的目标"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Meat Hook", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 1300, "width": 100, "speed": 1600, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "120"}, "cooldown": "[18, 16, 14, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "true", "to": "first_hit", "amount": "[150, 220, 290, 360]"},
+      {"type": "state", "op": "set", "name": "hooked"},
+      {"type": "move", "kind": "pull", "who": "first_hit", "to": "self", "speed": 1600},
+      {"type": "vision", "duration": 4, "radius": 500}
+    ]},
+    {"when": "custom", "desc": "钩子没有命中时帕吉会被短暂定住，时长是钩子往返时间的一部分", "do": [
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": "0.65 * 1300 / 1600"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "命中时间只算 0.3 秒施法时间，没算钩子飞行时间",
+    "钩中的单位以钩子速度 1600 被拖回帕吉身边；钩中友方单位只拖回、不造成伤害（未建模）",
+    "钩中非远古小兵会直接杀死，未建模",
+    "self_stun_duration_percent = 65 理解为：没钩中时帕吉被定住的时长是钩子飞行时间的 65%，按最远射程估算，资料没有给出具体公式",
+    "命中后给钩到的位置 500 范围视野 4 秒"
+   ]
+  },
+  "W": {
+   "name": "Rot", "kind": "toggle", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 250, "cast_time": 0, "cost": {"resource": "none", "amount": "0"}},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "rot_on"}]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "rot_on"}]},
+    {"when": "tick", "state": "rot_on", "every": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 60, 90, 120] * 0.2"},
+      {"type": "damage", "dtype": "magic", "to": "self", "amount": "[30, 60, 90, 120] * 0.2"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.14, 0.20, 0.26, 0.32]", "duration": 0.2}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "伤害是每秒伤害，每 0.2 秒结算一次；帕吉自己也受同样的伤害",
+    "减速是开着腐烂时范围内的敌人一直被减速，这里写成每次结算刷新 0.2 秒"
+   ]
+  },
+  "E": {
+   "name": "Meat Shield", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "mana", "amount": "[65, 70, 75, 80]"},
+            "cooldown": "[20, 19, 18, 17]"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "meat_shield", "duration": "[4, 5, 6, 7]"}]},
+    {"when": "damage_taken", "if": "meat_shield", "do": [
+      {"type": "special", "desc": "每次受到的伤害先减去固定值（任何类型、任何来源）"},
+      {"type": "heal", "to": "self", "amount": "min(dmg, [8, 14, 20, 26])"}
+    ]}
+   ],
+   "assumptions": [
+    "抵挡写成：每次受到伤害后回复抵挡掉的那部分，效果等价",
+    "持续 4/5/6/7 秒，写在设置状态 meat_shield 的时长里"
+   ]
+  },
+  "P": {
+   "name": "Flesh Heap", "kind": "passive",
+   "cast": {"radius": 450},
+   "events": [
+    {"when": "kill", "do": [{"type": "state", "op": "add", "name": "flesh_stacks", "amount": "1"}]},
+    {"when": "always", "do": [{"type": "buff", "stat": "STR", "to": "self", "amount": "2 * flesh_stacks"}]}
+   ],
+   "assumptions": [
+    "敌方英雄在帕吉 450 范围内死亡或被帕吉击杀时加一层，资料只说“击杀敌方英雄”，范围取自数据",
+    "力量的连带效果（生命、回血、攻击力）由英雄属性系统给出，未单独建模"
+   ]
+  },
+  "R": {
+   "name": "Dismember", "kind": "channel", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 200, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[100, 130, 170]"}, "cooldown": "[30, 25, 20]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "dismembered"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 2.75},
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": 2.75}
+    ]},
+    {"when": "tick", "state": "dismembered", "every": "2.75 / 6", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "([80, 100, 120] + [0.3, 0.5, 0.7] * STR) * 2.75 / 6"},
+      {"type": "heal", "to": "self", "amount": "([80, 100, 120] + [0.3, 0.5, 0.7] * STR) * 2.75 / 6"},
+      {"type": "move", "kind": "pull", "who": "target", "to": "self", "speed": 75, "distance": "75 * 2.75 / 6", "min_distance": 125}
+    ]}
+   ],
+   "derived": {
+    "animation_rate": "中文：施法动画的播放速度，只影响表现，不建模"
+   },
+   "assumptions": [
+    "穿透技能免疫；强驱散才能驱散",
+    "持续施法 2.75 秒，共 6 跳；每秒伤害 = 基础 + 力量 × 系数，每跳为每秒伤害 × 2.75 / 6",
+    "回复量等于造成的伤害总量",
+    "每秒把目标往帕吉拉近 75 码，最近拉到 125 码"
+   ]
+  }
+ }
+}

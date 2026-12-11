@@ -1,0 +1,603 @@
+{
+ "hero": "bex",
+ "state": {
+  "madness": {
+   "kind": "stack",
+   "on": "target",
+   "max": 100,
+   "duration": null,
+   "desc": "疯狂值：贝克斯的技能和攻击给敌人累积，满 100 时发疯"
+  },
+  "maddened": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 2.5,
+   "desc": "发疯：疯狂值满后受到的负面效果"
+  },
+  "horror": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 14,
+   "desc": "宇宙恐怖：命中英雄后分裂出的小怪物"
+  },
+  "grasp": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 3,
+   "desc": "被邪异之握的触手缠住的敌人"
+  },
+  "madness_recent": {
+   "kind": "timer",
+   "on": "target",
+   "duration": 6,
+   "desc": "敌人最近 6 秒内获得过疯狂值，期间疯狂值不恢复"
+  },
+  "howling_mass": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "嚎叫之团：变身状态，时长随技能等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Cosmic Horrors",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "heroes_hit": "落点 275 范围内被击中的敌方英雄数"
+   },
+   "cast": {
+    "targeting": "location",
+    "min_range": 200,
+    "radius": 275,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 110, 130, 150]"
+    },
+    "cooldown": "16"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.75,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[50, 75, 100, 125]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "enemies_in_area",
+       "duration": "[1, 1.5, 2, 2.5]"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "8"
+      },
+      {
+       "type": "vision",
+       "duration": 0.75,
+       "radius": 400
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": "0.75 + (0.3 + 0.7) / 2",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "horror",
+       "at": "near_hit_heroes",
+       "count": "1 * heroes_hit",
+       "duration": 14,
+       "split_range": [
+        150,
+        250
+       ],
+       "eject_range": [
+        250,
+        400
+       ],
+       "overshoot": 150,
+       "search_radius": 2000,
+       "HP": "[110, 160, 210, 260]",
+       "MS": "[350, 360, 370, 380]",
+       "resistance_share": "50 / 100",
+       "xp_bounty": 5,
+       "gold_bounty": [
+        8,
+        10
+       ],
+       "building_damage_mult": "25 / 100"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "宇宙恐怖攻击敌人（每 1 秒左右一次，攻击间隔数据没有给出）",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "([16, 22, 28, 34] + [20, 26, 32, 38]) / 2"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "4"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "宇宙恐怖攻击时目标不是它锁定的英雄（次要效果）",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "2"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "资料没有说明，按数值名理解：向目标点（最近 200）射出弹道，飞行 0.75 秒后在 275 范围造成伤害、缠绕并加 8 点疯狂值；弹道带 400 视野",
+    "资料没有说明，每命中 1 个英雄分裂出 1 个宇宙恐怖，在 0.3~0.7 秒后弹出（取平均 0.5 秒），分裂距离 150~250，弹出距离 250~400，可越过 150",
+    "资料没有说明，宇宙恐怖有 110/160/210/260 生命、350/360/370/380 移速，存活 14 秒，在 2000 范围内找敌人；继承贝克斯 50% 的抗性；被杀给 5 经验和 8~10 金钱；对建筑伤害为 25%",
+    "资料没有说明，宇宙恐怖每次攻击伤害在 16~20/22~26/28~32/34~38 之间随机，写成平均值；伤害类型按普通攻击写为物理",
+    "资料没有说明，MADNESS ON HIT 4 理解为宇宙恐怖攻击加 4 点疯狂值，HORROR LESSER MADNESS ON HIT 2 理解为较弱情况下加 2 点，具体条件未知"
+   ]
+  },
+  "W": {
+   "name": "Eldritch Grasp",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[425, 475, 525, 575]",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 90, 100, 110]"
+    },
+    "cooldown": "[26, 22, 18, 14]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "grasp"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.25, 0.30, 0.35, 0.40]",
+       "duration": 3,
+       "latch_range": "[650, 700, 750, 800]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "grasp",
+     "t": 0.25,
+     "every": "3 / 6",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[10, 15, 20, 25] * 3 / 6"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "4 * 3 / 6"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "grasp",
+     "do": [
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "enemies_in_area",
+       "to": "ally",
+       "speed": 1800,
+       "min_distance": 150,
+       "duration": 2,
+       "break_distance": 425
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[60, 90, 120, 150]"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "14"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "think_interval": "中文：THINK INTERVAL 0.1 秒是程序内部检查间隔，不影响数值，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "资料没有说明，按数值名理解：对友方单位（英雄、小兵或建筑）施放，施法距离 425/475/525/575（TENTACLE RANGE），从它身上伸出触手缠住 650/700/750/800 范围（LATCH RANGE）内的敌人",
+    "资料没有说明，缠住 3 秒：减速 25/30/35/40%，首跳 0.25 秒后，共 6 跳；每秒伤害 10/15/20/25、每秒 4 点疯狂值，按每跳 3/6 秒分配",
+    "资料没有说明，3 秒后把敌人以 1800 速度拉到离友方单位 150 距离处，最多拉 2 秒，距离超过 425 断开；拉的时候造成 60/90/120/150 伤害并加 14 点疯狂值",
+    "资料没有说明施法时间，写 0；对哪些敌人（英雄/小兵）有效未区分"
+   ]
+  },
+  "E": {
+   "name": "Shriek of Shuggoth",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "projectiles_hit": "一个敌人被 20 道尖啸弹道中的几道命中"
+   },
+   "cast": {
+    "targeting": "location",
+    "speed": 1500,
+    "width": 80,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "[21, 18, 15, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "尖啸弹道",
+       "at": "self",
+       "count": 20,
+       "speed": 1500,
+       "width_start": 80,
+       "width_end": 300,
+       "turn_rate": 70
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[10, 20, 30, 40] * projectiles_hit"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "4 * projectiles_hit"
+      },
+      {
+       "type": "vision",
+       "duration": null,
+       "radius": 200
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "从贝克斯向外扩散的环形冲击波",
+     "do": [
+      {
+       "type": "special",
+       "desc": "以 750 速度向外扩散到 550 半径，波厚 150；作用资料不明"
+      },
+      {
+       "type": "spawn",
+       "entity": "环形冲击波",
+       "at": "self",
+       "speed": 750,
+       "radius": 550,
+       "thickness": 150
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "shuffle_parameter_blend_per_second": "中文：SHUFFLE PARAMETER BLEND PER SECOND 3 看名字是动画/弹道表现的混合参数，不影响数值，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "资料没有说明，按数值名理解：向目标方向射出 20 道弹道，速度 1500，宽度从 80 变到 300，转向速度 70；每道命中造成 10/20/30/40 伤害和 4 点疯狂值，一个敌人可被多道命中（输入 projectiles_hit）",
+    "资料没有说明，弹道带 200 视野；视野持续时间数据没有，写 null",
+    "资料没有说明，另有一个以 750 速度扩散到 550 半径、厚 150 的环形冲击波，作用不明",
+    "资料没有说明施法时间，写 0"
+   ]
+  },
+  "R": {
+   "name": "The Howling Mass",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "radius": 250,
+    "cost": {
+     "resource": "mana",
+     "amount": "[200, 275, 350]"
+    },
+    "cooldown": "[110, 100, 90]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": 0.5
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "howling_mass",
+       "duration": "[12, 13, 14]"
+      },
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "[600, 1200, 1800]",
+       "duration": "[12, 13, 14]"
+      },
+      {
+       "type": "status",
+       "kind": "slow_resistance",
+       "to": "self",
+       "amount": "100 / 100",
+       "duration": "[12, 13, 14]"
+      },
+      {
+       "type": "special",
+       "desc": "变成一团肉块按物理规则移动：最大速度 550，持续推力 500，阻力系数 0.01（吞噬时 0.08，质量 8），阻力指数 2"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "min(550, MS)",
+       "max_velocity": 550,
+       "force": 500,
+       "resistance": 0.01,
+       "resistance_engorging": 0.08,
+       "resistance_power": 2,
+       "mass_engorging": 8
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "howling_mass",
+     "every": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[100, 140, 180] * 0.25"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "[18, 20, 22] * 0.25"
+      },
+      {
+       "type": "special",
+       "desc": "摧毁 250 范围内的树"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "howling_mass",
+     "every": 0.3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "触手",
+       "at": "self",
+       "range": [
+        300,
+        800
+       ],
+       "duration": 3,
+       "spring_k": 5,
+       "rest_length_mult": 0.25,
+       "break_distance": 425
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "self",
+       "to": "tentacle_anchor",
+       "duration": 0.4,
+       "t": 0.2
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "撞到障碍或被打断时被弹开",
+     "do": [
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "self",
+       "distance": 200,
+       "duration": 0.3
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "model_scale_animate_time": "中文：模型缩放动画用时 0.2 秒，只影响外观，不建模",
+    "tentacle_pull_delay": "中文：触手抓住后 0.2 秒开始拉，写在拉动效果的 t 字段（检查器不把效果的 t 算作时长字段），所以另列",
+    "tentacle_strength_ramp_time": "中文：触手拉力在 0.4 秒内增强到最大，已写在拉动效果的 duration 里，只是物理细节"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "资料没有说明，按数值名理解：变身前 0.5 秒动作不能行动，之后变成肉团 12/13/14 秒，获得 600/1200/1800 护盾和 100% 减速抗性",
+    "资料没有说明，变身期间每 0.25 秒对 250 范围内敌人造成每秒 100/140/180 的伤害和每秒 18/20/22 点疯狂值，并摧毁 250 范围内的树",
+    "资料没有说明，移动按物理模拟：最大速度 550、推力 500、阻力系数和质量等参数只记录不计算",
+    "资料没有说明，每 0.3 秒向 300~800 距离外伸出触手，触手存在 3 秒、像弹簧一样（系数 5，初始长度倍数 0.25）把贝克斯拉过去，超过 425 断开",
+    "资料没有说明，KNOCKBACK SELF 理解为贝克斯自己被弹开 200 距离、0.3 秒，触发条件未知"
+   ]
+  },
+  "P": {
+   "name": "Mouth of Madness",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "5"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "madness_recent",
+       "amount": "6"
+      }
+     ]
+    },
+    {
+     "when": "state_max",
+     "state": "madness",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "maddened",
+       "amount": "2.5"
+      },
+      {
+       "type": "cc",
+       "kind": "taunt",
+       "to": "target",
+       "duration": 2.5,
+       "force_attack_buffer": 200,
+       "attack_range_min": 600
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "target",
+       "amount": "150",
+       "duration": 2.5
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "target",
+       "amount": "150",
+       "duration": 2.5
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "target",
+       "amount": "0.35",
+       "duration": 2.5
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "madness"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "发疯的敌人攻击命中某个单位",
+     "if": "maddened",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "victim",
+       "amount": "0.35 * t_AD"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "victim",
+       "amount": "20"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "10",
+       "to": "victim"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "madness",
+     "every": 0.05,
+     "if": "not madness_recent and not maddened",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "madness",
+       "amount": "-20 * 0.05"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "fake_self_attack_lifetime": "中文：FAKE SELF ATTACK LIFETIME 0.8 秒看名字是发疯时“攻击自己”的假攻击的存在时间，属于表现，不建模",
+    "ability_draft_spell_damage_madness": "中文：只用于技能征召模式（Ability Draft）的数值，普通模式不建模",
+    "display_overhead_numbers": "中文：显示开关（头顶数字），不是数值",
+    "display_health_bar_fx": "中文：显示开关（血条特效），不是数值"
+   },
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "资料没有说明，按数值名理解：贝克斯的攻击给目标加 5 点疯狂值，技能各自另加；满 100 点时发疯 2.5 秒并清空",
+    "资料没有说明，发疯的敌人被迫攻击附近单位（强制攻击缓冲 200，攻击距离至少 600），写成嘲讽；期间加 150 攻击速度、150 攻击距离、35% 移动速度",
+    "资料没有说明，发疯敌人的攻击只造成 35% 攻击力的伤害并附加 20 魔法伤害，被打的单位加 10 点疯狂值；t_AD 指发疯者的攻击力",
+    "资料没有说明，6 秒没有新增疯狂值后（状态 madness_recent，任何来源获得疯狂值都会刷新，模型里只在攻击处写了刷新），每秒恢复（减少）20 点，按每 0.05 秒结算"
+   ]
+  }
+ }
+}

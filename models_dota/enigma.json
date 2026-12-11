@@ -1,0 +1,376 @@
+{
+ "hero": "enigma",
+ "state": {
+  "malefice": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "恶性瘟疫：目标每 2 秒受到一次伤害和眩晕，共 3 次"
+  },
+  "eidolon": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 40,
+   "desc": "魔方之子（谜团的碎片），受谜团控制"
+  },
+  "eidolon_attacks": {
+   "kind": "stack",
+   "on": "self",
+   "max": 6,
+   "duration": null,
+   "desc": "魔方之子成功攻击的次数，到 6 次分裂"
+  },
+  "midnight_pulse": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "午夜凋零区域存在中，持续时间随等级变化"
+  },
+  "black_hole": {
+   "kind": "flag",
+   "on": "self",
+   "duration": 4,
+   "desc": "黑洞持续施法中"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Malefice",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[450, 500, 550, 600]",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "[20, 18, 16, 14]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[55, 70, 85, 100]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[0.3, 0.5, 0.7, 0.9]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "malefice",
+       "duration": "2 * (3 - 1)"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "malefice",
+     "every": 2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[55, 70, 85, 100]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[0.3, 0.5, 0.7, 0.9]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "共 3 次，第一次在施法 0.3 秒后立即生效，之后每 2 秒一次，所以状态持续 2 × (3 − 1) = 4 秒"
+   ]
+  },
+  "W": {
+   "name": "Demonic Summoning",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 400,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[70, 80, 90, 100]"
+    },
+    "cooldown": "[45, 40, 35, 30]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "eidolon",
+       "at": "location",
+       "count": 3,
+       "offset": 100,
+       "duration": 40,
+       "hp": "[180, 200, 220, 240] + 0.03 * cur_hp",
+       "attack_damage": "[15, 27, 39, 51]",
+       "damage_spread": 3,
+       "move_speed": "[280, 310, 340, 370]",
+       "magic_resist": "[0.30, 0.40, 0.50, 0.60]",
+       "attack_range": "[380, 420, 460, 500]",
+       "xp_bounty": 10,
+       "gold_bounty_min": 17,
+       "gold_bounty_max": 20,
+       "non_splitting_bounty_reduction": 0.5
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "eidolon"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "某个魔方之子的攻击命中",
+     "if": "eidolon",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[15, 27, 39, 51]"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "eidolon_attacks",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "state_max",
+     "state": "eidolon_attacks",
+     "if": "eidolon_attacks >= 6",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "eidolon",
+       "at": "eidolon",
+       "count": 1,
+       "duration": 40,
+       "hp": "[180, 200, 220, 240] + 0.03 * cur_hp",
+       "attack_damage": "[15, 27, 39, 51]"
+      },
+      {
+       "type": "heal",
+       "to": "eidolons",
+       "amount": "[180, 200, 220, 240] + 0.03 * cur_hp"
+      },
+      {
+       "type": "buff",
+       "stat": "eidolon_duration",
+       "to": "eidolons",
+       "amount": "2"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "eidolon_attacks"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "creep_max_level": "中文：数值 4，从名字看是旧版“转化小兵”的小兵等级上限，描述里没有对应机制，不建模",
+    "allied_damage_pct": "中文：数值 45，描述没有提到，看不出是对友方的伤害比例还是别的，不建模",
+    "self_modelscale": "中文：谜团模型缩放 −40，只影响外观",
+    "damage_threshold": "中文：数值 375，描述没有提到，可能是另一种触发分裂的伤害阈值，含义不明，不建模",
+    "damage_reset_interval": "中文：数值 7 秒，似乎与 damage_threshold 配套的计数重置时间，含义不明，不建模"
+   },
+   "assumptions": [
+    "召唤 3 个魔方之子，存在 40 秒，生命 = 180/200/220/240 + 谜团当前生命的 3%",
+    "资料说“以生命为代价”，但没有给出谜团付出的生命数值，未建模",
+    "魔方之子的攻击伤害写成物理伤害 15/27/39/51，damage_spread 3 理解为伤害浮动范围",
+    "魔方之子 6 次成功攻击后分裂出一个新的，并回满生命；计数按全部魔方之子合并计算是简化，游戏里按单个魔方之子计数",
+    "life_extension = 2 理解为分裂时延长 2 秒存在时间，资料没有说明，自造属性名 eidolon_duration",
+    "魔方之子赏金：经验 10，金钱 17~20；没分裂过的魔方之子赏金降低 50%（按名字理解）"
+   ]
+  },
+  "E": {
+   "name": "Midnight Pulse",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "radius": 600,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[65, 90, 115, 140]"
+    },
+    "cooldown": "[40, 35, 30, 25]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "midnight_pulse",
+       "duration": "[9, 10, 11, 12]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "midnight_pulse",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "([5, 10, 15, 20] + [0.04, 0.06, 0.08, 0.10] * t_cur_hp) * 0.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "资料没说伤害是每秒还是每跳；这里按每秒伤害、每 0.5 秒结算一半计算",
+    "区域持续 9/10/11/12 秒"
+   ]
+  },
+  "P": {
+   "name": "Event Horizon",
+   "kind": "passive",
+   "inputs": {
+    "moving_away": "敌方单位正在远离谜团时为 1，否则为 0"
+   },
+   "cast": {
+    "radius": 600
+   },
+   "events": [
+    {
+     "when": "always",
+     "if": "moving_away",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.05",
+       "duration": null
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "vision_cone": "中文：0.08715 约等于 5 度（弧度），大概是判断“远离”方向的角度阈值，资料没有说明，不建模"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "600 范围内远离谜团的单位减速 5%，用输入 moving_away 表示是否在远离；只要条件成立就一直有效"
+   ]
+  },
+  "R": {
+   "name": "Black Hole",
+   "kind": "channel",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "location",
+    "range": 275,
+    "radius": 420,
+    "cast_time": 0.3,
+    "channel": 4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[300, 400, 500]"
+    },
+    "cooldown": "[180, 170, 160]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "black_hole",
+       "amount": "4"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 4
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": 4
+      },
+      {
+       "type": "vision",
+       "duration": 4,
+       "radius": 800
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "black_hole",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "enemies_in_area",
+       "amount": "[90, 135, 180] * 0.1"
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "enemies_in_area",
+       "to": "location",
+       "speed": 30,
+       "rotate_speed": 0.25
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "animation_rate": "中文：施法动画播放速度，只影响表现"
+   },
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "黑洞内的敌人不能移动、攻击、施法，写成持续 4 秒的眩晕（施法中断时提前结束，未建模）",
+    "每秒伤害 90/135/180，每 0.1 秒结算一次",
+    "敌人以 30 的速度被拉向中心，同时以 0.25 的转速绕中心旋转",
+    "黑洞位置提供 800 范围视野"
+   ]
+  }
+ }
+}

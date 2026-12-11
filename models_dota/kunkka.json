@@ -1,0 +1,368 @@
+{
+ "hero": "kunkka",
+ "state": {
+  "torrent_hit": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 1.4,
+   "desc": "被洪流冲上天的敌人，期间分段受伤"
+  },
+  "tidebringer_ready": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "潮汐使者就绪，下一次攻击加伤并大范围顺劈"
+  },
+  "x_marked": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被 X 标记的英雄，到时被拉回标记点"
+  },
+  "rum": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 5,
+   "desc": "海军上将的朗姆酒：延迟部分受到的伤害并加移动速度"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Torrent",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 1300,
+    "radius": 250,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "90"
+    },
+    "cooldown": "[16, 14, 12, 10]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.4 + 1.6",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "torrent_hit"
+      },
+      {
+       "type": "move",
+       "kind": "knockup",
+       "who": "enemies_in_area",
+       "duration": 1.4
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 1.4
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "torrent_hit",
+     "every": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[110, 180, 250, 320] * 0.2 / 1.4"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "torrent_hit",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.40",
+       "duration": "[1, 2, 3, 4]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "施法 0.4 秒后在目标点出现洪流，再过 1.6 秒喷发，把 250 半径内敌人冲上天眩晕 1.4 秒",
+    "伤害在眩晕期间每 0.2 秒分段造成，总量为 110/180/250/320，资料没有说明分段方式，按 DAMAGE TICK INTERVAL 平均分配",
+    "落地后减速 40%，持续 1/2/3/4 秒；资料没有说明减速从喷发还是落地开始计时，按落地后算"
+   ]
+  },
+  "W": {
+   "name": "Tidebringer",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "range": 150,
+    "width": 150,
+    "end_width": "[500, 550, 600, 650]",
+    "cooldown": "[13, 10, 7, 4]"
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "tidebringer_ready"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "tidebringer_ready",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "[35, 70, 105, 140]",
+       "duration": 0
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies in cleave area",
+       "amount": "1.50 * AD",
+       "range": "[650, 775, 900, 1025]"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "tidebringer_ready"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明顺劈伤害是否计护甲；顺劈伤害为攻击力（含加成）的 150%，按游戏知识无视护甲",
+    "加成攻击力只作用于这一次攻击，写成持续 0 秒的攻击力加成",
+    "顺劈区域是起点宽 150、末端宽 500/550/600/650、长 650/775/900/1025 的梯形",
+    "冷却结束后重新就绪；可以手动对单位施放（自动施放开关），未单独建模",
+    "顺劈对建筑无效，未建模"
+   ]
+  },
+  "E": {
+   "name": "X Marks the Spot",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "is_ally": "目标是友方英雄时为 1，敌方为 0"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[675, 750, 875, 1000]",
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "[24, 20, 16, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "x_marked",
+       "duration": "6 if is_ally else 3"
+      },
+      {
+       "type": "vision",
+       "duration": 5.94,
+       "radius": 400
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.4,
+     "if": "is_ally",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "ally",
+       "amount": "0.15",
+       "duration": 6
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "ally",
+       "amount": "0.35",
+       "duration": 6
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "x_marked",
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "target",
+       "to": "x_mark_position"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "blink",
+       "who": "target",
+       "to": "x_mark_position"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "x_marked"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "敌方英雄 3 秒后被拉回标记点，友方英雄 6 秒（两倍）；昆卡可随时再按一次提前拉回",
+    "在标记点提供 400 范围视野 5.94 秒",
+    "资料没有说明，MOVESPEED BONUS 15 按游戏知识理解为被标记的友方获得 15% 移动速度",
+    "资料没有说明，GHOSTSHIP ABSORB 35 按游戏知识理解为被标记的友方像喝了朗姆酒一样，35% 受到的伤害被延后结算；这里简化成 35% 减伤，没有建模延后结算"
+   ]
+  },
+  "D": {
+   "name": "Admiral's Rum",
+   "kind": "passive",
+   "cast": {
+    "targeting": "auto",
+    "cooldown": "50.5"
+   },
+   "events": [
+    {
+     "when": "damage_taken",
+     "if": "dmg >= 65",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "rum"
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "self",
+       "amount": "0.18",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.0775",
+       "duration": 5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明，按数值名理解：昆卡受到一次至少 65 点伤害时喝下朗姆酒，5 秒内 18% 受到的伤害被延后结算并获得 7.75% 移动速度",
+    "资料没有说明，延后结算的伤害简化成减伤，没有建模之后补扣的部分",
+    "资料没有说明，数据里的 50.5 冷却按触发冷却处理",
+    "资料没有说明，移动速度加成 7.75 理解为百分比"
+   ]
+  },
+  "R": {
+   "name": "Ghostship",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "ship_damage": "幽灵船撞击伤害（数据里没有给出）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 1000,
+    "width": 450,
+    "speed": 650,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 175, 225]"
+    },
+    "cooldown": "[90, 80, 70]"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "幽灵船驶过时碰到的友方英雄",
+     "do": [
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "allies_hit",
+       "amount": "2 * 0.18",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "allies_hit",
+       "amount": "2 * 0.0775",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "0.3 + 2000 / 650",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "ship_damage"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 1.2
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "num_cannon_volleys": "中文：资料描述没有提到炮击，炮击的伤害数据里也没有，无法建模",
+    "base_cannon_rotation": "中文：炮击方向的角度参数，资料没有说明用途，无法建模",
+    "rotation_per_cannon": "中文：每门炮的角度递增，资料没有说明用途，无法建模",
+    "initial_cannon_offset": "中文：第一门炮的位置偏移，资料没有说明用途，无法建模",
+    "distance_between_cannons": "中文：炮之间的距离，资料没有说明用途，无法建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "幽灵船行驶 2000 码、宽 450、速度 650，在终点撞碎；命中时间按行驶全程计算",
+    "撞击伤害数据里没有给出，用输入 ship_damage 表示",
+    "碰到的友方英雄获得两倍效果的朗姆酒（RUM FACTOR 2），按天赋 D 的数值乘 2，持续时间沿用 D 的 5 秒，资料没有说明",
+    "资料没有说明，按游戏知识船从昆卡身后出发、在目标点撞碎；施法距离 1000"
+   ]
+  }
+ }
+}

@@ -1,0 +1,120 @@
+{
+ "hero": "silencer",
+ "state": {
+  "arcane_curse": {"kind": "mark", "on": "target", "duration": 6, "desc": "奥术诅咒：持续掉血并减速，目标施法会延长"},
+  "last_word": {"kind": "mark", "on": "target", "duration": 4, "desc": "遗言：目标施法或计时结束时受到伤害并被沉默"},
+  "stolen_int": {"kind": "accumulator", "on": "self", "duration": null, "desc": "从死亡的敌方英雄永久偷来的智力"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Arcane Curse", "kind": "active", "max_rank": 4,
+   "inputs": {"target_silenced": "被诅咒的目标当前被沉默时为 1"},
+   "cast": {"targeting": "location", "range": 850, "radius": 350, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[120, 130, 140, 150]"}, "cooldown": "[22, 20, 18, 16]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 40, 60, 80]"},
+      {"type": "state", "op": "set", "name": "arcane_curse"}
+    ]},
+    {"when": "tick", "state": "arcane_curse", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[16, 24, 32, 40]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.16, 0.19, 0.22, 0.25]", "duration": 1}
+    ]},
+    {"when": "custom", "desc": "被诅咒的敌人施放了一个技能", "if": "arcane_curse", "do": [
+      {"type": "state", "op": "add", "name": "arcane_curse", "amount": "2 * 1"}
+    ]},
+    {"when": "custom", "desc": "被诅咒的敌人处于沉默中", "if": "arcane_curse and target_silenced", "do": [
+      {"type": "special", "desc": "诅咒的持续时间暂停，不减少"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "命中造成初始伤害 20/40/60/80，之后每秒伤害 16/24/32/40，基础持续 6 秒，写成每 1 秒结算一次并刷新 1 秒减速",
+    "目标每施放一次技能，持续时间增加 2 秒 × 倍数 1",
+    "目标被沉默期间持续时间暂停"
+   ]
+  },
+  "W": {
+   "name": "Glaives of Wisdom", "kind": "active", "max_rank": 4,
+   "inputs": {"glaive_on": "这次攻击使用智慧之刃（手动或自动施放）时为 1"},
+   "cast": {"targeting": "unit", "range": 600, "cast_time": 0, "cost": {"resource": "mana", "amount": "[12, 14, 16, 18]"}},
+   "events": [
+    {"when": "attack_hit", "if": "glaive_on", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[0.35, 0.50, 0.65, 0.80] * INT"},
+      {"type": "buff", "stat": "INT", "to": "self", "amount": "[2, 3, 4, 5]", "duration": "[10, 20, 30, 40]"},
+      {"type": "buff", "stat": "INT", "to": "target", "amount": "[-2, -3, -4, -5]", "duration": "[10, 20, 30, 40]"}
+    ]}
+   ],
+   "derived": {
+    "debuff_linger_duration": "中文：DEBUFF LINGER DURATION 3/4/5/6，描述没有提到，看不出是哪个减益的残留时间，不建模",
+    "silence_duration": "中文：SILENCE DURATION 2.5，描述没有提到沉默，看不出由什么触发，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "攻击附加技能，每次消耗 12/14/16/18 魔法；额外魔法伤害 = 沉默术士智力 × 35/50/65/80%",
+    "每次命中偷取 2/3/4/5 点智力，持续 10/20/30/40 秒，每次命中各自计时"
+   ]
+  },
+  "E": {
+   "name": "Last Word", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 900, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[100, 105, 110, 115]"}, "cooldown": "[22, 18, 14, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "last_word"},
+      {"type": "vision", "duration": 4, "to": "target"}
+    ]},
+    {"when": "custom", "desc": "被施法的敌人施放了一个技能", "if": "last_word", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[120, 160, 200, 240] + [1, 1.5, 2, 2.5] * max(0, INT - t_INT)"},
+      {"type": "cc", "kind": "silence", "to": "target", "duration": "[3, 4, 5, 6]"},
+      {"type": "state", "op": "clear", "name": "last_word"}
+    ]},
+    {"when": "expire", "state": "last_word", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[120, 160, 200, 240] + [1, 1.5, 2, 2.5] * max(0, INT - t_INT)"},
+      {"type": "cc", "kind": "silence", "to": "target", "duration": "[3, 4, 5, 6]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "计时 4 秒，期间提供目标视野；目标施法或计时结束时受到伤害并被沉默 3/4/5/6 秒",
+    "额外伤害 = 智力差 × 1/1.5/2/2.5；沉默术士智力不高于目标时没有额外伤害（资料没说智力差为负时怎么算）"
+   ]
+  },
+  "D": {
+   "name": "Suffer In Silence", "kind": "passive",
+   "inputs": {"target_silenced": "对方当前被沉默时为 1", "in_range_or_debuffed": "敌方英雄死亡时在 925 范围内或带着沉默术士的减益时为 1"},
+   "cast": {"radius": 925},
+   "events": [
+    {"when": "always", "if": "target_silenced", "do": [
+      {"type": "buff", "stat": "damage_out_pct", "to": "self", "amount": "0.05"},
+      {"type": "buff", "stat": "damage_reduction", "to": "self", "amount": "0.05"}
+    ]},
+    {"when": "kill", "if": "in_range_or_debuffed", "do": [
+      {"type": "state", "op": "add", "name": "stolen_int", "amount": "1 + 1 * target_silenced"},
+      {"type": "buff", "stat": "INT", "to": "target", "amount": "-(1 + 1 * target_silenced)"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "INT", "to": "self", "amount": "stolen_int"}
+    ]}
+   ],
+   "assumptions": [
+    "对被沉默的目标多造成 5% 伤害、受到它的伤害少 5%；资料只给了一个 5，这里两边都用 5%",
+    "敌方英雄在 925 范围内死亡或死时带着沉默术士的减益，永久偷 1 点智力；它被沉默时再多偷 1 点。这里 kill 事件指任意敌方英雄死亡，不要求沉默术士击杀"
+   ]
+  },
+  "R": {
+   "name": "Global Silence", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "range": "global", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[300, 450, 600]"}, "cooldown": "120"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "cc", "kind": "silence", "to": "all_enemy_units", "duration": "[4.5, 5.25, 6]"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "沉默全图所有敌方英雄和单位 4.5/5.25/6 秒"
+   ]
+  }
+ }
+}

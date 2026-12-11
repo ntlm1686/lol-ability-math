@@ -1,0 +1,121 @@
+{
+ "hero": "witch_doctor",
+ "state": {
+  "voodoo_on": {"kind": "flag", "on": "self", "duration": null, "desc": "巫毒疗法开启中（开关）"},
+  "maledict": {"kind": "mark", "on": "target", "duration": 12, "desc": "诅咒：每秒伤害，每 4 秒按施加后损失的生命爆发一次"},
+  "gris_held": {"kind": "flag", "on": "self", "duration": null, "desc": "巫医持有巫毒护符（使用前一直为真）"},
+  "gris_gris": {"kind": "accumulator", "on": "self", "duration": null, "desc": "巫毒护符里存着的金钱"},
+  "death_ward": {"kind": "entity", "on": "self", "duration": 8, "desc": "死亡守卫，持续施法时存在"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Paralyzing Cask", "kind": "active", "max_rank": 4,
+   "inputs": {"bounce_index": "这是第几次弹跳（第一次命中为 0）"},
+   "cast": {"targeting": "unit", "range": 600, "speed": 1200, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[80, 100, 120, 140]"}, "cooldown": "[20, 18, 16, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[55, 70, 85, 100] + 20 * bounce_index"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.8}
+    ]},
+    {"when": "custom", "desc": "药瓶命中后弹向 575 范围内另一个敌方单位，共弹 3/4/5/6 次", "t": 0.1, "if": "bounce_index < [3, 4, 5, 6]", "do": [
+      {"type": "damage", "dtype": "magic", "to": "bounce_target", "amount": "[55, 70, 85, 100] + 20 * (bounce_index + 1)", "bounce_range": 575},
+      {"type": "cc", "kind": "stun", "to": "bounce_target", "duration": 0.8},
+      {"type": "damage", "dtype": "magic", "to": "bounce_creep", "amount": "1.00 * ([55, 70, 85, 100] + 20 * (bounce_index + 1))"},
+      {"type": "cc", "kind": "stun", "to": "bounce_creep", "duration": 0.8}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；眩晕只有强驱散才能驱散",
+    "每次弹跳伤害 +20；弹跳间隔 0.1 秒，弹跳范围 575；同一单位能否被多次弹中资料没有说明",
+    "对小兵的眩晕时长 0.8、伤害 100%，与英雄相同，单独写一条",
+    "命中时间只算施法时间，没算飞行时间"
+   ]
+  },
+  "W": {
+   "name": "Voodoo Restoration", "kind": "toggle", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 650, "cast_time": 0, "cost": {"resource": "mana", "amount": "25"}},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "voodoo_on"}]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "voodoo_on"}]},
+    {"when": "tick", "state": "voodoo_on", "every": 0.33, "do": [
+      {"type": "heal", "to": "allies_in_area", "amount": "[20, 30, 40, 50] * 0.33", "all_allies": 1},
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "[9, 12, 15, 18] * 0.33"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "开启消耗 25 法力，之后每秒消耗 9/12/15/18 法力；每秒治疗 650 范围内所有友方单位（含巫医）20/30/40/50，每 0.33 秒结算一次",
+    "每秒治疗和每秒法力消耗按 0.33 秒间隔折算，资料没说每次结算是否正好是 1/3"
+   ]
+  },
+  "E": {
+   "name": "Maledict", "kind": "active", "max_rank": 4,
+   "inputs": {"maledict_dps": "诅咒每秒造成的固定伤害（资料没有给出数值）", "hp_lost_since": "诅咒施加后目标损失的生命"},
+   "cast": {"targeting": "location", "range": 600, "radius": 200, "speed": 1200, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[105, 110, 115, 120]"}, "cooldown": "[30, 26, 22, 18]"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [{"type": "state", "op": "set", "name": "maledict", "amount": 12}]},
+    {"when": "tick", "state": "maledict", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "maledict_dps"}
+    ]},
+    {"when": "tick", "state": "maledict", "every": "12 / 3", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[16, 24, 32, 40] * hp_lost_since / 100"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "只作用于敌方英雄和玩家控制的单位",
+    "资料说每秒造成固定伤害，但数据里没有这个数值，用输入 maledict_dps 代替",
+    "持续 12 秒，每 4 秒（共 3 次）爆发一次：施加后每损失 100 点生命，爆发造成 16/24/32/40 伤害",
+    "spread_speed = 1200 理解为诅咒效果从施法点扩散的速度，写在 cast.speed"
+   ]
+  },
+  "D": {
+   "name": "Gris-Gris", "kind": "passive",
+   "inputs": {"gold_lost_on_death": "巫医死亡时损失的金钱"},
+   "events": [
+    {"when": "custom", "desc": "巫医死亡", "do": [
+      {"type": "state", "op": "accumulate", "name": "gris_gris", "amount": "1.00 * gold_lost_on_death"}
+    ]},
+    {"when": "always", "do": [{"type": "state", "op": "set", "name": "gris_held"}]},
+    {"when": "tick", "state": "gris_held", "every": 3, "do": [
+      {"type": "state", "op": "accumulate", "name": "gris_gris", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "右键使用巫毒护符", "do": [
+      {"type": "resource", "op": "refund", "resource": "gold", "amount": "gris_gris"},
+      {"type": "state", "op": "clear", "name": "gris_gris"},
+      {"type": "state", "op": "clear", "name": "gris_held"}
+    ]}
+   ],
+   "assumptions": [
+    "巫医拥有一件不能丢弃、不能放进背包的物品；死亡损失的金钱 100% 存入物品，使用后返还并永久移除物品",
+    "物品价值每 3 秒 +1（持有期间一直计时）；数据里没有任何数值，100%、1、3 都取自描述"
+   ]
+  },
+  "R": {
+   "name": "Death Ward", "kind": "channel", "max_rank": 3,
+   "inputs": {"ward_attack_interval": "死亡守卫的攻击间隔（资料没有给出）"},
+   "cast": {"targeting": "location", "range": 500, "cast_time": 0.35, "channel": 8,
+            "cost": {"resource": "mana", "amount": "[200, 250, 300]"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "spawn", "entity": "death_ward", "at": "target_point", "initial_targets": 1},
+      {"type": "state", "op": "set", "name": "death_ward", "amount": 8},
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": 8},
+      {"type": "buff", "stat": "attack_range", "to": "death_ward", "amount": "[0, 25, 50]"},
+      {"type": "buff", "stat": "accuracy", "to": "death_ward", "amount": "0.50"}
+    ]},
+    {"when": "tick", "state": "death_ward", "every": "ward_attack_interval", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[60, 90, 120]"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "持续施法最多 8 秒；守卫攻击攻击范围内的敌方英雄，每次纯粹伤害 60/90/120，攻击距离额外 +0/25/50，50% 额外命中率",
+    "守卫的基础攻击距离和攻击间隔资料没有给出，攻击间隔用输入 ward_attack_interval",
+    "initial_target_count = 1 理解为守卫一开始只攻击 1 个目标，资料没有说明"
+   ]
+  }
+ }
+}

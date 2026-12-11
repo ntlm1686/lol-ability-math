@@ -1,0 +1,138 @@
+{
+ "hero": "sniper",
+ "state": {
+  "shrapnel": {"kind": "entity", "on": "self", "duration": 10, "desc": "榴霰弹覆盖的区域"},
+  "take_aim": {"kind": "buff", "on": "self", "duration": 3, "desc": "瞄准主动效果"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Shrapnel", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 1800, "radius": "[400, 425, 450, 475]", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "75"}, "charges": {"max": 3, "recharge": 35}},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "vision", "duration": 10, "radius": "[400, 425, 450, 475]"}
+    ]},
+    {"when": "hit", "t": "0.3 + 1.2", "do": [
+      {"type": "state", "op": "set", "name": "shrapnel"}
+    ]},
+    {"when": "tick", "state": "shrapnel", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[30, 45, 60, 75]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.10, 0.15, 0.20, 0.25]", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "数据没有冷却，用充能：最多 3 次，每 35 秒恢复一次",
+    "伤害 30/45/60/75 理解为每秒伤害，写成每 1 秒结算一次，资料没有写结算间隔",
+    "落地后延迟 1.2 秒才开始造成伤害；区域持续 10 秒，这里从开始造成伤害时算起，资料没有说明 10 秒是否包含延迟",
+    "区域内敌人被减速，离开后减速再保留 2 秒；整个区域持续期间提供视野"
+   ]
+  },
+  "W": {
+   "name": "Headshot", "kind": "passive", "max_rank": 4,
+   "inputs": {"dist_frac": "目标离狙击手的距离占攻击距离的比例（0 到 1）"},
+   "events": [
+    {"when": "attack_hit", "chance": "1.0 if take_aim else 0.40", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[20, 50, 80, 110]"},
+      {"type": "move", "kind": "knockback", "who": "target", "distance": "50 * (1 - dist_frac)"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "1.00", "duration": "[0.2, 0.3, 0.4, 0.5]"},
+      {"type": "buff", "stat": "AS_pct", "to": "target", "amount": "-1.00", "duration": "[0.2, 0.3, 0.4, 0.5]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "40% 几率触发；瞄准主动期间几率为 100%（见 E）",
+    "描述里的“20 额外伤害”是 1 级数值，数据为 20/50/80/110",
+    "击退距离越近越远，最多 50；这里按线性写成 50 × (1 − 距离比例)，资料没有给出公式",
+    "移动速度和攻击速度都降低 100%，持续 0.2/0.3/0.4/0.5 秒"
+   ]
+  },
+  "E": {
+   "name": "Take Aim", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0, "angle": 140,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "[22, 20, 18, 16]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "[160, 240, 320, 400]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "take_aim"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "[75, 150, 225, 300]", "duration": 3},
+      {"type": "buff", "stat": "vision_range", "to": "self", "amount": "[500, 750, 1000, 1250]", "duration": 3},
+      {"type": "buff", "stat": "headshot_chance", "to": "self", "amount": "1.00", "duration": 3},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "-0.65", "duration": 3},
+      {"type": "status", "kind": "vision_cone", "to": "self", "duration": 3, "angle": 140}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有给出是否穿透技能免疫；增益可被驱散",
+    "被动攻击距离数据为 160/240/320/400，描述里只写了 160",
+    "主动持续 3 秒：再加 75/150/225/300 攻击距离、500/750/1000/1250 视野，爆头几率变为 100%，自己减速 65%",
+    "VIEW RESTRICT 140 理解为视野被限制在前方 140 度的扇形内（vision_cone 是新造的状态名），资料没有写单位"
+   ]
+  },
+  "D": {
+   "name": "Concussive Grenade", "kind": "active",
+   "cast": {"targeting": "location", "range": 600, "radius": 375, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "10"},
+   "events": [
+    {"when": "hit", "t": 0.1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "200"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 475, "duration": 0.4, "height": 100},
+      {"type": "move", "kind": "knockback", "who": "self", "distance": null, "duration": 0.4, "self_push": 1}
+    ]},
+    {"when": "after", "t": "0.1 + 0.4", "do": [
+      {"type": "cc", "kind": "disarm", "to": "enemies_in_area", "duration": 3},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.50", "duration": 3}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "敌人被击退 475、高度 100、用时 0.4 秒；狙击手自己也被往反方向推开，距离资料没有给出（self_push = 1 只是开关），写成 null",
+    "击退结束后缴械并减速 50%，SLOW DURATION 3 秒同时用于缴械，资料没有单独给缴械时长",
+    "数据只有一个等级，不写 max_rank"
+   ]
+  },
+  "P": {
+   "name": "Keen Scope", "kind": "passive",
+   "inputs": {"dist": "狙击手到攻击目标的距离"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "1.5 * floor(dist / 100)"}
+    ]}
+   ],
+   "assumptions": [
+    "每离目标 100 码，攻击多 1.5 点伤害；按整 100 码计算（向下取整），资料没有说明是否取整",
+    "额外伤害按攻击的物理伤害计算"
+   ]
+  },
+  "R": {
+   "name": "Assassinate", "kind": "active", "max_rank": 3,
+   "inputs": {"dist": "狙击手到目标的距离"},
+   "cast": {"targeting": "unit", "range": 3000, "speed": 2500, "cast_time": 2,
+            "cost": {"resource": "mana", "amount": "175"}, "cooldown": "[20, 15, 10]"},
+   "events": [
+    {"when": "hit", "t": "2 + dist / 2500", "do": [
+      {"type": "buff", "stat": "item_potency", "to": "self", "amount": "[0.20, 0.35, 0.50]"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD", "as_attack": true},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[300, 400, 500]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": null}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "R", "amount": "0"}
+    ]}
+   ],
+   "derived": {
+    "cooldown_reduction_on_kill": "中文：击杀时冷却减少 0/5/10 秒；描述说击杀英雄直接刷新，两者矛盾，看不出这个数用在什么情况（可能是击杀非英雄单位），未建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "瞄准 2 秒（施法前摇）后射出，弹道速度 2500，射程 3000；物品效果强度加成只作用于这一枪",
+    "伤害写成一次带物品效果（物品效果强度 +20/35/50%）的攻击，再加 300/400/500 魔法伤害；资料说伤害类型为魔法，但没说攻击部分和额外伤害怎么分，“远距离额外伤害”指的是 P 的距离加成",
+    "微晕时长资料没有给出，写成 null",
+    "击杀敌方英雄时刷新冷却"
+   ]
+  }
+ }
+}

@@ -1,0 +1,131 @@
+{
+ "hero": "primal_beast",
+ "state": {
+  "onslaught_charge": {"kind": "timer", "on": "self", "duration": 2.2, "desc": "突袭蓄力中，蓄力越久冲得越远"},
+  "trample_on": {"kind": "buff", "on": "self", "duration": 5.5, "desc": "践踏生效中：每走 140 码对周围敌人造成伤害，自身被缴械"},
+  "uproar_stacks": {"kind": "stack", "on": "self", "max": 6, "duration": 20, "desc": "喧嚣层数：受到一次 50 点以上英雄伤害加一层"},
+  "roared": {"kind": "buff", "on": "self", "duration": 7, "desc": "咆哮后按层数加攻击力和护甲"},
+  "pulverize_channel": {"kind": "mark", "on": "target", "duration": 2.3, "desc": "被抓住反复砸地的目标"},
+  "pulverize_hits": {"kind": "stack", "on": "self", "duration": null, "desc": "本次粉碎已砸地的次数，每次额外加伤"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Onslaught", "kind": "charged", "max_rank": 4,
+   "inputs": {"charge_time": "蓄力时间（秒，最多 1.7 秒达到满蓄力）"},
+   "cast": {"targeting": "direction", "range": 2000, "radius": 190, "speed": 1200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "120"}, "cooldown": "[25, 22, 19, 16]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "onslaught_charge"},
+      {"type": "buff", "stat": "turn_rate", "to": "self", "amount": "70", "duration": 2.2}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "state", "op": "clear", "name": "onslaught_charge"},
+      {"type": "move", "kind": "dash", "who": "self", "distance": "2000 * min(1, 0.05 + (1 - 0.05) * min(charge_time, 1.7) / 1.7)", "speed": 1200},
+      {"type": "buff", "stat": "turn_rate", "to": "self", "amount": "50", "duration": "2000 * min(1, 0.05 + (1 - 0.05) * min(charge_time, 1.7) / 1.7) / 1200"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[75, 170, 265, 360]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "[0.7, 1, 1.3, 1.6]"},
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "distance": 200, "duration": 0.2}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "蓄力最长 2.2 秒，1.7 秒达到满蓄力；松开或蓄满后以 1200 速度向指定方向冲刺",
+    "冲刺距离：BASE POWER 0.05 理解为不蓄力时的最低比例，按蓄力时间线性增长到满蓄力时的最远 2000 码，资料没有说明公式",
+    "冲刺路线 190 半径内的单位被击退 200 码（0.2 秒），敌人受到伤害并眩晕；友方也会被击退，未建模",
+    "蓄力时转身速度 70，冲刺时转身速度 50，写成 turn_rate 的 buff",
+    "可随时用停止指令取消，未建模"
+   ]
+  },
+  "W": {
+   "name": "Trample", "kind": "active", "max_rank": 4,
+   "inputs": {"moving": "践踏期间是否在持续移动（1 是，0 否）"},
+   "cast": {"targeting": "self_area", "radius": 200, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[30, 27, 24, 21]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "trample_on"},
+      {"type": "cc", "kind": "disarm", "to": "self", "duration": 5.5}
+    ]},
+    {"when": "tick", "state": "trample_on", "every": "140 / MS", "if": "moving", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[15, 30, 45, 60] + 0.35 * AD"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "持续 5.5 秒；每走 140 码对 200 半径内敌人造成基础伤害 + 35% 攻击力的魔法伤害",
+    "践踏期间自身被缴械",
+    "每走 140 码结算一次，按以当前移动速度持续移动换算成每 140/MS 秒一次；被击退、冲刺等位移也算距离，未建模"
+   ]
+  },
+  "E": {
+   "name": "Uproar", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 900, "cast_time": 0},
+   "events": [
+    {"when": "damage_taken", "if": "dmg >= 50 and dmg >= 20 and dmg <= 2000", "do": [
+      {"type": "state", "op": "add", "name": "uproar_stacks", "amount": "1"}
+    ]},
+    {"when": "cast", "if": "uproar_stacks", "do": [
+      {"type": "state", "op": "set", "name": "roared"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[10, 20, 30, 40] * uproar_stacks", "duration": 7},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[2, 3, 4, 5] * uproar_stacks", "duration": 7},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.04, 0.06, 0.08, 0.10] * uproar_stacks", "duration": 3},
+      {"type": "state", "op": "clear", "name": "uproar_stacks"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每次受到来自英雄的 50 点以上伤害加一层，最多 6 层，每层持续 20 秒",
+    "DAMAGE MIN 20 / DAMAGE MAX 2000 资料没有说明用途，这里理解为计层伤害的上下限，写进条件里",
+    "数据没有冷却和魔耗，没有层数时不能施放；施放后消耗全部层数",
+    "减速是每层 4/6/8/10% 的移动减速，持续 3 秒，900 半径",
+    "只有英雄造成的伤害才计层，资料原文是 hero damage，未区分来源"
+   ]
+  },
+  "R": {
+   "name": "Pulverize", "kind": "channel", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 200, "radius": 575, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[45, 40, 35]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "state", "op": "set", "name": "pulverize_channel"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 2.3},
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": 2.3}
+    ]},
+    {"when": "tick", "state": "pulverize_channel", "every": 0.75, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[100, 175, 250] + [20, 40, 60] * pulverize_hits"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": 0.2},
+      {"type": "state", "op": "add", "name": "pulverize_hits", "amount": "1"}
+    ]},
+    {"when": "expire", "state": "pulverize_channel", "do": [{"type": "state", "op": "clear", "name": "pulverize_hits"}]}
+   ],
+   "derived": {
+    "cast_range": "中文：和 abilitycastrange 相同的施法距离 200",
+    "animation_rate": "中文：动画播放速度，只影响表现"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "持续施法 2.3 秒，每 0.75 秒砸地一次（约 3 次）；每次对 575 半径内敌人造成伤害并眩晕 0.2 秒，每多砸一次额外加 20/40/60 伤害",
+    "被抓的目标在持续施法期间无法行动，写成眩晕 2.3 秒"
+   ]
+  },
+  "D": {
+   "name": "Colossal", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "slow_resistance", "to": "self", "amount": "0.10 + 0.0075 * floor(bHP / 100)"},
+      {"type": "buff", "stat": "aoe_pct", "to": "self", "amount": "0.005 * floor(bHP / 100)"}
+    ]}
+   ],
+   "derived": {
+    "model_scale_per_stack": "中文：模型放大比例，只影响表现"
+   },
+   "assumptions": [
+    "资料没有说明，按数值标题理解：基础 10% 减速抗性，每 100 点生命再加 0.75% 减速抗性和 0.5% 技能范围",
+    "资料没有说明，“每 100 点生命”按额外生命计算，可能是总生命"
+   ]
+  }
+ }
+}

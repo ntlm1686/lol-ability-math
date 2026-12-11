@@ -1,0 +1,111 @@
+{
+ "hero": "phantom_lancer",
+ "state": {
+  "lance_illusion": {"kind": "entity", "on": "self", "duration": null, "desc": "灵魂之矛召唤出、去攻击目标的幻象，时长随技能等级变化"},
+  "doppelgangers": {"kind": "entity", "on": "self", "duration": 8, "desc": "神行百变额外造出的两个幻象"},
+  "doppel_vanished": {"kind": "flag", "on": "self", "duration": null, "desc": "神行百变施放后短暂消失、尚未重新出现"},
+  "illusion_count": {"kind": "stack", "on": "self", "duration": null, "desc": "并列产生的幻象数量，上限 6/8/10"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Spirit Lance", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": "[600, 650, 700, 750]", "speed": 1000, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "120"}, "cooldown": "[10, 9, 8, 7]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 160, 220, 280]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.14, 0.21, 0.28, 0.35]", "duration": 3},
+      {"type": "spawn", "entity": "lance_illusion", "at": "near_target", "damage_out_pct": -85, "damage_in_pct": 300},
+      {"type": "state", "op": "set", "name": "lance_illusion", "amount": "[3.5, 5, 6.5, 8]"}
+    ]}
+   ],
+   "derived": {
+    "fake_lance_distance": "中文：675 的“假矛距离”，描述没有提到，大概是幻象投出的假灵魂之矛的飞行距离；资料没有说明，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "命中时间只算 0.3 秒施法时间，没算矛以 1000 速度飞行的时间",
+    "召唤的幻象攻击目标，造成本体 15% 伤害（-85%），承受 300% 伤害，持续 3.5/5/6.5/8 秒；幻象自己的攻击未单独建模"
+   ]
+  },
+  "W": {
+   "name": "Doppelganger", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 575, "radius": 325, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "70"}, "cooldown": "[22, 18, 14, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.1, "do": [
+      {"type": "status", "kind": "basic_dispel", "to": "self"},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 1},
+      {"type": "state", "op": "set", "name": "doppel_vanished", "amount": 1}
+    ]},
+    {"when": "after", "t": "0.1 + 1", "do": [
+      {"type": "state", "op": "clear", "name": "doppel_vanished"},
+      {"type": "move", "kind": "blink", "who": "self", "to": "random_point_in_target_area"},
+      {"type": "move", "kind": "blink", "who": "own_illusions_within_900", "to": "random_point_in_target_area", "search_radius": 900},
+      {"type": "spawn", "entity": "doppelgangers", "at": "random_point_in_target_area", "count": 1, "damage_out_pct": -100, "damage_in_pct": 0, "duration": 8},
+      {"type": "spawn", "entity": "doppelgangers", "at": "random_point_in_target_area", "count": 1, "damage_out_pct": -80, "damage_in_pct": 500, "duration": 8},
+      {"type": "state", "op": "set", "name": "doppelgangers"},
+      {"type": "buff", "stat": "illusion_duration", "to": "all_own_illusions", "amount": "2"}
+    ]}
+   ],
+   "assumptions": [
+    "施放时对自己进行基础驱散（DISPEL TYPE: Basic Dispel）",
+    "消失的 1 秒写成 1 秒不可选取，资料只说“短暂消失”，是否无敌没有说明",
+    "重新出现时，本体和 900 范围内的自身幻象一起随机出现在 325 半径的目标区域内",
+    "两个额外幻象：一个承受正常伤害、不造成伤害（-100%）；另一个（数量 1）承受 500% 额外伤害、伤害降低 80%；都持续 8 秒",
+    "所有现有幻象持续时间延长 2 秒"
+   ]
+  },
+  "E": {
+   "name": "Phantom Rush", "kind": "passive", "max_rank": 4,
+   "inputs": {"target_distance": "下达攻击指令时与目标的距离"},
+   "cast": {"targeting": "auto", "range": "[600, 675, 750, 825]", "cooldown": "[15, 11, 7, 3]"},
+   "events": [
+    {"when": "custom", "desc": "对敌人下达攻击指令", "if": "target_distance >= 275 and target_distance <= [600, 675, 750, 825]", "do": [
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "800"},
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "distance": "target_distance", "speed": "MS + 800"},
+      {"type": "buff", "stat": "evasion", "to": "self", "amount": "[0.20, 0.30, 0.40, 0.50]"}
+    ]}
+   ],
+   "assumptions": [
+    "可被驱散",
+    "只有目标距离在 275 到 600/675/750/825 之间时才触发冲刺",
+    "冲向目标时额外获得 800 移动速度，直到进入攻击范围；写成一次冲刺",
+    "闪避加成的持续时间资料没有给出，未写时长",
+    "数据把伤害类型标为物理，但描述里没有造成伤害，未建模伤害"
+   ]
+  },
+  "P": {
+   "name": "Illusory Armaments", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "幻影长矛手的幻象被创造", "do": [
+      {"type": "buff", "stat": "illusion_damage_out_floor", "to": "new_illusion", "amount": "0.15", "duration": 3}
+    ]}
+   ],
+   "assumptions": [
+    "新幻象在 3 秒内造成的伤害不低于本体的 15%，资料只说“固定值”，15 理解为百分比"
+   ]
+  },
+  "R": {
+   "name": "Juxtapose", "kind": "passive", "max_rank": 3,
+   "events": [
+    {"when": "attack_hit", "if": "illusion_count < [6, 8, 10]", "do": [
+      {"type": "spawn", "entity": "juxtapose_illusion", "at": "near_self", "chance": "[0.40, 0.45, 0.50]", "duration": 7,
+       "damage_out_pct": -85, "damage_in_pct": 500},
+      {"type": "state", "op": "add", "name": "illusion_count", "amount": "[0.40, 0.45, 0.50]"}
+    ]},
+    {"when": "custom", "desc": "幻象的攻击命中", "if": "illusion_count < [6, 8, 10]", "do": [
+      {"type": "spawn", "entity": "juxtapose_illusion", "at": "near_illusion", "chance": "0.09", "duration": 4,
+       "damage_out_pct": -85, "damage_in_pct": 500},
+      {"type": "state", "op": "add", "name": "illusion_count", "amount": "0.09"}
+    ]}
+   ],
+   "assumptions": [
+    "本体攻击有 40/45/50% 几率产生幻象，持续 7 秒；幻象攻击有 9% 几率再产生幻象，持续 4 秒",
+    "几率写在 spawn 的 chance 里；计数按期望值累加（每次加几率值）",
+    "幻象造成 15% 伤害（-85%），承受 500% 伤害",
+    "幻象数量上限 6/8/10；幻象消失时计数减少未建模"
+   ]
+  }
+ }
+}

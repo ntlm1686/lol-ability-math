@@ -1,0 +1,385 @@
+{
+ "hero": "bounty_hunter",
+ "state": {
+  "jinada_ready": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "忍术就绪：下一次攻击加伤并偷金"
+  },
+  "shadow_walk": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "暗影步隐身中"
+  },
+  "tracked": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 25,
+   "desc": "被追踪的敌方英雄"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Shuriken Toss",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[375, 425, 475, 525]",
+    "radius": 1200,
+    "width": 175,
+    "speed": 1000,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[75, 85, 95, 105]"
+    },
+    "cooldown": "5"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[100, 170, 240, 310]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "1.00",
+       "duration": 0.35
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "飞镖弹向 1200 范围内其他被追踪的单位",
+     "if": "tracked",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "others_hit",
+       "amount": "[100, 170, 240, 310]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "others_hit",
+       "strength": "1.00",
+       "duration": 0.35
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "cast_range": "中文：与 abilitycastrange 相同的施法距离 375/425/475/525"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "命中时间没算飞镖 1000 速度的飞行时间",
+    "减速 100 理解为 100% 移动减速，持续 0.35 秒",
+    "飞镖会在彼此 1200 范围内的被追踪单位之间弹跳，每个弹跳目标受到同样伤害和减速",
+    "资料没有说明，PASSTHROUGH WIDTH 175 理解为飞镖飞行路径上 175 宽度内的单位也会被命中，这里没有单独写路径命中"
+   ]
+  },
+  "W": {
+   "name": "Jinada",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "range": 150,
+    "cooldown": "[9, 7, 5, 3]"
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "jinada_ready"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "jinada_ready",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[70, 105, 140, 175]"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "gold",
+       "amount": "[15, 22, 29, 36]"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "jinada_ready"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "冷却结束后下一次攻击额外造成 70/105/140/175 物理伤害，并偷取目标 15/22/29/36 不可靠金钱",
+    "可以手动对单位施放（自动施放开关），未单独建模；对建筑也生效，未区分"
+   ]
+  },
+  "E": {
+   "name": "Shadow Walk",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "[18, 17, 16, 15]"
+   },
+   "events": [
+    {
+     "when": "after",
+     "t": "[1, 0.75, 0.5, 0.25]",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "shadow_walk",
+       "duration": "[20, 25, 30, 35]"
+      },
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self",
+       "duration": "[20, 25, 30, 35]"
+      },
+      {
+       "type": "status",
+       "kind": "ghost",
+       "to": "self",
+       "duration": "[20, 25, 30, 35]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.09, 0.12, 0.15, 0.18]",
+       "duration": "[20, 25, 30, 35]"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "shadow_walk",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[0.9, 1.1, 1.3, 1.5]"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "shadow_walk"
+      }
+     ]
+    },
+    {
+     "when": "ability_cast",
+     "if": "shadow_walk",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "shadow_walk"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "渐隐 1/0.75/0.5/0.25 秒后隐身，持续 20/25/30/35 秒；期间加 9/12/15/18% 移动速度，可穿过其他单位（写成 ghost 状态）",
+    "攻击或施放技能会打破隐身；用攻击打破时眩晕目标 0.9/1.1/1.3/1.5 秒",
+    "施放追踪（R）和友方暗影（D）不打破隐身，ability_cast 事件没有排除这两个技能"
+   ]
+  },
+  "D": {
+   "name": "Friendly Shadow",
+   "kind": "active",
+   "inputs": {
+    "sw_duration": "暗影步（E）当前等级的隐身时长 20/25/30/35 秒",
+    "sw_ms": "暗影步当前等级的移速加成 9/12/15/18%",
+    "sw_stun": "暗影步当前等级的破隐眩晕 0.9/1.1/1.3/1.5 秒"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 650,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "15"
+   },
+   "events": [
+    {
+     "when": "after",
+     "t": 0.5,
+     "do": [
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "ally",
+       "duration": "sw_duration"
+      },
+      {
+       "type": "status",
+       "kind": "ghost",
+       "to": "ally",
+       "duration": "sw_duration"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "ally",
+       "amount": "sw_ms",
+       "duration": "sw_duration"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "友方用攻击打破隐身",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "sw_stun"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "对友方英雄施放，友方渐隐时间固定 0.5 秒；施放不会打破赏金猎人自己的隐身",
+    "暗影步的数值按 E 的等级，资料没有说没学 E 时怎样"
+   ]
+  },
+  "F": {
+   "name": "Big Game Hunter",
+   "kind": "passive",
+   "inputs": {
+    "big_game": "死亡的敌方英雄是敌方财产前三之一时为 1，否则为 0",
+    "base_gold": "这次击杀或助攻原本获得的金钱"
+   },
+   "events": [
+    {
+     "when": "kill",
+     "if": "big_game",
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "gold",
+       "amount": "0.20 * base_gold"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "击杀或助攻敌方财产前三的英雄时，获得的击杀/助攻金钱多 20%"
+   ]
+  },
+  "R": {
+   "name": "Track",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "t_gold": "被追踪目标携带的金钱"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 1000,
+    "radius": 1200,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "[6, 5, 4]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "tracked"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "target",
+       "duration": 25
+      },
+      {
+       "type": "buff",
+       "stat": "damage_taken_pct",
+       "to": "target",
+       "amount": "[0.06, 0.10, 0.14]",
+       "duration": 25
+      }
+     ]
+    },
+    {
+     "when": "kill",
+     "if": "tracked",
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "gold",
+       "to": "self",
+       "amount": "[80, 160, 240] + [0.3, 0.4, 0.5] * t_gold"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "gold",
+       "to": "allied heroes within 1200",
+       "amount": "[40, 80, 120]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "追踪 25 秒：获得目标的真实视野，目标受到的伤害提高 6/10/14%，并能看到目标携带的金钱",
+    "目标死亡时赏金猎人获得 80/160/240 金钱，1200 范围内的友方英雄各得 40/80/120",
+    "资料没有说明，GOLD STEAL 0.3/0.4/0.5 理解为额外获得目标携带金钱的一个比例，计算方式是推断",
+    "施放追踪不打破隐身"
+   ]
+  }
+ }
+}

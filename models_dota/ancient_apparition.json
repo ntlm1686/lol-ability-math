@@ -1,0 +1,394 @@
+{
+ "hero": "ancient_apparition",
+ "state": {
+  "cold_feet": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 4,
+   "desc": "寒霜之足：持续伤害减速，4 秒后仍在范围内则被冻住"
+  },
+  "vortex": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "冰霜漩涡，时长随技能等级变化"
+  },
+  "chill_ready": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 3,
+   "desc": "寒冰之触强化攻击待发"
+  },
+  "frostbitten": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "冰晶爆轰的冻伤：持续伤害、不能回复，时长随技能等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Cold Feet",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "moved_distance": "目标离开施法时位置的距离"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[700, 800, 900, 1000]",
+    "cast_time": 0.01,
+    "cost": {
+     "resource": "mana",
+     "amount": "[110, 115, 120, 125]"
+    },
+    "cooldown": "[15, 13, 11, 9]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.01,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "cold_feet",
+       "amount": 4
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "cold_feet",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[25, 45, 65, 85]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.04, 0.06, 0.08, 0.10]",
+       "duration": 1
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "目标离开施法位置超过断开距离",
+     "if": "moved_distance > [725, 750, 775, 800]",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "cold_feet"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "cold_feet",
+     "if": "moved_distance <= [725, 750, 775, 800]",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[1.8, 2.2, 2.6, 3]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "每秒伤害写成每 1 秒结算一次，减速每秒刷新 1 秒，持续 4 秒",
+    "4 秒内目标一直没离开施法时位置 725/750/775/800 距离，就被冻住（写成眩晕）；离开则效果结束"
+   ]
+  },
+  "W": {
+   "name": "Ice Vortex",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 1200,
+    "radius": 275,
+    "cast_time": 0.01,
+    "cost": {
+     "resource": "mana",
+     "amount": "[40, 55, 70, 85]"
+    },
+    "cooldown": "[10, 8, 6, 4]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.01,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "vortex",
+       "at": "target_point"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "vortex",
+       "amount": "[6, 8, 10, 12]"
+      },
+      {
+       "type": "vision",
+       "duration": "[6, 8, 10, 12]",
+       "radius": "[200, 220, 240, 260]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "vortex",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[10, 20, 30, 40]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.10, 0.15, 0.20, 0.25]",
+       "duration": 1
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "enemies_in_area",
+       "amount": "-[0.14, 0.16, 0.18, 0.20]",
+       "duration": 1
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "enemies_in_area",
+       "to": "vortex_center",
+       "speed": "[40, 50, 60, 70]",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "漩涡持续 6/8/10/12 秒，范围内敌人每秒受伤害、减速、受到的魔法伤害增加 14/16/18/20%（写成魔抗降低），每秒刷新",
+    "drag_speed 描述没有提到，理解为把范围内敌人以 40/50/60/70 速度拖向中心",
+    "漩涡提供 200/220/240/260 半径视野，资料没有说时长，这里按漩涡持续时间"
+   ]
+  },
+  "E": {
+   "name": "Chilling Touch",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "30"
+    },
+    "cooldown": "[10, 7.5, 5, 2.5]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "chill_ready",
+       "amount": 3
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "[60, 90, 120, 150]",
+       "duration": 3
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "chill_ready",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[40, 80, 120, 160]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "1.00",
+       "duration": "[0.7, 0.8, 0.9, 1]"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "chill_ready"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "攻击法球（可自动施放）：这次攻击射程增加 60/90/120/150，命中造成魔法伤害和 100% 减速",
+    "duration = 3 描述没有提到，这里理解为施放后 3 秒内的攻击带强化，资料没有说明"
+   ]
+  },
+  "P": {
+   "name": "Bone Chill",
+   "kind": "passive",
+   "inputs": {
+    "target_is_hero": "受伤者是敌方英雄时为 1",
+    "from_ability": "伤害来自技能时为 1"
+   },
+   "events": [
+    {
+     "when": "damage_dealt",
+     "if": "dmg_type == 'magic' and target_is_hero and from_ability",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "STR",
+       "to": "target",
+       "amount": "-0.2",
+       "duration": 4
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "技能每次对敌方英雄造成魔法伤害，降低其 0.2 点力量，持续 4 秒；多次效果叠加、各自计时",
+    "0.2 是每次伤害的固定值，资料没有说明是否与伤害量有关"
+   ]
+  },
+  "R": {
+   "name": "Ice Blast",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "travel_time": "示踪器从发出到再次施放经过的时间（秒）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": "global",
+    "radius": "min(300 + 50 * travel_time, 1000)",
+    "width": 300,
+    "speed": 1500,
+    "cast_time": 0.01,
+    "cost": {
+     "resource": "mana",
+     "amount": "175"
+    },
+    "cooldown": "[50, 45, 40]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "tracer",
+       "to": "target_point",
+       "speed": 1500
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "ice_ball",
+       "to": "tracer_point",
+       "speed": 1500
+      },
+      {
+       "type": "vision",
+       "duration": null,
+       "radius": 500
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "frostbitten",
+       "duration": "[10, 11, 12]"
+      },
+      {
+       "type": "special",
+       "desc": "爆炸半径 = min(300 + 50 × 示踪器飞行秒数, 1000)；冰球飞行路径 300 宽内碰到的敌人也被冻伤",
+       "radius": "min(300 + 50 * travel_time, 1000)"
+      },
+      {
+       "type": "buff",
+       "stat": "heal_received_pct",
+       "to": "enemies_in_area",
+       "amount": "-1",
+       "duration": "[10, 11, 12]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "frostbitten",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[12, 24, 36]"
+      }
+     ]
+    },
+    {
+     "when": "damage_dealt",
+     "if": "frostbitten and t_hp_pct < [0.12, 0.13, 0.14]",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "t_cur_hp",
+       "desc": "碎裂：直接杀死"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "第一次施放发出示踪器（速度 1500），再次施放时冰球飞到示踪器所在处爆炸；示踪器每飞 1 秒爆炸半径 +50，最小 300、最大 1000（radius_grow 理解为每秒增加，资料没说单位时间）",
+    "爆炸和冰球路径碰到的敌人被冻伤 10/11/12 秒：每秒魔法伤害，不能回复生命或被治疗（写成受到治疗 -100%）",
+    "冻伤单位生命低于 12/13/14% 时立即碎裂死亡，写成造成等于当前生命的伤害",
+    "target_sight_radius = 500 理解为目标点周围 500 视野，时长资料没有给出",
+    "命中时间资料没给出（取决于冰球飞行距离），hit 没写 t"
+   ]
+  }
+ }
+}

@@ -1,0 +1,446 @@
+{
+ "hero": "medusa",
+ "state": {
+  "split_shot_on": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "分裂箭开启中"
+  },
+  "snake_jump": {
+   "kind": "stack",
+   "on": "self",
+   "duration": null,
+   "desc": "秘术异蛇已跳跃的次数（第一个目标为 0）"
+  },
+  "grasp_rooted": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被石化凝视箭雨命中：缠绕、不能转身、被显形并持续受伤"
+  },
+  "stone_gaze_on": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "石化凝视生效中"
+  },
+  "gaze_time": {
+   "kind": "accumulator",
+   "on": "target",
+   "duration": null,
+   "desc": "敌人面向美杜莎累积的时间，满 2 秒石化"
+  },
+  "petrified": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被石化：眩晕，受到额外物理攻击伤害"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Split Shot",
+   "kind": "toggle",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "range": "600 + 150",
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    }
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "split_shot_on"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "split_shot_on"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "split_shot_on",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "up to 4 other enemies",
+       "amount": "AD * (1 - [50, 40, 30, 20] / 100)",
+       "no_proc": true
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "资料没有说是开关；行为是无目标立即施放，按游戏知识理解为开关技能",
+    "开启后每次攻击额外射向最多 4 个其他敌人，额外箭的伤害是普通攻击的 50%/60%/70%/80%（伤害修正 -50/-40/-30/-20%）",
+    "额外目标不触发暴击等攻击效果，写成 no_proc",
+    "额外箭的索敌范围是攻击距离 + 150（攻击距离取英雄基础 600）",
+    "原攻击目标的伤害是否也降低资料没有说清，按游戏知识只有额外箭降低"
+   ]
+  },
+  "W": {
+   "name": "Mystic Snake",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 750,
+    "radius": 450,
+    "speed": 800,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 95, 110, 125]"
+    },
+    "cooldown": "[15, 14, 13, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[90, 140, 190, 240] * (1 + 0.25 * snake_jump)"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.30",
+       "duration": null
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.15 * t_max_mana"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "snake_jump",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "异蛇间隔 0.25 秒跳到 450 范围内下一个敌人，共 3/4/5/6 个目标",
+     "if": "snake_jump < [3, 4, 5, 6]",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "others_hit",
+       "amount": "[90, 140, 190, 240] * (1 + 0.25 * snake_jump)"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "others_hit",
+       "strength": "0.30",
+       "duration": null
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.15 * t_max_mana"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "snake_jump",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "return_speed": "中文：异蛇飞回美杜莎的速度 800，只影响回蓝的到达时间"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "每跳一次伤害和飞行速度提高 25%，写成基础伤害 × (1 + 0.25 × 已跳次数)",
+    "跳跃次数 3/4/5/6 理解为总共命中的目标数",
+    "回蓝：每个被命中目标最大魔法值的 15%，在异蛇飞回美杜莎时一次返还；这里写成每次命中就加",
+    "数据有 30 的移动减速，资料描述没有提到，减速时长资料没有给出，写成 null",
+    "初始速度 800，每跳加快 25%"
+   ]
+  },
+  "E": {
+   "name": "Gorgon's Grasp",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "volley": "第几组箭雨（0、1、2，共 3 组）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 625,
+    "radius": 150,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[65, 85, 105, 125]"
+    },
+    "cooldown": "[30, 25, 20, 15]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.2 + 0.8 + 0.25 * volley",
+     "if": "volley < 3",
+     "limit": "once_per_target",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[60, 120, 180, 240]",
+       "radius": "150 + 50 * volley",
+       "offset": "1.70 * (150 + 50 * volley) * volley"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "grasp_rooted",
+       "duration": "[0.8, 1.2, 1.6, 2]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "enemies_in_area",
+       "duration": "[0.8, 1.2, 1.6, 2]"
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "enemies_in_area",
+       "duration": "[0.8, 1.2, 1.6, 2]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "grasp_rooted",
+     "every": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[12, 24, 36, 48] * 0.2"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "箭雨沿直线分 3 组落下，每组间隔 0.25 秒，半径依次为 150、200、250（每组增加 50），用输入 volley 表示第几组；落点沿直线向外的偏移按 VOLLEY SPREAD PCT 170% × 半径 × 组序号估算（写在 offset），资料没有说明公式",
+    "第一组在施法后 0.8 秒落下；每个敌人每次施放只被命中一次",
+    "命中后缠绕、不能转身、被显形 0.8/1.2/1.6/2 秒，期间每 0.2 秒受到每秒 12/24/36/48 的伤害"
+   ]
+  },
+  "P": {
+   "name": "Cold Blooded",
+   "kind": "passive",
+   "cast": {
+    "targeting": "auto",
+    "cooldown": "12"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "美杜莎被敌方技能指定为目标",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "petrified",
+       "amount": "1"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": 1
+      },
+      {
+       "type": "special",
+       "desc": "向施法者射出一条只打单个目标的秘术异蛇，伤害按秘术异蛇当前等级"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "资料说把敌人变成石头 1 秒，石化写成 1 秒眩晕",
+    "反击的单目标异蛇伤害等数值资料没有给出，按游戏知识用秘术异蛇的数值，未建模伤害"
+   ]
+  },
+  "P2": {
+   "name": "Mana Shield",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "damage_taken",
+     "if": "mana > 0",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "min(0.98 * dmg, mana * 2)"
+      },
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "amount": "min(0.98 * dmg, mana * 2) / 2"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "illusion_percentage": "中文：幻象每点魔法抵挡的伤害少 60%，只影响幻象，未建模",
+    "aspd_increase_smoothness": "中文：资料没有说明，数值名看起来与攻击速度变化的平滑有关，与护盾吸收无关，未建模"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "吸收 98% 受到的伤害，每点魔法抵挡 2 点伤害；写成受到伤害后回复被吸收的部分并扣除相应魔法，效果等价",
+    "魔法不足时只吸收魔法能抵挡的那部分"
+   ]
+  },
+  "R": {
+   "name": "Stone Gaze",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "facing": "敌人正面向美杜莎时为 1，否则为 0"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "range": 1200,
+    "radius": 1200,
+    "angle": 0.08715,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "250"
+    },
+    "cooldown": "90"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "stone_gaze_on",
+       "duration": "[4.5, 5, 5.5]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.50",
+       "duration": "[4.5, 5, 5.5]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "stone_gaze_on",
+     "every": 0.1,
+     "if": "facing",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.35",
+       "duration": 0.1
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "-35",
+       "duration": 0.1
+      },
+      {
+       "type": "state",
+       "op": "accumulate",
+       "name": "gaze_time",
+       "amount": "0.1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "某个敌人累积面向时间达到 2 秒",
+     "if": "stone_gaze_on and gaze_time >= 2",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "petrified",
+       "duration": "[2, 2.2, 2.4]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[2, 2.2, 2.4]"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "petrified",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "physical_damage_taken_pct",
+       "to": "target",
+       "amount": "[0.35, 0.45, 0.55]",
+       "duration": "[2, 2.2, 2.4]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 4.5/5/5.5 秒；1200 半径内面向美杜莎的敌人被减 35% 移动速度和攻击速度（攻击速度按数值 35 写）",
+    "面向判定用输入 facing 表示；VISION CONE 0.08715 是面向判定的角度参数（写在 angle），资料没有说明单位",
+    "被石化的单位眩晕 2/2.2/2.4 秒，受到的物理攻击伤害提高 35/45/55%",
+    "SPEED BOOST 50 资料描述没有提到，按游戏知识理解为美杜莎自身移动速度加成 50%，持续整个大招",
+    "面向时间累积写成每 0.1 秒累积一次，结算间隔是自己定的，不是资料数值"
+   ]
+  }
+ }
+}

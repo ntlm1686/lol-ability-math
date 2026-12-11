@@ -1,0 +1,113 @@
+{
+ "hero": "zuus",
+ "state": {
+  "lightning_hands": {"kind": "flag", "on": "self", "duration": null, "desc": "雷霆之手开启中（可以关掉）"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Arc Lightning", "kind": "active", "max_rank": 4,
+   "inputs": {"jump_index": "当前是第几次跳跃（第一次打主目标为 0）"},
+   "cast": {"targeting": "unit", "range": 800, "radius": 450, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[85, 90, 95, 100]"}, "cooldown": "1.6"},
+   "events": [
+    {"when": "hit", "t": "0.2 + 0.25 * jump_index", "if": "jump_index <= [5, 7, 9, 11]", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[105, 130, 155, 180]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "先打目标，之后每 0.25 秒跳到 450 范围内另一个敌人，跳 5/7/9/11 次；每次造成同样伤害",
+    "跳跃次数不含第一次命中，这是按“JUMPS”字面理解；同一个单位是否会被重复打中资料没有说明"
+   ]
+  },
+  "W": {
+   "name": "Lightning Bolt", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": "[700, 750, 800, 850]", "radius": 325, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[120, 125, 130, 135]"}, "cooldown": "6"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[140, 220, 300, 380]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.35},
+      {"type": "vision", "duration": 5, "radius": 600, "radius_night": 600, "unobstructed": true},
+      {"type": "status", "kind": "revealed", "to": "enemies_in_area", "duration": 5, "radius": 600, "true_sight": true}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "可以对地面施放，命中落点 325 范围内最近的敌方英雄；这里统一写成命中目标",
+    "命中后在目标周围 600 范围提供无视地形的视野和真实视域 5 秒（白天、夜晚视野都是 600）；资料只说“短暂”，5 秒取自数据 SIGHT DURATION，真实视域也按 5 秒算"
+   ]
+  },
+  "E": {
+   "name": "Heavenly Jump", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "range": "[700, 800, 900, 1000]", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80]"}, "cooldown": "[26, 22, 18, 14]",
+            "charges": {"max": null, "recharge": "[26, 22, 18, 14]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": "[375, 450, 525, 600]", "duration": 0.5, "height": 250},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[25, 50, 75, 100]", "max_targets": 1},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.80", "duration": 1.4},
+      {"type": "buff", "stat": "AS", "to": "target", "amount": "-100", "duration": 1.4},
+      {"type": "vision", "duration": 3, "radius": 900, "unobstructed": true}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "向前跳 375/450/525/600 距离，用时 0.5 秒，高度 250",
+    "电击 700/800/900/1000 范围内最近的 1 个可见敌人（优先英雄），伤害、减速 80% 移动速度和 100 攻击速度，减速持续 1.4 秒；电击发生在起跳时还是落地时资料没有说明，这里写在施放时",
+    "数据同时有冷却和充能恢复时间 26/22/18/14，但没给充能层数，层数写 null",
+    "跳跃后宙斯获得周围 900 范围无视地形的视野 3 秒"
+   ]
+  },
+  "D": {
+   "name": "Lightning Hands", "kind": "toggle",
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "none", "amount": "0"}},
+   "events": [
+    {"when": "always", "do": [{"type": "state", "op": "set", "name": "lightning_hands"}]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "lightning_hands"}]},
+    {"when": "always", "if": "lightning_hands", "do": [{"type": "buff", "stat": "AS", "to": "self", "amount": "20"}]},
+    {"when": "attack_hit", "if": "lightning_hands", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "0.50 * arc_damage"},
+      {"type": "special", "desc": "攻击触发一次弧形闪电（与 Q 相同的跳跃方式），伤害为弧形闪电的 50%"}
+    ]}
+   ],
+   "inputs": {"arc_damage": "弧形闪电（Q）当前等级的单次伤害；Q 没学时为 0"},
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "默认开启，可以关掉；开启时加 20 攻击速度，每次攻击产生一道弧形闪电，伤害是 Q 的 50%",
+    "攻击产生的弧形闪电的跳跃次数按 Q 当前等级理解，资料没有明说"
+   ]
+  },
+  "R": {
+   "name": "Thundergod's Wrath", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "auto", "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[250, 375, 500]"}, "cooldown": "130"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "status", "kind": "revealed", "to": "all_enemy_champions", "duration": 3, "radius": 600, "radius_night": 600, "true_sight": true},
+      {"type": "damage", "dtype": "magic", "to": "all_enemy_champions", "amount": "[275, 425, 575]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "打所有敌方英雄，不论距离；打之前在每个英雄周围给 600 范围真实视域，持续 3 秒（白天、夜晚都是 600）"
+   ]
+  },
+  "P": {
+   "name": "Static Field", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "3.45 / 100 * t_cur_hp"}
+    ]},
+    {"when": "ability_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "3.45 / 100 * t_cur_hp"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "宙斯攻击或技能命中的敌人受到其当前生命 3.45% 的魔法伤害"
+   ]
+  }
+ }
+}

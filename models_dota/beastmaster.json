@@ -1,0 +1,129 @@
+{
+ "hero": "beastmaster",
+ "state": {
+  "wild_axes_stacks": {"kind": "stack", "on": "target", "duration": null, "desc": "野性之斧的增伤层数，每把斧头命中加一层，时长随技能等级变化"},
+  "boar": {"kind": "entity", "on": "self", "duration": 60, "desc": "战猪"},
+  "hawks": {"kind": "entity", "on": "self", "duration": null, "desc": "召唤出的两只猛禽（战鹰）"},
+  "thunderhide": {"kind": "entity", "on": "self", "duration": null, "desc": "远古雷皮兽"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Wild Axes", "kind": "active", "max_rank": 4,
+   "inputs": {"axes_hit": "命中目标的斧头数（0～2，每把斧头对同一敌人只命中一次）", "throw_time": "斧头飞到最远点所用时间，随投掷距离变化"},
+   "cast": {"targeting": "location", "range": 1500, "radius": 175, "spread": 450, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "65"}, "cooldown": "8"},
+   "events": [
+    {"when": "hit", "t": "0.3 + max(0.4, min(1, throw_time))", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[45, 85, 125, 165] * axes_hit"},
+      {"type": "state", "op": "add", "name": "wild_axes_stacks", "amount": "axes_hit", "duration": "[10, 11, 12, 13]"},
+      {"type": "buff", "stat": "damage_taken_pct_from_beastmaster", "to": "enemies_hit", "amount": "[4, 5, 6, 7] / 100 * wild_axes_stacks", "duration": "[10, 11, 12, 13]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；增伤减益可被驱散",
+    "两把斧头分开 450 飞出再收回，每把对同一敌人只命中一次，用输入 axes_hit 表示命中次数",
+    "每层让目标受到兽王及其单位的伤害提高 4/5/6/7%，持续 10/11/12/13 秒",
+    "命中时间写成施法时间加斧头飞行时间（0.4～1 秒，随距离变化），去程和回程的命中时间差未细分",
+    "斧头会砍倒路径上的树，未建模"
+   ]
+  },
+  "W": {
+   "name": "Summon Razorback", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0.3, "cost": {"resource": "mana", "amount": "60"}, "cooldown": "30"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "spawn", "entity": "boar", "at": "self", "duration": 60,
+       "hp": "[300, 450, 600, 750]", "attack_damage": "[24, 41, 58, 75]", "xp_bounty": "[60, 70, 80, 90]", "move_speed": "[320, 330, 340, 350]"},
+      {"type": "state", "op": "set", "name": "boar"}
+    ]}
+   ],
+   "assumptions": [
+    "物理伤害（战猪的攻击）",
+    "战猪的毒性攻击会降低攻击速度和移动速度，资料没有给出减速数值和战猪攻击间隔，所以战猪的攻击和减速未建模",
+    "战猪的基础生命、攻击力、经验奖励、移动速度写在召唤效果里"
+   ]
+  },
+  "E": {
+   "name": "Summon Raptors", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0.3, "cost": {"resource": "mana", "amount": "50"}, "cooldown": "25"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "spawn", "entity": "hawk", "at": "self", "count": 1, "duration": 25,
+       "hp": "[200, 325, 450, 625]", "gold_bounty": "[30, 40, 50, 60]", "vision": "[600, 650, 700, 750]", "xp_bounty": "[40, 50, 60, 70]",
+       "magic_resist": "[0.30, 0.40, 0.50, 0.60]", "roaming_radius": 280, "seconds_per_rotation": 4, "min_move_speed": 455, "max_move_speed": 1100},
+      {"type": "state", "op": "set", "name": "hawks", "amount": 25}
+    ]},
+    {"when": "after", "t": "0.3 + 0.75", "do": [
+      {"type": "spawn", "entity": "hawk", "at": "self", "count": 1, "duration": 25, "hawk_count_total": 2}
+    ]},
+    {"when": "tick", "state": "hawks", "every": "4 / 2", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[70, 110, 150, 190]", "radius": 500},
+      {"type": "cc", "kind": "root", "to": "target", "duration": "[0.4, 0.6, 0.8, 1]"}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有说明是否穿透技能免疫和能否驱散",
+    "召唤 2 只猛禽，第二只在第一只之后 0.75 秒出现，各存在 25 秒，绕兽王 280 半径盘旋（每圈 4 秒）",
+    "每只猛禽基础每 4 秒俯冲一次，攻击 500 范围内的敌人并优先英雄；两只都攻击同一目标时平均每 2 秒一次，写成每 2 秒一次俯冲",
+    "攻击频率会随猛禽的攻击速度提高，未建模",
+    "猛禽的生命、赏金、视野、经验、魔抗、移动速度（455～1100）写在召唤效果里"
+   ]
+  },
+  "P": {
+   "name": "Inner Beast", "kind": "passive",
+   "cast": {"radius": 1200},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "7"},
+      {"type": "buff", "stat": "AS", "to": "controlled_units_in_area", "amount": "7", "radius": 1200}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "兽王和 1200 范围内他控制的单位获得 7 点攻击速度"
+   ]
+  },
+  "D": {
+   "name": "Summon Ancient Thunderhide", "kind": "active",
+   "cast": {"targeting": "self", "cast_time": 0.3, "cost": {"resource": "mana", "amount": "100"}, "cooldown": "60"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "spawn", "entity": "thunderhide", "at": "self", "hp": 2100, "attack_damage": 90, "xp_bounty": 124, "move_speed": 355},
+      {"type": "state", "op": "set", "name": "thunderhide"}
+    ]},
+    {"when": "after", "t": "0.3 + 5", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_near_thunderhide", "strength": null, "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有说明是否穿透技能免疫和能否驱散",
+    "资料没有给出雷皮兽的存在时间，状态时长为空",
+    "雷皮兽的猛击会伤害并减速附近敌人；资料只给出召唤后猛击冷却 5 秒和猛击持续 2 秒，理解为召唤 5 秒后第一次猛击，减速持续 2 秒；猛击伤害和减速幅度资料没有给出，伤害未建模",
+    "雷皮兽之鼓在兽王或其单位攻击时提高攻击力和最大生命，资料没有给出数值，未建模"
+   ]
+  },
+  "R": {
+   "name": "Primal Roar", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 600, "width": 300, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "[100, 125, 150]"}, "cooldown": "[90, 75, 60]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[3, 3.5, 4]"},
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[150, 225, 300]"},
+      {"type": "damage", "dtype": "magic", "to": "other_enemies_in_path", "amount": "[150, 225, 300]"},
+      {"type": "move", "kind": "knockback", "who": "other_enemies_in_path", "distance": 450, "duration": 1},
+      {"type": "cc", "kind": "slow", "to": "other_enemies_in_path", "strength": "0.60", "duration": "[3, 3.5, 4]"},
+      {"type": "buff", "stat": "AS_pct", "to": "other_enemies_in_path", "amount": "-0.60", "duration": "[3, 3.5, 4]"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.40", "duration": 2},
+      {"type": "buff", "stat": "MS_pct", "to": "controlled_units", "amount": "0.40", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；强驱散才能驱散",
+    "吼声路径宽 300，路径上的其他敌人受到侧面伤害、被推开 450 码（推开用时 1 秒），并被减速 60% 移动速度和 60% 攻击速度，持续 3/3.5/4 秒",
+    "资料的侧面伤害数值与主目标伤害相同，各写一条",
+    "兽王和他的单位获得 40% 移动速度，持续 2 秒"
+   ]
+  }
+ }
+}

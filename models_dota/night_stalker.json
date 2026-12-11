@@ -1,0 +1,273 @@
+{
+ "hero": "night_stalker",
+ "state": {
+  "night": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "夜晚（自然夜晚或黑暗飞升造成的黑夜）"
+  },
+  "crippling_fear": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "伤残恐惧光环持续中，白天/夜晚时长不同"
+  },
+  "dark_ascension": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 30,
+   "desc": "黑暗飞升持续中"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Void",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 525,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 95, 100, 105]"
+    },
+    "cooldown": "[11, 10, 9, 8]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[80, 160, 240, 320]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.50",
+       "duration": "[1.6, 2.2, 2.8, 3.4] if night else 1.25"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "target",
+       "amount": "-50",
+       "duration": "[1.6, 2.2, 2.8, 3.4] if night else 1.25"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.3,
+     "if": "night",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": null
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "invisible_damage_tickrate": "中文：0.1 的“隐身伤害结算频率”，描述没有提到，资料没有说明用途（可能属于某个天赋/升级），不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "减速移动速度 50%、攻击速度 50，白天持续 1.25 秒，夜晚持续 1.6/2.2/2.8/3.4 秒",
+    "夜晚还会造成一次极短的晕眩（打断持续施法），数据没有给出时长",
+    "命中时间只算 0.3 秒施法时间"
+   ]
+  },
+  "W": {
+   "name": "Crippling Fear",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 350,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "[30, 25, 20, 15]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "crippling_fear",
+       "duration": "[4.5, 5, 5.5, 6] if night else 3"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "crippling_fear",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[25, 30, 35, 40] * 0.1"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "enemies_in_area",
+       "duration": 0.1
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "mana_interval": "中文：1 秒的“魔法间隔”，描述没有提到消耗或吸取魔法，资料没有说明用途，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "以暗夜魔王为中心 350 半径的光环，白天持续 3 秒、夜晚 4.5/5/5.5/6 秒",
+    "范围内敌人被沉默并每秒受到 25/30/35/40 伤害，每 0.1 秒结算一次；离开范围后沉默立即结束（写成每次刷新 0.1 秒）"
+   ]
+  },
+  "E": {
+   "name": "Midnight Feast",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "cooldown": "[39, 36, 33, 30]"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "[12, 16, 20, 24]"
+      }
+     ]
+    },
+    {
+     "when": "kill",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "[12, 16, 20, 24]"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "[10, 12, 14, 16]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明，这个技能没有描述；数据目标类型为普通单位（小兵），不穿透技能免疫",
+    "资料没有说明，ATTACK HEAL 12/16/20/24 理解为每次攻击回复固定生命",
+    "资料没有说明，HP RESTORE 12/16/20/24 和 MP RESTORE 10/12/14/16 理解为击杀（或吞食）小兵时回复的固定生命和魔法；也可能是百分比",
+    "资料没有说明，39/36/33/30 秒冷却理解为击杀回复的冷却，写在 cast.cooldown"
+   ]
+  },
+  "P": {
+   "name": "Hunter in the Night",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "if": "night",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.24"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "38"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "夜晚获得 24% 移动速度和 38 攻击速度"
+   ]
+  },
+  "R": {
+   "name": "Dark Ascension",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 175, 225]"
+    },
+    "cooldown": "[140, 135, 130]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "dark_ascension",
+       "amount": 30
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "night",
+       "duration": 30
+      },
+      {
+       "type": "status",
+       "kind": "flying",
+       "to": "self",
+       "duration": 30
+      },
+      {
+       "type": "status",
+       "kind": "unobstructed_vision",
+       "to": "self",
+       "duration": 30
+      },
+      {
+       "type": "buff",
+       "stat": "bAD",
+       "to": "self",
+       "amount": "[50, 100, 150]",
+       "duration": 30
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "持续 30 秒，立即变为黑夜（触发夜晚加成：暗夜猎手、虚空、伤残恐惧），获得飞行、无阻挡视野和 50/100/150 攻击力",
+    "黑夜写成全英雄共用的状态 night；自然夜晚也用同一状态表示"
+   ]
+  }
+ }
+}

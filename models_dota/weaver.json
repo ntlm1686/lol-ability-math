@@ -1,0 +1,128 @@
+{
+ "hero": "weaver",
+ "state": {
+  "swarm_latched": {"kind": "entity", "on": "target", "duration": 16, "desc": "附着在目标身上的小编织者"},
+  "swarm_armor": {"kind": "stack", "on": "target", "duration": 16, "desc": "小编织者每次攻击减 1 护甲的累计层数"},
+  "shukuchi": {"kind": "buff", "on": "self", "duration": 4, "desc": "缩地：隐身并高速移动"},
+  "thread": {"kind": "mark", "on": "target", "duration": 6, "desc": "建立的命运之线"},
+  "thread_count": {"kind": "accumulator", "on": "self", "duration": null, "desc": "当前建立的命运之线数量"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "The Swarm", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 3000, "radius": 100, "speed": 750, "spawn_radius": 300, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[110, 105, 100, 95]"}, "cooldown": "[44, 36, 28, 20]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "young_weaver", "at": "self", "count": 12, "duration": 16, "hero_attacks_to_kill": "[3, 4, 4, 5]"}
+    ]},
+    {"when": "hit", "t": 0.3, "do": [{"type": "state", "op": "set", "name": "swarm_latched"}]},
+    {"when": "tick", "state": "swarm_latched", "every": "[1.2, 1.05, 0.9, 0.75]", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[18, 23, 28, 33]"},
+      {"type": "state", "op": "add", "name": "swarm_armor", "amount": "1"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-1 * swarm_armor", "duration": 16}
+    ]}
+   ],
+   "assumptions": [
+    "物理伤害；不穿透技能免疫；不能被驱散",
+    "12 只小编织者从韦沃周围 300 半径出发，以 750 速度飞向目标方向，最远 3000；各自附着路径上遇到的第一个敌方单位，一个敌人只算一只",
+    "附着后每 1.2/1.05/0.9/0.75 秒攻击一次，每次攻击减 1 护甲（累加），直到持续 16 秒结束或被打掉（英雄攻击 3/4/4/5 次）",
+    "飞行时间未计入命中时间"
+   ]
+  },
+  "W": {
+   "name": "Shukuchi", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "radius": 175, "cost": {"resource": "mana", "amount": "65"}, "cooldown": "[15, 12, 9, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "shukuchi"},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[200, 230, 260, 290]", "duration": 4},
+      {"type": "buff", "stat": "MS_min", "to": "self", "amount": "550", "duration": 4}
+    ]},
+    {"when": "after", "t": 0.25, "do": [
+      {"type": "status", "kind": "stealth", "to": "self", "duration": "4 - 0.25"}
+    ]},
+    {"when": "custom", "desc": "缩地期间穿过敌方单位（175 半径内）", "if": "shukuchi", "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_passed_through", "amount": "[100, 130, 160, 190]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散；瞬发",
+    "0.25 秒渐隐后隐身，持续 4 秒；移动速度 +200/230/260/290，且不低于 550（资料说获得最大移动速度）",
+    "可以穿过单位，写成 ghost 状态",
+    "每个被穿过的敌人只受一次伤害：资料没有说，按游戏知识写成每个目标一次"
+   ]
+  },
+  "E": {
+   "name": "Geminate Attack", "kind": "passive", "max_rank": 4,
+   "cast": {"targeting": "auto", "range": 425, "cooldown": "[9, 7, 5, 3]"},
+   "events": [
+    {"when": "attack_hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD + [20, 35, 50, 65]", "extra_attacks": 1},
+      {"type": "buff", "stat": "item_proc_potency_pct", "to": "self", "amount": "0.15"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫（额外攻击）",
+    "冷却好时攻击会额外发出 1 次攻击，延迟 0.25 秒，额外攻击 +20/35/50/65 攻击力，冷却 9/7/5/3 秒",
+    "额外攻击的物品效果强度 +15%，写成增益；只对额外攻击生效",
+    "这是自动施法的攻击修饰技能，按被动处理；额外攻击的命中时间 0.25 秒写在事件的 t 里（从普通攻击命中算起）"
+   ]
+  },
+  "R": {
+   "name": "Time Lapse", "kind": "active", "max_rank": 3,
+   "inputs": {"hp_5s_ago": "目标 5 秒前的生命", "mana_5s_ago": "目标 5 秒前的法力"},
+   "cast": {"targeting": "unit", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[150, 75, 0]"}, "cooldown": "[70, 55, 40]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "status", "kind": "strong_dispel", "to": "ally"},
+      {"type": "move", "kind": "blink", "who": "ally", "to": "position_5s_ago"},
+      {"type": "heal", "to": "ally", "amount": "max(0, hp_5s_ago - cur_hp)"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "max(0, mana_5s_ago - mana)"}
+    ]}
+   ],
+   "assumptions": [
+    "两个按钮（对友方英雄、对自己）合成一个技能、共享冷却；目标是韦沃自己时 ally 就是韦沃",
+    "目标回到 5 秒前的位置，生命和法力恢复到当时的数值，并受到强驱散；写成回复差值（如果当时更低则不扣），资料没说会不会降低",
+    "对冷却、金钱和经验没有影响",
+    "资料没有说明是否穿透技能免疫",
+    "数据法力消耗 150/75/0 按数据填写",
+    "回复用的是目标的生命和法力，表达式里的 cur_hp / mana 在目标是友方时指那个友方"
+   ]
+  },
+  "P": {
+   "name": "Threads of Fate", "kind": "passive",
+   "inputs": {"stays_in_range": "造成伤害后 1.25 秒内一直在目标 700 范围内为 1", "thread_distance": "韦沃与被连线敌人的距离"},
+   "events": [
+    {"when": "damage_dealt", "t": 1.25, "if": "stays_in_range and not thread", "do": [
+      {"type": "state", "op": "set", "name": "thread"},
+      {"type": "state", "op": "add", "name": "thread_count", "amount": "1"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "1.00", "duration": 0.4}
+    ]},
+    {"when": "tick", "state": "thread", "every": 6, "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "1.00", "duration": 0.4}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "10 * thread_count"}
+    ]},
+    {"when": "custom", "desc": "被连线的敌人离开韦沃 890 码以上", "if": "thread and thread_distance > 890", "do": [
+      {"type": "state", "op": "clear", "name": "thread"},
+      {"type": "state", "op": "add", "name": "thread_count", "amount": "-1"}
+    ]},
+    {"when": "kill", "if": "thread", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "10", "duration": 5}
+    ]}
+   ],
+   "cast": {"range": 700},
+   "assumptions": [
+    "对敌方英雄造成攻击或技能伤害后，1.25 秒内一直在 700 范围内即建立命运之线：减速 100% 持续 0.4 秒",
+    "连线期间每 6 秒再减速一次；连线持续 6 秒（THREAD DURATION），资料没说再次造成伤害是否刷新",
+    "每条连线给韦沃 +10 攻击力；两者距离超过 890 时连线断开",
+    "被连线的敌人死亡后，加成再保留 5 秒：资料只有 death_linger_duration = 5，按名字推断",
+    "资料没有说明是否穿透技能免疫和能否驱散"
+   ]
+  }
+ }
+}

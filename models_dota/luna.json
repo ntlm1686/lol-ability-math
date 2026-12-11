@@ -1,0 +1,303 @@
+{
+ "hero": "luna",
+ "state": {
+  "orbit": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "月光环绕：4 把旋转的月刃，时长随技能等级变化"
+  },
+  "glaive_mult": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "月刃弹射：当前这一跳的伤害倍率"
+  },
+  "eclipse": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "月蚀进行中，时长随技能等级变化"
+  },
+  "night": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 10,
+   "desc": "月蚀造成的夜晚"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Lucent Beam",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 100, 110, 120]"
+    },
+    "cooldown": "[9, 8, 7, 6]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[75, 150, 225, 300]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": 0.6
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散"
+   ]
+  },
+  "W": {
+   "name": "Lunar Orbit",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "radius": 225,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[65, 70, 75, 80]"
+    },
+    "cooldown": "[40, 35, 30, 25]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "orbit",
+       "at": "self",
+       "count": 4,
+       "orbit_radius": 225,
+       "hit_radius": 200,
+       "speed": 160
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "orbit",
+       "amount": "[5, 6, 7, 8]"
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "self",
+       "amount": "[0.08, 0.12, 0.16, 0.20]",
+       "duration": "[5, 6, 7, 8]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "一把月刃碰到敌方单位",
+     "if": "orbit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[0.28, 0.32, 0.36, 0.40] * AD"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "rotating_glaives_movement_radius_expand_speed_scale": "中文：月刃从露娜身边展开到 225 半径的速度系数，只影响展开动画"
+   },
+   "assumptions": [
+    "物理伤害；穿透技能免疫；不能被驱散",
+    "4 把月刃在 225 半径绕露娜旋转，持续 5/6/7/8 秒；碰撞半径 200，旋转速度 160",
+    "碰到月刃的敌方单位受到露娜攻击力 28/32/36/40% 的伤害",
+    "DAMAGE REDUCTION 8/12/16/20 资料没有说明对象，按游戏知识理解为露娜受到的伤害降低",
+    "同一把月刃对同一单位的命中间隔资料没有给出，未建模"
+   ]
+  },
+  "E": {
+   "name": "Moon Glaives",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "radius": 500
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "glaive_mult",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "月刃弹射到 500 范围内的下一个敌方单位（每次攻击最多弹射 3/4/5/6 次）",
+     "limit": "[3, 4, 5, 6]",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "glaive_mult",
+       "amount": "glaive_mult * (1 - [0.50, 0.45, 0.40, 0.35])"
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "others_hit",
+       "amount": "AD * glaive_mult"
+      },
+      {
+       "type": "buff",
+       "stat": "item_potency",
+       "to": "self",
+       "amount": "-0.40",
+       "desc": "每次弹射物品效果降低 40%"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "攻击在 500 范围内的敌方单位之间弹射 3/4/5/6 次，每次弹射伤害比上一次降低 50/45/40/35%",
+    "物品效果（攻击特效）每次弹射降低 40%，资料没说是累乘还是累加",
+    "伤害类型按攻击伤害（物理）"
+   ]
+  },
+  "P": {
+   "name": "Lunar Blessing",
+   "kind": "passive",
+   "inputs": {
+    "blessing_ad": "月之祝福给的攻击力（资料没有给出数值）",
+    "is_night": "当前是夜晚时为 1"
+   },
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "allies_in_area",
+       "amount": "blessing_ad",
+       "radius": 1200
+      },
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "2 * blessing_ad"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "is_night or night",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "allied_heroes_global",
+       "amount": "blessing_ad"
+      },
+      {
+       "type": "buff",
+       "stat": "night_vision",
+       "to": "self",
+       "amount": "225"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "露娜和 1200 范围内友方英雄获得攻击力，露娜获得两倍；资料没有给出攻击力数值，用输入 blessing_ad",
+    "夜晚时范围变为全图，露娜夜间视野 +225"
+   ]
+  },
+  "R": {
+   "name": "Eclipse",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "beam_damage": "露娜当前等级月光的伤害（Q 的 75/150/225/300）"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 675,
+    "cast_time": 0.5,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 200, 250]"
+    },
+    "cooldown": "105"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.5,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "eclipse",
+       "duration": "[2.4, 4.2, 6]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "night",
+       "amount": "10"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "eclipse",
+     "every": 0.6,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "beam_damage",
+       "max_per_target": 5,
+       "total_beams": "[6, 9, 12]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "每 0.6 秒随机落下一道月光，共 6/9/12 道（持续 2.4/4.2/6 秒），打在 675 范围内的随机敌人身上，不眩晕",
+    "月光伤害等于当前月光（Q）等级的伤害；Q 有 4 级而本技能 3 级，不能在这里写 Q 的等级列表，用输入 beam_damage",
+    "同一个目标最多被打 5 次；只有一个敌人时最多 5 道命中",
+    "把白天变成夜晚 10 秒（影响月之祝福）"
+   ]
+  }
+ }
+}

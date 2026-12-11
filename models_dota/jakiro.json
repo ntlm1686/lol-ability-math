@@ -1,0 +1,410 @@
+{
+ "hero": "jakiro",
+ "state": {
+  "dual_breath_burn": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 5,
+   "desc": "冰火交加的火焰灼烧"
+  },
+  "ice_path": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "冰封路径存在中，持续时间随等级变化"
+  },
+  "liquid_fire": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 5,
+   "desc": "液态火：灼烧并降低攻击速度"
+  },
+  "liquid_frost": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 5,
+   "desc": "液态冰：减速并增加受到杰奇洛攻击和技能的伤害"
+  },
+  "macropyre": {
+   "kind": "flag",
+   "on": "self",
+   "duration": 10,
+   "desc": "烈焰焚身的火焰带存在中"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Dual Breath",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "direction",
+    "range": 850,
+    "radius": 150,
+    "end_radius": 275,
+    "speed": 1050,
+    "cast_time": 0.35,
+    "cost": {
+     "resource": "mana",
+     "amount": "[135, 150, 165, 180]"
+    },
+    "cooldown": "[12, 11, 10, 9]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.35,
+     "do": [
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "[0.25, 0.30, 0.35, 0.40]",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_hit",
+       "amount": "[-25, -30, -35, -40]",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "0.35 + 0.2",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "dual_breath_burn",
+       "amount": "5"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "dual_breath_burn",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[20, 40, 60, 80]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "冰在前、火在后：火焰比冰晚 0.2 秒发出，速度同为 1050",
+    "锥形宽度从 150 扩到 275（资料给的是起止半径 150 和 275）",
+    "减速和灼烧都持续 5 秒；灼烧 20/40/60/80 按每秒伤害计算、每秒结算一次，资料没有说明结算间隔"
+   ]
+  },
+  "W": {
+   "name": "Ice Path",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "direction",
+    "range": 1100,
+    "radius": 150,
+    "cast_time": 0.65,
+    "cost": {
+     "resource": "mana",
+     "amount": "100"
+    },
+    "cooldown": "[20, 17, 14, 11]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.65 + 0.2",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ice_path",
+       "duration": "[3, 3.5, 4, 4.5]"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "50"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_hit",
+       "duration": "[1.25, 1.5, 1.75, 2]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "冰路在施法 0.65 秒后再经 0.2 秒形成，存在 3/3.5/4/4.5 秒；路径半径 150",
+    "最长眩晕 1.25/1.5/1.75/2 秒：游戏里后进入冰路的单位眩晕时间按冰路剩余时间缩短，资料只给最大值，这里按最大值写",
+    "伤害 50 魔法伤害"
+   ]
+  },
+  "E": {
+   "name": "Liquid Fire",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "radius": 300,
+    "cost": {
+     "resource": "mana",
+     "amount": "20"
+    },
+    "cooldown": "[13, 10, 7, 4]"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "liquid_fire",
+       "amount": "5"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "[-30, -40, -50, -60]",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "liquid_fire",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[12, 24, 36, 48] * 0.5"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "buildings_in_area",
+       "amount": "0.75 * [12, 24, 36, 48] * 0.5"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "cooldown",
+       "op": "set",
+       "ability": "D",
+       "amount": "[13, 10, 7, 4]",
+       "shares_cooldown": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "法球（自动施放）技能：下一次攻击命中时，目标周围 300 范围内的敌人被灼烧 5 秒并降低攻击速度",
+    "灼烧伤害 12/24/36/48 按每秒伤害、每 0.5 秒结算一半计算",
+    "对建筑只造成 75% 伤害",
+    "与液态冰共享冷却：施放其中一个时另一个也进入同样的冷却"
+   ]
+  },
+  "D": {
+   "name": "Liquid Frost",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "cost": {
+     "resource": "mana",
+     "amount": "20"
+    },
+    "cooldown": "[13, 10, 7, 4]"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[8, 16, 24, 32]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "liquid_frost",
+       "amount": "5"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.15, 0.20, 0.25, 0.30]",
+       "duration": 5
+      }
+     ]
+    },
+    {
+     "when": "damage_dealt",
+     "if": "liquid_frost",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[8, 16, 24, 32]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "liquid_frost",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "special",
+       "desc": "液态冰的效果每 0.5 秒刷新一次（tick_rate），资料没说这一跳做什么"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "cooldown",
+       "op": "set",
+       "ability": "E",
+       "amount": "[13, 10, 7, 4]",
+       "shares_cooldown": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "法球（自动施放）技能：攻击命中时造成 8/16/24/32 魔法伤害并减速 15/20/25/30% 持续 5 秒；对建筑无效",
+    "资料说受到杰奇洛攻击和技能的伤害增加；数据给的是每次额外伤害 8/16/24/32，写成杰奇洛每次造成伤害时追加这么多魔法伤害",
+    "tick_rate 0.5 秒的作用资料没有说明，只写成一个刷新事件",
+    "与液态火共享冷却"
+   ]
+  },
+  "F": {
+   "name": "Double Trouble",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD_pct",
+       "to": "self",
+       "amount": "-0.50"
+      },
+      {
+       "type": "special",
+       "desc": "每次攻击由两个头各发出一次，第二次晚 0.2 秒"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "0.50 * AD"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每次攻击变成两次攻击，每次伤害降低 50%；第二次在 0.2 秒后命中",
+    "第二次攻击是否触发法球等攻击效果，资料没有说明"
+   ]
+  },
+  "R": {
+   "name": "Macropyre",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "direction",
+    "range": 1400,
+    "width": 500,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[225, 325, 425]"
+    },
+    "cooldown": "[90, 80, 70]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "macropyre",
+       "amount": "10"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "macropyre",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[100, 140, 180] * 0.5"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "敌人离开火焰带",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[100, 140, 180] * 1",
+       "duration": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "火焰带长 1400、宽 500，存在 10 秒；每秒伤害 100/140/180，每 0.5 秒结算一次",
+    "敌人离开火焰后灼烧还持续 1 秒（linger_duration），写成离开时再受 1 秒的伤害"
+   ]
+  }
+ }
+}

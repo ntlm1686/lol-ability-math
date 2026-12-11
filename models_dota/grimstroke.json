@@ -1,0 +1,364 @@
+{
+ "hero": "grimstroke",
+ "state": {
+  "phantom_latched": {
+   "kind": "entity",
+   "on": "target",
+   "duration": 5,
+   "desc": "幻影之拥：幻影附在目标身上，持续伤害并沉默"
+  },
+  "ink_swell": {
+   "kind": "buff",
+   "on": "target",
+   "duration": 3,
+   "desc": "墨涌：友方单位身上的墨，加移速并伤害周围敌人"
+  },
+  "soulbind": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "缚魂：目标与最近的友方英雄被锁在一起，时长随等级变化"
+  },
+  "ink_trail": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 4,
+   "desc": "墨迹：被天涯墨客攻击或技能命中的敌方英雄，对他造成的伤害降低"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Stroke of Fate",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "heroes_before": "这道墨迹在命中该单位之前已经命中的敌方英雄数",
+    "creeps_before": "这道墨迹在命中该单位之前已经命中的小兵/幻象数"
+   },
+   "cast": {
+    "targeting": "vector",
+    "range": 1400,
+    "radius": 120,
+    "end_radius": 160,
+    "speed": 2000,
+    "cast_time": 0.6,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "[11, 9, 7, 5]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.6,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[110, 160, 210, 260] + [20, 40, 60, 80] * heroes_before + [10, 20, 30, 40] * creeps_before"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "[0.5, 0.6, 0.7, 0.8]",
+       "duration": 1.75
+      },
+      {
+       "type": "vision",
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "vector_min_cos_facing_angle": "中文：弯曲路径（矢量施法）的瞄准参数，只影响路径形状，不建模",
+    "vector_strength": "中文：弯曲路径的转向强度参数，只影响路径形状，不建模",
+    "vector_max_travel_time_multiplier": "中文：弯曲路径最长飞行时间倍数，只影响路径形状，不建模",
+    "vector_acceptable_radian_to_snap_velocity": "中文：弯曲路径的转向吸附参数，只影响路径形状，不建模",
+    "vector_distance_to_start_force_turning": "中文：弯曲路径开始强制转向的距离，只影响路径形状，不建模",
+    "vector_deg_turn_divisor": "中文：弯曲路径的转角除数，只影响路径形状，不建模",
+    "vector_deg_turn_max": "中文：弯曲路径的最大转角，只影响路径形状，不建模",
+    "vector_reticle_distance": "中文：矢量瞄准指示器的显示距离，只是界面表现",
+    "vector_reticle_radius": "中文：矢量瞄准指示器的显示半径，只是界面表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "墨迹沿弯曲路径前进（交替施法时为直线），宽度从 120 逐渐变为 160，速度 2000",
+    "每命中一个敌方英雄，之后命中的单位多受 20/40/60/80 伤害；每命中一个小兵或幻象，之后多受 10/20/30/40；资料没说加成是只对后面的单位还是对全部单位，这里按“后面的单位”理解",
+    "命中时间只算 0.6 秒施法时间，没算墨迹飞行时间",
+    "命中后提供 2 秒视野，资料没有给视野半径"
+   ]
+  },
+  "W": {
+   "name": "Phantom's Embrace",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "phantom_survived": "幻影是否撑满附身时间没被打掉（1 是，0 否）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 900,
+    "speed": 1150,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 100, 120, 140]"
+    },
+    "cooldown": "[30, 26, 22, 18]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "phantom_latched"
+      },
+      {
+       "type": "spawn",
+       "entity": "幻影（被攻击 [2, 2, 3, 3] 次即被消灭）",
+       "at": "target",
+       "hits_to_kill": "[2, 2, 3, 3]"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "target",
+       "duration": 5
+      },
+      {
+       "type": "vision",
+       "duration": 4
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "phantom_latched",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[10, 20, 30, 40] * 0.5"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "phantom_latched",
+     "if": "phantom_survived",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[120, 200, 280, 360]"
+      },
+      {
+       "type": "cooldown",
+       "op": "reset",
+       "ability": "W",
+       "amount": "0"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "infection_search_radius": "中文：幻影寻找目标的搜索范围，资料描述没有用到，不单独建模",
+    "return_projectile_speed": "中文：幻影被打掉后飞回天涯墨客的速度，只影响表现",
+    "latched_unit_offset": "中文：幻影附在目标身上时的显示偏移，只是表现",
+    "latched_unit_offset_short": "中文：幻影附在目标身上时的短显示偏移，只是表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "幻影以 1150 速度飞向目标，到达后附身 5 秒；附身期间每 0.5 秒造成每秒伤害的一半，并沉默目标",
+    "幻影要被攻击 2/2/3/3 次才会被消灭；小兵和幻象对幻影只造成 25% 伤害（未建模）",
+    "撑满 5 秒后撕裂目标造成 120/200/280/360 伤害并刷新本技能冷却，用输入 phantom_survived 表示幻影是否存活",
+    "敌方获得 4 秒视野（ENEMY VISION TIME），这里只按时长记录，资料没说明是哪一方的视野，按名字理解为天涯墨客一方看到目标"
+   ]
+  },
+  "E": {
+   "name": "Ink Swell",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "near_hero_time": "墨涌期间敌方英雄在范围内的时间（秒），满 2.5 秒按最大值算"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[650, 700, 750, 800]",
+    "radius": 375,
+    "cast_time": 0.15,
+    "cost": {
+     "resource": "mana",
+     "amount": "[120, 130, 140, 150]"
+    },
+    "cooldown": "[27, 24, 21, 18]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.15,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ink_swell"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "ally",
+       "amount": "0.20",
+       "duration": 3
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "ink_swell",
+     "every": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[6, 9, 12, 15]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "ink_swell",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[120, 200, 280, 360] * min(near_hero_time, 2.5) / 2.5"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "[1.6, 2, 2.4, 2.8] * min(near_hero_time, 2.5) / 2.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "可被驱散；资料没有写是否穿透技能免疫",
+    "可以对友方单位（也可以对自己）施放，移速加成 20% 持续 3 秒",
+    "墨的触手每 0.2 秒对 375 范围内敌人造成伤害",
+    "3 秒后爆炸的伤害和眩晕按触手接触英雄的时间成比例，接触满 2.5 秒（MAX THRESHOLD DURATION）达到最大值；按线性比例理解"
+   ]
+  },
+  "R": {
+   "name": "Soulbind",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "radius": 600,
+    "cast_time": 0.15,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 200, 250]"
+    },
+    "cooldown": "[70, 65, 60]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.15,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "soulbind",
+       "duration": "[6, 7, 8]"
+      },
+      {
+       "type": "special",
+       "desc": "目标与 600 范围内最近的友方英雄被锁在一起，两者都不能远离对方；任何一方受到的单位目标技能也会对另一方施放一次"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "两者距离超过 700 时锁链断开，原目标再与 600 范围内最近的友方英雄锁在一起",
+     "if": "soulbind",
+     "do": [
+      {
+       "type": "special",
+       "desc": "按链断距离、牵引上限倍数和牵引半径缓冲重新锁定",
+       "break_distance": 700,
+       "leash_limit_multiplier": 1.3,
+       "leash_radius_buffer": 50
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "creep_duration_pct": "中文：对小兵的持续时间为 50%，英雄技能只能对英雄施放，不单独建模"
+   },
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 6/7/8 秒，写在设置状态 soulbind 的时长里",
+    "锁链的牵引范围由 leash_limit_multiplier = 1.3 和 leash_radius_buffer = 50 决定，资料没有给出公式，只在 special 里记录",
+    "技能复制（单位目标技能同时作用于两人）无法用现有效果表达，写成 special"
+   ]
+  },
+  "P": {
+   "name": "Ink Trail",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "ability_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ink_trail"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ink_trail"
+      }
+     ]
+    },
+    {
+     "when": "damage_taken",
+     "if": "ink_trail",
+     "do": [
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "self",
+       "amount": "0.05",
+       "duration": 4
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "被攻击或技能命中的敌方英雄留下墨迹拖尾并在 4 秒内对天涯墨客造成的伤害降低 5%",
+    "墨迹拖尾本身没有数值，只是表现，未建模",
+    "减伤写成：受到带墨迹敌人的伤害时减少 5%；不穿透技能免疫"
+   ]
+  }
+ }
+}

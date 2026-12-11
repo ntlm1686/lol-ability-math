@@ -1,0 +1,362 @@
+{
+ "hero": "naga_siren",
+ "state": {
+  "images": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 26,
+   "desc": "镜像：娜迦的幻象"
+  },
+  "ensnared": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被诱捕网困住的目标，时长随技能等级变化"
+  },
+  "riptide_count": {
+   "kind": "stack",
+   "on": "self",
+   "max": 6,
+   "duration": null,
+   "desc": "激流的攻击计数，第 6 次攻击触发"
+  },
+  "reeling": {
+   "kind": "flag",
+   "on": "self",
+   "duration": 5,
+   "desc": "正在持续施法收网"
+  },
+  "song": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 7,
+   "desc": "海妖之歌：范围内敌人陷入魔法沉睡"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Mirror Image",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[75, 90, 105, 120]"
+    },
+    "cooldown": "[40, 35, 30, 25]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "special",
+       "desc": "对自己施加基础驱散"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "self",
+       "duration": 0.5
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "0.4 + 0.5",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "images",
+       "at": "self",
+       "count": 3,
+       "duration": 26,
+       "outgoing_damage": "1 - [0.75, 0.70, 0.65, 0.60]",
+       "incoming_damage": "1 + 250 / 100"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "images",
+       "amount": "26"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "驱散类型为基础驱散；施放时驱散自己",
+    "制造 3 个幻象，持续 26 秒；幻象造成 25/30/35/40% 伤害（输出 -75/-70/-65/-60%），受到 350% 伤害（承受 +250%）",
+    "施法后娜迦无敌 0.5 秒再出现幻象，资料只给数值名 INVULN DURATION，时间顺序按游戏知识"
+   ]
+  },
+  "W": {
+   "name": "Ensnare",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "cast_distance": "娜迦到目标的距离"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[500, 525, 550, 575]",
+    "speed": 1500,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[70, 80, 90, 100]"
+    },
+    "cooldown": "[21, 18, 15, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.3 + cast_distance / 1500",
+     "do": [
+      {
+       "type": "special",
+       "desc": "打断目标的施法"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ensnared",
+       "duration": "[2.75, 3.5, 4.25, 5]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "target",
+       "duration": "[2.75, 3.5, 4.25, 5]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "fake_ensnare_distance": "中文：数据里的 FAKE ENSNARE DISTANCE 900，描述没有提到；可能是幻象施放假网的距离，属于表现/幻象，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "网以 1500 速度飞向目标；命中后打断并困住目标，不能移动或闪烁，写成缠绕",
+    "可以对被海妖之歌影响的单位施放"
+   ]
+  },
+  "E": {
+   "name": "Rip Tide",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "radius": 300
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "riptide_count",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "state_max",
+     "state": "riptide_count",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[30, 40, 50, 60]",
+       "radius": 300
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "enemies_in_area",
+       "amount": "-1 * [3.5, 5, 6.5, 8]",
+       "duration": 4
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "riptide_count"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "每 6 次攻击触发一次，对 300 范围内敌人造成伤害并降低护甲，持续 4 秒；资料没说作用范围，300 取自数据 RADIUS，中心按攻击目标理解",
+    "幻象也有这个效果，各自计数，未建模幻象"
+   ]
+  },
+  "D": {
+   "name": "Reel In",
+   "kind": "channel",
+   "inputs": {
+    "distance_to_ensnared": "被诱捕的单位与娜迦的距离"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "range": 1400,
+    "radius": 1600,
+    "cast_time": 0,
+    "channel": 5,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "cooldown": "8"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "reeling",
+       "amount": "5"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "reeling",
+     "every": 1,
+     "if": "ensnared and distance_to_ensnared > 100",
+     "do": [
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "target",
+       "to": "self",
+       "speed": 200,
+       "distance": "200 * 1",
+       "min_distance": 100
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "被诱捕的单位离娜迦只剩 100 距离",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "reeling"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续施法最多 5 秒，把 1600 范围内所有被诱捕网困住的单位以 200 速度拉向娜迦；写成每秒拉 200",
+    "单位距离 100 时结束持续施法",
+    "数据里还有 1400 施法距离，描述用 1600 范围，两者都记录，按描述用 1600"
+   ]
+  },
+  "F": {
+   "name": "Eelskin",
+   "kind": "passive",
+   "inputs": {
+    "other_nagas": "1200 范围内其他娜迦（含幻象）数量"
+   },
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "evasion",
+       "to": "self",
+       "amount": "5 / 100 * other_nagas"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料说有额外闪避并随附近其他娜迦增加，但数据只给每个娜迦 5%，没有基础闪避值；只建模每个娜迦 5%",
+    "多个闪避来源按相加写，游戏里闪避是相乘叠加，未建模"
+   ]
+  },
+  "R": {
+   "name": "Song of the Siren",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self_area",
+    "range": "[900, 1150, 1400]",
+    "radius": "[900, 1150, 1400]",
+    "cast_time": 1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 250, 350]"
+    },
+    "cooldown": "[160, 130, 100]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 1,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "song"
+      },
+      {
+       "type": "cc",
+       "kind": "sleep",
+       "to": "enemies_in_area",
+       "duration": 7
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "enemies_in_area",
+       "duration": 7
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "song",
+     "every": 1,
+     "do": [
+      {
+       "type": "heal",
+       "to": "allies_in_area",
+       "amount": "[0.01, 0.02, 0.03] * HP"
+      }
+     ]
+    },
+    {
+     "when": "recast",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "song"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "animation_rate": "中文：施法动画的播放速度，只影响表现，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "范围内敌人不能行动也不能被攻击，写成睡眠 + 无敌，持续 7 秒；再次施放提前结束",
+    "数据 MAX HP REGEN PER SECOND 1/2/3，描述没提；按游戏知识理解为范围内友方每秒回复最大生命的 1/2/3%，HP 指受治疗者的最大生命",
+    "1 秒施法时间后生效"
+   ]
+  }
+ }
+}

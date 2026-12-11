@@ -1,0 +1,101 @@
+{
+ "hero": "meepo",
+ "state": {
+  "recent_xp_meepos": {"kind": "stack", "on": "self", "duration": 10, "desc": "最近 10 秒内获得过经验的米波数量"},
+  "clones": {"kind": "entity", "on": "self", "duration": null, "desc": "米波分身"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Earthbind", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": "[750, 900, 1050, 1200]", "radius": 220, "speed": 1200, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100]"}, "cooldown": "[16, 14, 12, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "cc", "kind": "root", "to": "enemies_in_area", "duration": 2}
+    ]}
+   ],
+   "derived": {
+    "megameepo_net_offset": "中文：160，看名字是“巨型米波”形态下网的偏移距离；描述没有提到这个形态（可能是升级效果），不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "网以 1200 速度飞到目标点，飞行时间未计入；落点 220 半径内敌方单位被缠绕 2 秒"
+   ]
+  },
+  "W": {
+   "name": "Poof", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "radius": 400, "cast_time": 1.5,
+            "cost": {"resource": "mana", "amount": "80"}, "cooldown": "[12, 10, 8, 6]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": 1.5}
+    ]},
+    {"when": "hit", "t": 1.5, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "at": "departure", "amount": "[50, 80, 110, 140]"},
+      {"type": "move", "kind": "blink", "who": "self", "to": "target"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "at": "arrival", "amount": "[50, 80, 110, 140]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "持续施法 1.5 秒后传送到另一个米波或自己身边，出发地和目的地 400 半径内的敌人各受一次伤害",
+    "切换施法方式时所有米波一起对目标施放；对地面施放时除被选中的米波外都传送到最近位置；未单独建模"
+   ]
+  },
+  "E": {
+   "name": "Ransack", "kind": "passive", "max_rank": 4,
+   "inputs": {"vs_creep": "攻击的是小兵（1 是，0 否）"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[7, 10, 13, 16] * (0.60 if vs_creep else 1)"},
+      {"type": "heal", "to": "other_meepos", "amount": "[7, 10, 13, 16] * (0.60 if vs_creep else 1)"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "每次攻击偷取目标生命，并为其他所有米波回复等量生命；对小兵只有 60%"
+   ]
+  },
+  "P": {
+   "name": "Geomancy", "kind": "passive",
+   "inputs": {"n_tree": "附近 250 范围内有树的米波数量", "n_dirt": "站在泥土上的米波数量", "n_water": "站在水里的米波数量"},
+   "cast": {"radius": 250},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "HP_regen", "to": "all_meepos", "amount": "1 * n_tree"},
+      {"type": "buff", "stat": "MS_pct", "to": "all_meepos", "amount": "0.02 * n_dirt"}
+    ]},
+    {"when": "attack_hit", "if": "n_water", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.02 * n_water", "duration": 2}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每个米波按自己所在地形提供加成，并分享给其他米波，可叠加：树旁（250 范围）生命恢复 +1，泥土上移动速度 +2%，水里攻击减速目标 2%（2 秒）",
+    "HP_regen 是自造的属性名"
+   ]
+  },
+  "R": {
+   "name": "Divided We Stand", "kind": "passive", "max_rank": 4,
+   "inputs": {"xp_meepos": "最近 10 秒内获得过经验的米波数量"},
+   "cast": {"cast_time": 0.2},
+   "events": [
+    {"when": "always", "if": "level >= 3 + 7 * (rank - 1)", "do": [
+      {"type": "spawn", "entity": "clones", "at": "self", "count": "rank"},
+      {"type": "buff", "stat": "item_bonus_pct", "to": "all_meepos", "amount": "-[0.50, 0.66, 0.75, 0.80]"},
+      {"type": "buff", "stat": "xp_gain_pct", "to": "all_meepos", "amount": "-[0.50, 0.66, 0.75, 0.80] * min(xp_meepos, rank + 1) / (rank + 1)"}
+    ]},
+    {"when": "custom", "desc": "任意一个米波死亡", "do": [
+      {"type": "special", "desc": "所有米波一起死亡"}
+    ]}
+   ],
+   "assumptions": [
+    "每级多一个米波分身，分身随本体升级并共享物品；技能冷却独立，物品冷却共享（回城卷轴除外）",
+    "资料没有说明，REQUIRED LEVEL 3 / LEVELS BETWEEN UPGRADES 7 理解为 3 级可学第一级，之后每隔 7 级可升一级（3/10/17/24）",
+    "物品带来的攻击、攻速、生命、魔法、回复、法力燃烧、触发几率加成在米波之间平分，效果降低 50/66/75/80%，写成自造属性 item_bonus_pct",
+    "经验惩罚 50/66/75/80% 按最近 10 秒内获得过经验的米波数量按比例减少，比例公式资料没给，这里按获得经验的米波数占总数的比例缩放；xp_gain_pct 是自造的属性名",
+    "数据里有 0.2 秒施法时间，被动技能用不上，只记录在 cast_time"
+   ]
+  }
+ }
+}

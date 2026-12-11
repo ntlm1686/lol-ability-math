@@ -1,0 +1,120 @@
+{
+ "hero": "axe",
+ "state": {
+  "battle_hunger": {"kind": "mark", "on": "target", "duration": 12, "desc": "战斗饥渴：目标持续受到纯粹伤害，背对斧王时被减速"},
+  "helix_count": {"kind": "stack", "on": "self", "duration": null, "desc": "反击螺旋的攻击计数，达到 7/6/5/4 次触发一次螺旋"},
+  "culling_stacks": {"kind": "accumulator", "on": "self", "duration": null, "desc": "用淘汰之刃击杀敌方英雄累积的永久层数，每层加护甲"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Berserker's Call", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 315, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[90, 100, 110, 120]"}, "cooldown": "[18, 16, 14, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "cc", "kind": "taunt", "to": "enemies_in_area", "duration": "[2.1, 2.4, 2.7, 3]"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[12, 13, 14, 15]", "duration": "[2.1, 2.4, 2.7, 3]"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "嘲讽在 0.3 秒施法时间后生效；护甲加成和嘲讽持续同样时间",
+    "也会嘲讽范围内的小兵等非英雄单位，未单独区分"
+   ]
+  },
+  "W": {
+   "name": "Battle Hunger", "kind": "active", "max_rank": 4,
+   "inputs": {"facing_away": "目标是否背对斧王（1 是，0 否）"},
+   "cast": {"targeting": "unit", "range": "[600, 700, 800, 900]", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[50, 60, 70, 80]"}, "cooldown": "[20, 15, 10, 5]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "battle_hunger"}
+    ]},
+    {"when": "tick", "state": "battle_hunger", "every": 1, "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[12, 16, 20, 24]"}
+    ]},
+    {"when": "tick", "state": "battle_hunger", "every": 1, "if": "facing_away", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.16, 0.19, 0.22, 0.25]", "duration": 1}
+    ]},
+    {"when": "custom", "desc": "被饥渴的目标击杀了任意一个单位", "do": [
+      {"type": "state", "op": "clear", "name": "battle_hunger"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫；可被驱散",
+    "每秒伤害写成每 1 秒结算一次，持续 12 秒",
+    "减速只在目标背对斧王时生效，写成每秒刷新 1 秒的减速，用输入 facing_away 表示是否背对",
+    "目标击杀任意单位后效果提前结束"
+   ]
+  },
+  "E": {
+   "name": "Counter Helix", "kind": "passive", "max_rank": 4,
+   "cast": {"targeting": "auto", "radius": 275, "cooldown": "0.3"},
+   "events": [
+    {"when": "custom", "desc": "斧王受到一次攻击", "do": [
+      {"type": "state", "op": "add", "name": "helix_count", "amount": "1"}
+    ]},
+    {"when": "custom", "desc": "攻击计数达到触发次数", "if": "helix_count >= [7, 6, 5, 4]", "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_area", "amount": "[100, 120, 140, 160]"},
+      {"type": "state", "op": "clear", "name": "helix_count"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "资料只说“一定次数的攻击后”，没说是斧王发出的攻击还是受到的攻击；按“反击”的名字和游戏知识理解为斧王受到的攻击",
+    "数据里有 0.3 秒冷却，写在 cast.cooldown 里；两次螺旋之间至少隔 0.3 秒",
+    "螺旋对斧王周围 275 半径内所有敌方单位造成伤害"
+   ]
+  },
+  "R": {
+   "name": "Culling Blade", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 175, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[100, 125, 150]"}, "cooldown": "[80, 75, 70]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1200},
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "[275, 375, 475]"}
+    ]},
+    {"when": "kill", "do": [
+      {"type": "cooldown", "op": "reset", "ability": "R", "amount": "0"},
+      {"type": "buff", "stat": "MS_pct", "to": "allies_in_area", "amount": "0.25", "duration": 6, "radius": 900},
+      {"type": "buff", "stat": "armor", "to": "allies_in_area", "amount": "[10, 15, 20]", "duration": 6, "radius": 900},
+      {"type": "state", "op": "add", "name": "culling_stacks", "amount": "1"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[1, 1.5, 2] * culling_stacks"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫；增益可被驱散",
+    "击杀事件只指用淘汰之刃击杀敌方英雄：重置冷却，900 范围内友方单位（含斧王）获得 25% 移动速度和 10/15/20 护甲，持续 6 秒，并永久加一层",
+    "资料的 KILL BUFF DURATION 6 秒同时用于移速和护甲加成，资料没有分开说明",
+    "移动速度加成 25 理解为百分比",
+    "每层永久护甲 1/1.5/2，按当前技能等级计算全部层数",
+    "数据里有 charge_speed = 1200，描述没有提到；按游戏知识理解为斧王以 1200 速度冲向目标再出手",
+    "游戏里目标生命低于伤害值时直接斩杀，资料只说造成纯粹伤害；纯粹伤害足以打死这类目标，所以没有另写斩杀",
+    "击杀非英雄单位不触发重置和加成"
+   ]
+  },
+  "P": {
+   "name": "One Man Army", "kind": "passive",
+   "inputs": {"alone": "斧王 700 范围内没有友方英雄时为 1，否则为 0"},
+   "cast": {"radius": 700},
+   "events": [
+    {"when": "always", "if": "alone", "do": [
+      {"type": "buff", "stat": "STR", "to": "self", "amount": "0.50 * armor"}
+    ]},
+    {"when": "custom", "desc": "友方英雄进入斧王 700 范围内", "do": [
+      {"type": "buff", "stat": "STR", "to": "self", "amount": "0.50 * armor", "duration": 3}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "力量加成 = 护甲 × 50%；护甲含力量带来的护甲时会互相影响，这里不迭代计算",
+    "靠近友方后加成在 3 秒内逐渐消失，这里简化为原样保留 3 秒后消失",
+    "力量的连带效果（生命、回血、攻击力）由英雄属性系统给出，未单独建模"
+   ]
+  }
+ }
+}

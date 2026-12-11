@@ -1,0 +1,102 @@
+{
+ "hero": "lina",
+ "state": {
+  "fiery_stacks": {"kind": "stack", "on": "self", "max": 7, "duration": 16, "desc": "炽魂层数，每次技能命中敌人加一层并刷新时间"},
+  "flame_cloak": {"kind": "buff", "on": "self", "duration": 8, "desc": "火焰斗篷"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Dragon Slave", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 1075, "width": 275, "end_width": 200, "speed": 1200, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[90, 100, 110, 120]"}, "cooldown": "[11, 10, 9, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "move", "kind": "dash", "who": "火焰波", "distance": 1075, "speed": 1200, "duration": 0.6875},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[65, 125, 185, 245]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "火焰波宽度从 275 变到 200，飞行 1075 码，速度 1200",
+    "资料没有说明 DURATION 0.6875 秒，按数值理解为火焰波的飞行时长，写在火焰波移动的 duration 里；它与 1075 / 1200 不完全一致"
+   ]
+  },
+  "W": {
+   "name": "Light Strike Array", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 700, "radius": 250, "cast_time": 0.45,
+            "cost": {"resource": "mana", "amount": "[100, 110, 120, 130]"}, "cooldown": "[13, 11, 9, 7]"},
+   "events": [
+    {"when": "hit", "t": "0.45 + 0.5", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[80, 125, 170, 215]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[1.2, 1.6, 2, 2.4]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；眩晕只有强驱散才能驱散",
+    "施法 0.45 秒后再延迟 0.5 秒生效"
+   ]
+  },
+  "E": {
+   "name": "Fiery Soul", "kind": "passive", "max_rank": 4,
+   "events": [
+    {"when": "ability_hit", "do": [{"type": "state", "op": "add", "name": "fiery_stacks", "amount": "1"}]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[7, 14, 21, 28] * fiery_stacks"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.01, 0.015, 0.02, 0.025] * fiery_stacks"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每层 7/14/21/28 攻击速度和 1/1.5/2/2.5% 移动速度（百分比是假设），最多 7 层，持续 16 秒",
+    "资料说“叠加自身”，按游戏知识理解为每次新叠层刷新全部层数的持续时间"
+   ]
+  },
+  "D": {
+   "name": "Flame Cloak", "kind": "active",
+   "cast": {"targeting": "self", "cost": {"resource": "mana", "amount": "50"}, "cooldown": "25"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "flame_cloak"},
+      {"type": "status", "kind": "unobstructed", "to": "self", "duration": 8},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "0.40", "duration": 8},
+      {"type": "buff", "stat": "spell_amp", "to": "self", "amount": "0.30", "duration": 8}
+    ]}
+   ],
+   "derived": {
+    "visualzdelta": "中文：莉娜升空的视觉高度 100，只影响表现，不建模",
+    "zchangespeed": "中文：升空动画的速度 350，只影响表现，不建模"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "无障碍移动用自造状态名 unobstructed 表示"
+   ]
+  },
+  "P": {
+   "name": "Slow Burn", "kind": "passive",
+   "events": [
+    {"when": "damage_dealt", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "0.64 * dmg", "duration": 4}
+    ]}
+   ],
+   "derived": {"impact_damage_pct": "中文：技能命中时原伤害照常 100% 造成，燃烧是额外的 64%，原伤害无需改写"},
+   "assumptions": [
+    "只对莉娜技能造成的伤害生效；damage_dealt 事件没有办法区分技能和普攻，这里没有写条件，普攻伤害不触发",
+    "燃烧伤害为技能伤害的 64%，在 4 秒内平均造成；伤害类型按数据写成魔法"
+   ]
+  },
+  "R": {
+   "name": "Laguna Blade", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 750, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[150, 300, 450]"}, "cooldown": "[70, 60, 50]"},
+   "events": [
+    {"when": "hit", "t": "0.3 + 0.25", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[360, 525, 690]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "施法后延迟 0.25 秒造成伤害"
+   ]
+  }
+ }
+}

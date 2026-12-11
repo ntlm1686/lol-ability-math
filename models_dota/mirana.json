@@ -1,0 +1,98 @@
+{
+ "hero": "mirana",
+ "state": {
+  "moonlight": {"kind": "buff", "on": "self", "duration": 18, "desc": "月之暗面：米拉娜和所有友方英雄隐身"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Starstorm", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": 675, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110]"}, "cooldown": "12"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[75, 150, 225, 300]"},
+      {"type": "damage", "dtype": "magic", "to": "nearest_enemy", "amount": "0.80 * [75, 150, 225, 300]", "targets": 1, "radius": 675}
+    ]}
+   ],
+   "derived": {"abilityduration": "中文：资料描述没有提到 10 秒的持续时间，不清楚用于何处，不建模"},
+   "assumptions": [
+    "不穿透技能免疫",
+    "675 半径内离米拉娜最近的 1 个敌方单位再被第二颗流星击中，伤害为 80%",
+    "流星下落的延迟资料没有给出，伤害都写在施法结束时"
+   ]
+  },
+  "W": {
+   "name": "Sacred Arrow", "kind": "active", "max_rank": 4,
+   "inputs": {"dist": "箭矢飞到目标的距离"},
+   "cast": {"targeting": "direction", "range": 3000, "width": 115, "speed": 900, "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "90"}, "cooldown": "[19, 18, 17, 16]"},
+   "events": [
+    {"when": "hit", "t": "0.5 + dist / 900", "do": [
+      {"type": "damage", "dtype": "magic", "to": "first_hit", "amount": "180 * min(dist, 1500) / 1500"},
+      {"type": "cc", "kind": "stun", "to": "first_hit", "duration": "max(0.01, [2.3, 3.2, 4.1, 5] * min(dist, 1500) / 1500)"},
+      {"type": "vision", "duration": 3.11, "radius": 400}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；眩晕只有强驱散才能驱散",
+    "数据里没有基础伤害，只有最多 180 的额外伤害，因此只建模额外伤害",
+    "眩晕从 0.01 秒到最大值、额外伤害从 0 到 180，按飞行距离线性增长，1500 码达到最大（线性是假设）",
+    "资料没有说明 3.11 秒的用途，推测是箭矢 400 半径视野的持续时间",
+    "直接杀死第一个碰到的非远古小兵，未建模"
+   ]
+  },
+  "E": {
+   "name": "Leap", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cost": {"resource": "mana", "amount": "50"},
+            "charges": {"max": 2, "recharge": "[45, 35, 25, 15]"}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": 650, "speed": 1300, "acceleration": 6000},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.06, 0.12, 0.18, 0.24]", "duration": 5},
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[25, 50, 75, 100]", "duration": 5}
+    ]}
+   ],
+   "assumptions": [
+    "加成可被驱散",
+    "向面朝方向跳 650 码；移动速度加成 6/12/18/24 理解为百分比",
+    "2 次充能，每 45/35/25/15 秒恢复一次，没有普通冷却"
+   ]
+  },
+  "D": {
+   "name": "Celestial Quiver", "kind": "passive",
+   "cast": {"targeting": "unit", "range": 630, "charges": {"max": 2, "recharge": 7}},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "5"},
+      {"type": "buff", "stat": "item_potency", "to": "self", "amount": "0.20"}
+    ]}
+   ],
+   "assumptions": [
+    "有充能时下一次攻击消耗一次充能，额外造成 5 点魔法伤害并获得 20% 物品效能；共 2 次充能，每 7 秒恢复一次",
+    "物品效能加成只对这一次攻击有效",
+    "可以自动施放，写成被动的攻击命中事件"
+   ]
+  },
+  "R": {
+   "name": "Moonlight Shadow", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0.5,
+            "cost": {"resource": "mana", "amount": "125"}, "cooldown": "[120, 110, 100]"},
+   "events": [
+    {"when": "hit", "t": 0.5, "do": [
+      {"type": "state", "op": "set", "name": "moonlight"},
+      {"type": "status", "kind": "stealth", "to": "allied_heroes", "duration": 18},
+      {"type": "buff", "stat": "MS_pct", "to": "allied_heroes", "amount": "[0.09, 0.12, 0.15]", "duration": 18},
+      {"type": "buff", "stat": "damage_out_pct", "to": "self", "amount": "[0.09, 0.12, 0.15]", "duration": 18}
+    ]},
+    {"when": "custom", "desc": "隐身的英雄被显形或攻击/施法后", "if": "moonlight", "t": "[2.5, 2, 1.5]", "do": [
+      {"type": "status", "kind": "stealth", "to": "that_hero"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "所有友方英雄（含米拉娜）隐身并获得移动速度加成；只有米拉娜获得 9/12/15% 输出伤害加成；移速加成理解为百分比",
+    "被显形后经过 2.5/2/1.5 秒的渐隐时间重新隐身，前提是 18 秒持续时间没结束"
+   ]
+  }
+ }
+}

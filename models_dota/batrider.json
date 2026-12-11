@@ -1,0 +1,390 @@
+{
+ "hero": "batrider",
+ "state": {
+  "napalm": {
+   "kind": "stack",
+   "on": "target",
+   "max": 10,
+   "duration": 7,
+   "desc": "粘性燃油层数，每层加伤害和减速"
+  },
+  "flamebreak_burn": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "燃烧烈焰炸弹的持续灼烧，时长随等级变化"
+  },
+  "firefly": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 15,
+   "desc": "火焰飞行：飞起并留下火焰轨迹"
+  },
+  "resin": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 2,
+   "desc": "阴燃树脂：攻击后 2 秒内每秒灼烧"
+  },
+  "lassoed": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被烈焰套索拖着走，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Sticky Napalm",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 600,
+    "radius": 375,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "25"
+    },
+    "cooldown": "4"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[7, 14, 21, 28]"
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "napalm",
+       "amount": "1"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.02, 0.04, 0.06, 0.08] * napalm",
+       "duration": 7
+      },
+      {
+       "type": "buff",
+       "stat": "turn_rate_pct",
+       "to": "enemies_in_area",
+       "amount": "-[0.10, 0.25, 0.40, 0.55]",
+       "duration": 7
+      }
+     ]
+    },
+    {
+     "when": "damage_dealt",
+     "if": "napalm",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[6, 12, 18, 24] * napalm",
+       "no_proc": true
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "creeps_hit",
+       "amount": "0.25 * [6, 12, 18, 24] * napalm",
+       "no_proc": true
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "每次施放加 1 层，最多 10 层，持续 7 秒并刷新",
+    "蝙蝠骑士每次攻击或技能伤害带燃油的敌人时，按层数额外造成伤害；对小兵只造成 25%（CREEP DAMAGE PCT）",
+    "减速按层数叠加；转身速度减慢不随层数变化",
+    "额外伤害类型资料没有说明，按技能的魔法伤害处理"
+   ]
+  },
+  "W": {
+   "name": "Flamebreak",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 1300,
+    "radius": 400,
+    "width": 100,
+    "speed": 1700,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "110"
+    },
+    "cooldown": "[22, 19, 16, 13]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[30, 60, 90, 120]"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_in_area",
+       "distance": 250,
+       "height": 100,
+       "duration": 0.35
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": 0.5
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "flamebreak_burn",
+       "duration": "[2, 3, 4, 5]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.06, 0.12, 0.18, 0.24]",
+       "duration": "[2, 3, 4, 5]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "flamebreak_burn",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[25, 30, 35, 40]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "命中时间只算 0.2 秒施法时间，没算 1700 速度的飞行时间；COLLISION RADIUS 100 写成弹道宽度",
+    "爆炸时把 400 范围内敌人从中心击退 250（高 100，0.35 秒）并眩晕 0.5 秒",
+    "灼烧每秒伤害持续 2/3/4/5 秒；资料没有说明减速时长，按与灼烧相同处理"
+   ]
+  },
+  "E": {
+   "name": "Firefly",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "elapsed": "火焰飞行已经持续的秒数（0–15）"
+   },
+   "cast": {
+    "targeting": "self",
+    "radius": 250,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "100"
+    },
+    "cooldown": "[48, 42, 36, 30]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "firefly"
+      },
+      {
+       "type": "status",
+       "kind": "flying",
+       "to": "self",
+       "duration": 15
+      },
+      {
+       "type": "special",
+       "desc": "摧毁蝙蝠骑士下方 100 半径内的树木",
+       "radius": 100
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "firefly",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.12, 0.18, 0.24, 0.30] * elapsed / 15"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "firefly",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[20, 40, 60, 80] * 0.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "火焰轨迹写成蝙蝠骑士周围 250 范围每 0.5 秒结算一次（每次为每秒伤害的一半），没有单独建模留在地上的火焰",
+    "移速加成在 15 秒内从 0 增长到最大值，资料没说增长方式，按线性处理",
+    "飞行（无视地形）用状态 flying 表示"
+   ]
+  },
+  "D": {
+   "name": "Smoldering Resin",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "resin"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "resin",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "0.2 * AD"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "每 1 秒一跳、共 2 跳（状态持续 2 秒），每跳为攻击伤害的 20%",
+    "资料没有给伤害类型，按物理伤害处理；攻击伤害按攻击力计算",
+    "再次攻击是刷新还是叠加，资料没有说明，按刷新处理"
+   ],
+   "derived": {
+    "tick_attack_damage_pct": "中文：每跳为攻击伤害的 20%，已写在伤害表达式 0.2 * AD 里；检查器因键名含 tick 把它当作时间数值，只认时间字段，所以在此说明"
+   }
+  },
+  "R": {
+   "name": "Flaming Lasso",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 200,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 150, 175]"
+    },
+    "cooldown": "[90, 75, 60]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "lassoed",
+       "duration": "[2.25, 2.75, 3.25]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "target",
+       "duration": "[2.25, 2.75, 3.25]"
+      },
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "target",
+       "duration": "[2.25, 2.75, 3.25]"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "target",
+       "duration": "[2.25, 2.75, 3.25]"
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "target",
+       "to": "self",
+       "distance": 300
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "lassoed",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[125, 250, 375] / [2.25, 2.75, 3.25] * 0.5"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "蝙蝠骑士传送或闪烁，或与目标距离超过断开距离",
+     "if": "lassoed and dist > 425",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "lassoed"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；强驱散才能驱散",
+    "被拖着的单位不能移动、攻击、施法，写成同等时长的定身、缴械、沉默",
+    "目标被拖在蝙蝠骑士身后 300 距离处跟随",
+    "总伤害平均分到每 0.5 秒一跳",
+    "距离超过 425（BREAK DISTANCE）时套索断开，资料只说传送或闪烁会断开，距离条件取自数据"
+   ],
+   "inputs": {
+    "dist": "蝙蝠骑士与被套目标的距离"
+   }
+  }
+ }
+}

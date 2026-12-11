@@ -1,0 +1,142 @@
+{
+ "hero": "shadow_demon",
+ "state": {
+  "disrupted": {"kind": "mark", "on": "target", "duration": 2.75, "desc": "被崩裂禁锢放逐出战场的单位"},
+  "disseminate": {"kind": "mark", "on": "target", "duration": 6, "desc": "被散播的单位：它受到的伤害按比例分给周围的敌人"},
+  "poison_stacks": {"kind": "stack", "on": "target", "duration": 10, "desc": "暗影剧毒的层数，到期或释放时结算"},
+  "cleansed": {"kind": "mark", "on": "target", "duration": 5, "desc": "被恶魔净化的友方单位"},
+  "purged": {"kind": "mark", "on": "target", "duration": 5, "desc": "被邪恶净化的敌方单位"},
+  "menace_stacks": {"kind": "stack", "on": "target", "duration": 8, "desc": "威胁：每层增加目标受到的伤害"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Disruption", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 675, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "120"}, "cooldown": "[26, 24, 22, 20]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "disrupted"},
+      {"type": "status", "kind": "banished", "to": "target", "duration": 2.75},
+      {"type": "lock", "what": ["move", "attack", "cast"], "who": "target", "duration": 2.75}
+    ]},
+    {"when": "expire", "state": "disrupted", "do": [
+      {"type": "spawn", "entity": "illusion_of_target", "at": "target", "count": 2, "duration": "[8, 10, 12, 14]",
+       "damage_dealt_pct": "[-0.80, -0.70, -0.60, -0.50]", "bonus_base_damage": "[15, 30, 45, 60]", "damage_taken_pct": 2.00}
+    ]}
+   ],
+   "derived": {
+    "abilitychargerestoretime": "中文：充能恢复时间 26/24/22/20 与冷却相同；基础技能没有充能次数（充能来自升级），这里只写冷却",
+    "illusion_bounty_growth": "中文：幻象被击杀时的赏金成长 2，只影响经济，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "目标被放逐 2.75 秒（banished 是新造的状态名：不能被选中、不能行动、不受伤害）；可以对友方或敌方英雄施放",
+    "放逐结束后生成 2 个由暗影恶魔控制的目标幻象，持续 8/10/12/14 秒，造成 20/30/40/50% 伤害并加 15/30/45/60 基础攻击力，受到 200% 伤害（按游戏常见写法理解为承受伤害 ×2）"
+   ]
+  },
+  "W": {
+   "name": "Disseminate", "kind": "active", "max_rank": 4,
+   "inputs": {"dmg_on_target": "被散播的单位受到的一次伤害"},
+   "cast": {"targeting": "unit", "range": "[700, 775, 850, 925]", "radius": 675, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[26, 22, 18, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [{"type": "state", "op": "set", "name": "disseminate"}]},
+    {"when": "custom", "desc": "被散播的单位受到伤害（被崩裂禁锢放逐时暂停）", "if": "disseminate and not disrupted", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[0.16, 0.24, 0.32, 0.40] * dmg_on_target", "radius": 675}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；资料没有说明能否驱散",
+    "持续 6 秒；目标每受到一次伤害，目标周围 675 范围内的所有敌人（目标是敌人时包括它自己）受到这次伤害的 16/24/32/40%",
+    "分出去的伤害类型资料没有给出，写成魔法伤害",
+    "可以对友方施放：友方受伤时伤害分给它周围的敌人"
+   ]
+  },
+  "E": {
+   "name": "Shadow Poison", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 1500, "radius": 200, "width": 200, "speed": 1200, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "40"}, "cooldown": "2.5"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[24, 36, 48, 60]"},
+      {"type": "state", "op": "add", "name": "poison_stacks", "amount": "1"},
+      {"type": "vision", "duration": null, "radius": 300}
+    ]},
+    {"when": "expire", "state": "poison_stacks", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit",
+       "amount": "[24, 36, 48, 60] * (16 if poison_stacks >= 5 else 8 if poison_stacks == 4 else 4 if poison_stacks == 3 else 2 if poison_stacks == 2 else 1) + 60 * max(0, poison_stacks - 5)"}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit",
+       "amount": "[24, 36, 48, 60] * (16 if poison_stacks >= 5 else 8 if poison_stacks == 4 else 4 if poison_stacks == 3 else 2 if poison_stacks == 2 else 1) + 60 * max(0, poison_stacks - 5)"},
+      {"type": "state", "op": "clear", "name": "poison_stacks"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "直线射出，射程 1500、半径 200（理解为直线宽度）、飞行速度 1200；命中造成 24/36/48/60 伤害并叠一层毒，每次命中刷新 10 秒持续时间",
+    "毒到期时按层数结算：1/2/3/4/5 层为层伤害 × 1/2/4/8/16，超过 5 层每多一层 +60",
+    "子技能 Release（释放）写成 recast：立即结算全部毒伤；两个按钮合在一个键里",
+    "飞行视野半径 300 的持续时间资料没有给出"
+   ]
+  },
+  "D": {
+   "name": "Demonic Cleanse", "kind": "active",
+   "cast": {"targeting": "unit", "range": 800, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "150"}, "cooldown": "40"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "cleansed"},
+      {"type": "status", "kind": "basic_dispel", "to": "ally", "duration": 5}
+    ]},
+    {"when": "expire", "state": "cleansed", "do": [
+      {"type": "heal", "to": "ally", "amount": "425"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "5 秒内持续对友方目标进行基础驱散，移除负面效果（basic_dispel 是新造的状态名）；结束时治疗 425",
+    "被崩裂禁锢放逐的单位也能被施放",
+    "数据只有一个等级，不写 max_rank"
+   ]
+  },
+  "R": {
+   "name": "Demonic Purge", "kind": "active", "max_rank": 3,
+   "inputs": {"elapsed": "邪恶净化施加后经过的秒数（0 到 5）"},
+   "cast": {"targeting": "unit", "range": 800, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[150, 175, 200]"}, "cooldown": "[70, 65, 60]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "purged"},
+      {"type": "status", "kind": "basic_dispel", "to": "target", "duration": 5},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "1.00 - (1.00 - 0.20) * elapsed / 5", "duration": 5}
+    ]},
+    {"when": "expire", "state": "purged", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[300, 425, 550]"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 5 秒，期间对目标进行基础驱散移除正面效果；减速从 100% 线性降到 20%，资料只说“逐渐恢复”，线性是假设",
+    "结束时造成 300/425/550 魔法伤害",
+    "被崩裂禁锢放逐的单位也能被施放"
+   ]
+  },
+  "P": {
+   "name": "Menace", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "state", "op": "add", "name": "menace_stacks", "amount": "1"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "damage_taken_pct", "to": "target", "amount": "0.019 * menace_stacks"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每次攻击叠一层，持续 8 秒（每次刷新），每层使目标受到的伤害增加 1.9%",
+    "资料没说层数上限"
+   ]
+  }
+ }
+}

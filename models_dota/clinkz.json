@@ -1,0 +1,465 @@
+{
+ "hero": "clinkz",
+ "state": {
+  "skeleton_walk": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "白骨行走隐身中，时长随技能等级变化"
+  },
+  "skeleton_archers": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "离开白骨行走时召唤的骷髅弓箭手，时长随技能等级变化"
+  },
+  "burning_army": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "燃烧军团召唤的一排燃烧骷髅弓箭手"
+  },
+  "army_spawning": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "燃烧军团逐个召唤弓箭手的过程"
+  },
+  "barrage": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 2,
+   "desc": "燃烧箭雨持续施法中"
+  },
+  "shred": {
+   "kind": "stack",
+   "on": "target",
+   "max": 20,
+   "duration": 5,
+   "desc": "地狱撕裂层数：每层让克林克兹和骷髅的攻击无视目标 1% 护甲"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Strafe",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "range": 1200,
+    "radius": 1200,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[55, 60, 65, 70]"
+    },
+    "cooldown": "[24, 21, 18, 15]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[120, 160, 200, 240]",
+       "duration": 3.5
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "200",
+       "duration": 3.5
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "skeleton_archers_in_area",
+       "amount": "0.40 * [120, 160, 200, 240]",
+       "duration": 3.5
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "skeleton_archers_in_area",
+       "amount": "200",
+       "duration": 3.5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "1200 范围内现有的骷髅弓箭手同样获得 200 攻击距离和 40% 的攻速加成",
+    "施放扫射不会打破白骨行走的隐身"
+   ]
+  },
+  "W": {
+   "name": "Searing Arrows",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "cost": {
+     "resource": "mana",
+     "amount": "10"
+    }
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[20, 35, 50, 65]"
+      },
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "amount": "10"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "骷髅弓箭手攻击克林克兹正在攻击的目标",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "0.50 * [20, 35, 50, 65]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "法球类攻击修饰，可自动施放；每次带火焰箭的攻击消耗 10 点魔法、额外造成 20/35/50/65 物理伤害",
+    "骷髅弓箭手对克林克兹攻击的目标射出火焰箭，额外伤害为 50%；骷髅是否耗蓝资料没有说明"
+   ]
+  },
+  "E": {
+   "name": "Death Pact",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 700,
+    "cast_time": 0.2,
+    "max_creep_level": "[4, 5, 6, 6]",
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "charges": {
+     "max": "[1, 1, 2, 2]",
+     "recharge": 40
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "t_cur_hp",
+       "no_proc": true
+      },
+      {
+       "type": "buff",
+       "stat": "HP",
+       "to": "self",
+       "amount": "[175, 250, 325, 400]",
+       "duration": 45
+      },
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "[175, 250, 325, 400]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散；数据没有标明是否穿透技能免疫",
+    "没有冷却，用充能：1/1/2/2 次，每 40 秒恢复一次",
+    "资料只说回复生命并增加最大生命；回复量等于增加的最大生命是推测，资料没有单独给出回复量",
+    "最大生命加成持续 45 秒",
+    "吞噬不会打破白骨行走；目标（等级不超过 4/5/6/6 的敌方小兵或自己的骷髅弓箭手）被直接消灭，写成等于其当前生命的纯粹伤害"
+   ]
+  },
+  "D": {
+   "name": "Burning Barrage",
+   "kind": "channel",
+   "cast": {
+    "targeting": "direction",
+    "range": 850,
+    "width": 200,
+    "cast_time": 0.2,
+    "channel": 2,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "17"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "barrage",
+       "amount": 2
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "barrage",
+     "every": "2 / 6",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_hit",
+       "amount": "0.75 * AD"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "持续施法 2 秒射出 6 波穿透箭，写成每 2/6 秒一波；每支箭造成攻击力 75% 的物理伤害并附带攻击效果（如火焰箭、地狱撕裂），攻击效果未在此重复建模",
+    "箭沿直线飞行 850 距离、宽 200，命中路径上所有敌方单位"
+   ]
+  },
+  "F": {
+   "name": "Burning Army",
+   "kind": "active",
+   "cast": {
+    "targeting": "location",
+    "range": 600,
+    "length": 900,
+    "cost": {
+     "resource": "mana",
+     "amount": "150"
+    },
+    "cooldown": "70"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "army_spawning",
+       "duration": "6 * 0.1"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "burning_army"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "army_spawning",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "burning_army",
+       "at": "line_at_location",
+       "count": 1
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "在目标点沿 900 长的一排召唤 6 个燃烧骷髅弓箭手，每 0.1 秒召唤一个",
+    "资料没有给出燃烧骷髅弓箭手的持续时间、生命、伤害；推测与白骨行走的骷髅弓箭手相同，未单独建模其攻击",
+    "数据把伤害类型标为物理（弓箭手的攻击），技能本身不直接造成伤害"
+   ]
+  },
+  "R": {
+   "name": "Skeleton Walk",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[80, 105, 130]"
+    },
+    "cooldown": "[24, 21, 18]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "skeleton_walk",
+       "duration": "[35, 40, 45]"
+      },
+      {
+       "type": "status",
+       "kind": "ghost",
+       "to": "self",
+       "duration": "[35, 40, 45]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.25, 0.35, 0.45]",
+       "duration": "[35, 40, 45]"
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": 0.6,
+     "do": [
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self",
+       "duration": "[35, 40, 45] - 0.6"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "隐身中攻击或使用物品",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "skeleton_walk"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "skeleton_walk",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "skeleton_archers",
+       "at": "around_self",
+       "count": "[2, 3, 4]",
+       "offset": 250,
+       "offset_min": 150,
+       "hp": 2
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "skeleton_archers",
+       "amount": "[20, 25, 30]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "skeleton_archers",
+     "every": 1.6,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "0.20 * AD"
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "buildings",
+       "amount": "0.20 * AD * (1 - 0.75)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "隐身前有 0.6 秒渐隐时间；隐身期间可以穿过单位（写成 ghost），加 25/35/45% 移动速度",
+    "攻击或使用物品会结束白骨行走；结束（含时间到）时在身边 150 到 250 距离处召唤 2/3/4 个骷髅弓箭手，持续 20/25/30 秒",
+    "骷髅弓箭手不能移动，生命为 2 格（英雄攻击一次扣一格）；小兵和幻象对其只造成 25% 伤害（未建模）",
+    "每个骷髅弓箭手每 1.6 秒攻击一次，造成克林克兹攻击力 20% 的物理伤害，对建筑伤害降低 75%；攻击距离与克林克兹相同",
+    "伤害写成一个骷髅弓箭手的伤害，数量乘以 2/3/4 由使用者自己计算"
+   ]
+  },
+  "G": {
+   "name": "Infernal Shred",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "shred",
+       "amount": "3"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "骷髅弓箭手的攻击命中",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "shred",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "armor_pen_pct",
+       "to": "self",
+       "amount": "0.01 * shred"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "层数记在目标身上，每层 1%，最多 20%（20 层），持续 5 秒；克林克兹每次攻击加 3 层，骷髅每次加 1 层",
+    "效果是攻击无视目标一定比例的总护甲，不真正降低护甲；写成克林克兹的护甲穿透百分比，骷髅同样受益（未单独建模）"
+   ]
+  }
+ }
+}

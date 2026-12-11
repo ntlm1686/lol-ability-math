@@ -1,0 +1,362 @@
+{
+ "hero": "lich",
+ "state": {
+  "frost_shield": {
+   "kind": "buff",
+   "on": "target",
+   "duration": null,
+   "desc": "冰霜护盾：友方单位受到的攻击伤害降低，并每秒冻伤周围敌人，时长随等级变化"
+  },
+  "gazed": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "邪恶凝视：被催眠、走向巫妖的目标，时长随等级变化"
+  },
+  "chain_frost": {
+   "kind": "entity",
+   "on": "target",
+   "duration": null,
+   "desc": "连环霜冻的冰球，在敌人之间弹跳"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Frost Blast",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 650,
+    "radius": 200,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[105, 120, 135, 150]"
+    },
+    "cooldown": "7"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[40, 80, 120, 160]"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[80, 120, 160, 200]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.25",
+       "duration": 4
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "[-30, -40, -50, -60]",
+       "duration": 4
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "主目标同时受到基础伤害和范围伤害；200 半径内其他敌人只受范围伤害",
+    "移速减 25%、攻速减 30/40/50/60 持续 4 秒；数据里攻速减速的键名带 primary，资料没说其他单位是否攻速减速相同，这里按相同处理"
+   ]
+  },
+  "W": {
+   "name": "Frost Shield",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "radius": 600,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "[30, 25, 20, 15]",
+    "charges": {
+     "max": null,
+     "recharge": "[30, 25, 20, 15]"
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "frost_shield",
+       "duration": "[4, 5, 6, 7]"
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "ally",
+       "amount": "[0.45, 0.50, 0.55, 0.60]",
+       "duration": "[4, 5, 6, 7]",
+       "source": "attacks"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "frost_shield",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[18, 32, 46, 60]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.21, 0.24, 0.27, 0.30]",
+       "duration": 0.5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "可被驱散；资料没有写是否穿透技能免疫",
+    "可以对友方英雄、单位和建筑施放；减少受到的攻击伤害 45/50/55/60%",
+    "数据给了充能恢复时间 30/25/20/15（和冷却相同），但没有给充能次数，charges.max 记为 null",
+    "每 1 秒对护盾单位周围 600 范围内敌人造成伤害并减速 0.5 秒；资料说“少量伤害”，按每次 18/32/46/60 处理"
+   ]
+  },
+  "E": {
+   "name": "Sinister Gaze",
+   "kind": "channel",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "channel": "[1.1, 1.4, 1.7, 2]",
+    "cost": {
+     "resource": "mana",
+     "amount": "25"
+    },
+    "cooldown": "[24, 22, 20, 18]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "gazed",
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      },
+      {
+       "type": "cc",
+       "kind": "charm",
+       "to": "target",
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "target",
+       "to": "self",
+       "distance_pct": "[0.32, 0.38, 0.44, 0.50]",
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "gazed",
+     "every": 1,
+     "do": [
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "target_mana",
+       "amount": "0.25 * t_mana"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.25 * t_mana"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "催眠写成魅惑（charm）：目标走向巫妖与自己之间的一个点，走过两人距离的 32/38/44/50%（DISTANCE MOVED 理解为百分比）",
+    "每秒吸取目标当前法力的 25%；资料没说吸到的法力是否给巫妖，按游戏知识写成巫妖获得同等法力",
+    "持续施法 1.1/1.4/1.7/2 秒，巫妖期间不能行动；CHANNEL TIME 与 CHANNEL DURATION 相同"
+   ]
+  },
+  "D": {
+   "name": "Sacrifice",
+   "kind": "active",
+   "inputs": {
+    "creep_hp": "被献祭友方小兵的当前生命值",
+    "creep_xp": "该小兵的经验赏金"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 700,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "charges": {
+     "max": 3,
+     "recharge": 120
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.42 * creep_hp"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "xp",
+       "amount": "0.69 * creep_xp"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "只能对友方小兵施放，杀死小兵",
+    "回复小兵当前生命 42% 的法力；资料说获得“它的经验赏金”，数据给 69%，按经验赏金的 69% 处理",
+    "最多 3 次充能，每 120 秒恢复一次；游戏开始时处于冷却、没有充能（未建模）"
+   ]
+  },
+  "R": {
+   "name": "Chain Frost",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "bounce": "这是第几次命中（第一次为 0）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 750,
+    "radius": 550,
+    "speed": 1050,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[180, 300, 420]"
+    },
+    "cooldown": "[100, 80, 60]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "chain_frost"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[250, 375, 500] + 20 * bounce"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.65",
+       "duration": 2.5
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "target",
+       "amount": "-65",
+       "duration": 2.5
+      },
+      {
+       "type": "vision",
+       "duration": 2.5,
+       "radius": 800
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "冰球在 550 范围内弹到下一个敌人，最多弹 10 次，弹跳速度 850",
+     "if": "chain_frost",
+     "do": [
+      {
+       "type": "special",
+       "desc": "冰球弹到下一个单位，伤害 +20，同样减速",
+       "jumps": 10,
+       "speed": 850
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "冰球找不到新目标",
+     "if": "chain_frost",
+     "do": [
+      {
+       "type": "special",
+       "desc": "冰球停留在最后一个目标身上，若出现新目标可继续弹跳",
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "初始飞行速度 1050，之后弹跳速度 850；每次弹跳在 550 范围内找下一个敌人，最多 10 次",
+    "每次弹跳后伤害增加 20，用输入 bounce 表示第几次命中",
+    "移速、攻速各减 65 持续 2.5 秒，移速按 65% 处理",
+    "冰球提供 800 半径视野，视野时长资料没给，这里借用减速时长 2.5 秒",
+    "找不到目标时冰球在最后一个目标身上停留 2 秒（LINGER DURATION）",
+    "同一单位可以被多次弹中（在其他目标间来回），这里只按输入表示"
+   ]
+  }
+ }
+}

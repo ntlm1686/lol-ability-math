@@ -1,0 +1,142 @@
+{
+ "hero": "spectre",
+ "state": {
+  "dagger_path": {"kind": "entity", "on": "self", "duration": 12, "desc": "幽鬼之刃飞过留下的暗影之径"},
+  "hero_path": {"kind": "mark", "on": "target", "duration": 7, "desc": "被幽鬼之刃命中的英雄身后拖出的暗影之径"},
+  "on_path": {"kind": "buff", "on": "self", "duration": 4, "desc": "幽鬼走在暗影之径上：加速、无视地形"},
+  "shadow_step_illusion": {"kind": "entity", "on": "target", "duration": null, "desc": "如影随形派出的幻象，追着目标攻击"},
+  "haunt_illusions": {"kind": "entity", "on": "self", "duration": 6, "desc": "鬼影重重给每个敌方英雄派出的幻象"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Spectral Dagger", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 1800, "width": 125, "radius": 175, "speed": 800, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[100, 110, 120, 130]"}, "cooldown": "[22, 20, 18, 16]"},
+   "events": [
+    {"when": "cast", "do": [{"type": "spawn", "entity": "dagger_path", "at": "dagger_line"}]},
+    {"when": "hit", "t": 0.3, "limit": "once_per_target", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[80, 120, 160, 200]"},
+      {"type": "state", "op": "set", "name": "hero_path"},
+      {"type": "vision", "duration": 7, "radius": 200}
+    ]},
+    {"when": "custom", "desc": "敌人站在暗影之径上", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.14, 0.16, 0.18, 0.20]", "duration": 4}
+    ]},
+    {"when": "custom", "desc": "幽鬼站在暗影之径上", "do": [
+      {"type": "state", "op": "set", "name": "on_path"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "[0.14, 0.16, 0.18, 0.20]", "duration": 4},
+      {"type": "status", "kind": "ghost", "to": "self", "duration": 4}
+    ]}
+   ],
+   "derived": {
+    "dagger_grace_period": "中文：资料没有说明，按数值名理解为匕首经过后 1 秒内不会重复命中同一单位之类的宽限时间，不影响数值结果"
+   },
+   "assumptions": [
+    "资料没有说明是否穿透技能免疫；可被驱散",
+    "匕首宽 125、速度 800、射程 1800，命中时间没算飞行时间；可以指定单位或方向",
+    "匕首路径留下的暗影之径持续 12 秒，被命中的英雄身后拖出暗影之径持续 7 秒，路径半径 175",
+    "敌人在路径上被减速 14/16/18/20%，幽鬼在路径上加速同样比例并可穿越地形（写成 ghost 状态）；离开路径后效果保留 4 秒（BUFF PERSISTENCE）",
+    "被命中的英雄周围 200 范围视野，资料没有给出视野时长，这里跟随其路径的 7 秒，属推断",
+    "只对英雄造成伤害（目标类型只有英雄）"
+   ]
+  },
+  "W": {
+   "name": "Shadow Step", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 1000, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[60, 65, 70, 75]"}, "cooldown": "[24, 21, 18, 15]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "spawn", "entity": "shadow_step_illusion", "at": "target"},
+      {"type": "state", "op": "set", "name": "shadow_step_illusion", "amount": "[3.5, 4, 4.5, 5]"}
+    ]},
+    {"when": "custom", "desc": "幻象攻击目标", "if": "shadow_step_illusion", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD * [35, 40, 45, 50] / 100"}
+    ]}
+   ],
+   "derived": {
+    "illusion_damage_incoming": "中文：幻象受到 175% 伤害（额外 75%），只影响幻象存活，不建模",
+    "illusion_effectiveness": "中文：幻象继承物品效果的比例 25%，只影响幻象，不建模",
+    "move_speed": "中文：幻象奔向目标的移动速度 900，只影响幻象到达时间",
+    "bonus_move_speed_illusion_pct": "中文：资料没有说明，按数值名理解为幻象额外 35% 移动速度，只影响幻象追击"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "幻象不受控制，以 900 速度奔向目标并持续攻击，存在 3.5/4/4.5/5 秒；造成幽鬼 35/40/45/50% 的伤害",
+    "幻象攻击频率按幽鬼的攻击速度，资料没有说明",
+    "可以用 D 现世传送到幻象位置并摧毁它"
+   ]
+  },
+  "E": {
+   "name": "Dispersion", "kind": "passive", "max_rank": 4,
+   "inputs": {"enemy_distance": "附近敌人与幽鬼的距离（码）"},
+   "cast": {"radius": 700, "inner_radius": 350},
+   "events": [
+    {"when": "damage_taken", "do": [
+      {"type": "heal", "to": "self", "amount": "[0.09, 0.12, 0.15, 0.18] * dmg"},
+      {"type": "damage", "dtype": "same as received", "to": "enemies_in_area", "amount": "[0.09, 0.12, 0.15, 0.18] * dmg * (1 if enemy_distance <= 350 else max(0, (700 - enemy_distance) / (700 - 350)))", "no_proc": true}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "受到的伤害有 9/12/15/18% 被分散：幽鬼少受这部分伤害（写成回复等量生命），并以同样数量反弹给周围敌人",
+    "350 码内的敌人受到全额反弹，350 到 700 码之间按距离线性减少，700 码外没有；资料只说“随距离减弱”，线性是推断",
+    "反弹伤害的类型与幽鬼受到的伤害类型相同，资料没有说明，按游戏知识"
+   ]
+  },
+  "D": {
+   "name": "Reality", "kind": "active",
+   "cast": {"targeting": "location", "cast_time": 0, "cost": {"resource": "mana", "amount": "25"}, "cooldown": "1.5"},
+   "events": [
+    {"when": "cast", "if": "shadow_step_illusion or haunt_illusions", "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "nearest illusion", "duration": 0.2, "speed": 1500}
+    ]}
+   ],
+   "derived": {
+    "may_target_shadow_step": "中文：开关量 1，表示现世也能选如影随形的幻象，已写在条件里"
+   },
+   "assumptions": [
+    "幽鬼移到目标点附近的如影随形或鬼影重重幻象位置，并摧毁该幻象",
+    "资料没有说明，TRAVEL TIME 0.2 和 MIN SPEED 1500 理解为移动过程用 0.2 秒、速度至少 1500"
+   ]
+  },
+  "P": {
+   "name": "Desolate", "kind": "passive",
+   "inputs": {"isolated": "目标 350 范围内没有其他友方单位时为 1，否则为 0"},
+   "cast": {"radius": 350},
+   "events": [
+    {"when": "attack_hit", "if": "isolated", "do": [
+      {"type": "damage", "dtype": "true", "to": "target", "amount": "23.5"}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "幽鬼和她的幻象攻击身边 350 范围内没有其他友方单位的敌人时，额外造成 23.5 点纯粹伤害"
+   ]
+  },
+  "R": {
+   "name": "Haunt", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[125, 175, 225]"}, "cooldown": "[160, 150, 140]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "spawn", "entity": "haunt_illusions", "at": "all_enemy_champions"},
+      {"type": "state", "op": "set", "name": "haunt_illusions"}
+    ]},
+    {"when": "custom", "desc": "幻象攻击被纠缠的敌方英雄", "if": "haunt_illusions", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD * (1 - [65, 50, 35] / 100)"}
+    ]}
+   ],
+   "derived": {
+    "illusion_effectiveness": "中文：幻象继承物品效果的比例 40%，只影响幻象，不建模",
+    "illusion_damage_incoming": "中文：幻象受到 200% 伤害（额外 100%），只影响幻象存活，不建模",
+    "destroy_if_target_is_dead": "中文：开关量 1，目标死亡时对应幻象消失，不影响数值"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "给每个敌方英雄派出一个不受控制、无视地形的幻象，持续 6 秒；幻象伤害为幽鬼的 35/50/65%（伤害修正 -65/-50/-35%）",
+    "可以用 D 现世传送到其中一个幻象位置并摧毁它",
+    "幻象攻击频率按幽鬼的攻击速度，资料没有说明"
+   ]
+  }
+ }
+}

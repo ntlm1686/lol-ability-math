@@ -1,0 +1,121 @@
+{
+ "hero": "dragon_knight",
+ "state": {
+  "dragon_form": {"kind": "buff", "on": "self", "duration": 60, "desc": "古龙形态"},
+  "corroded": {"kind": "mark", "on": "target", "duration": 3, "desc": "古龙形态 1 级：腐蚀持续伤害"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Breathe Fire", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 1000, "length": 750, "width": 150, "end_width": 250, "speed": 1050, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[90, 95, 100, 105]"}, "cooldown": "[14, 13, 12, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[80, 160, 240, 320]"},
+      {"type": "buff", "stat": "AD_pct", "to": "enemies_hit", "amount": "[-0.20, -0.24, -0.28, -0.32]", "duration": "[8, 9, 10, 11]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "火焰锥形从 150 半径扩到 250 半径，飞行 750 距离、速度 1050；施法距离 1000（可对单位或地点施放）",
+    "命中时间只算 0.2 秒施法时间，没算飞行时间",
+    "攻击伤害降低 20/24/28/32%，写成 AD_pct 减益"
+   ]
+  },
+  "W": {
+   "name": "Dragon Tail", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 150, "radius": 50,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100]"}, "cooldown": "[16, 14, 12, 10]"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[60, 90, 120, 150]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[1.8, 2, 2.2, 2.4]"},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 90, 120, 150]", "radius": 50},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[1.8, 2, 2.2, 2.4]", "radius": 50}
+    ]},
+    {"when": "hit", "if": "dragon_form", "do": [
+      {"type": "special", "desc": "古龙形态下变成远程弹道，速度 1600，施法距离 150 再加古龙形态的 350", "speed": 1600}
+    ]}
+   ],
+   "derived": {
+    "dragon_cast_range": "中文：古龙形态下的施法距离 150（加上古龙形态的施法距离加成），与普通施法距离 150 相同"
+   },
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "眩晕并伤害目标以及目标身边 50 范围内的敌人",
+    "数据没有施法时间，写成 0",
+    "古龙形态下变成飞行速度 1600 的弹道，资料只给数值名 PROJECTILE SPEED / DRAGON CAST RANGE，用法按游戏知识"
+   ]
+  },
+  "E": {
+   "name": "Wyrm's Wrath", "kind": "passive", "max_rank": 4,
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 20, 30, 40]"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "aoe_radius", "to": "self", "amount": "[40, 60, 80, 100]"}
+    ]}
+   ],
+   "assumptions": [
+    "攻击敌方单位附带 10/20/30/40 魔法伤害",
+    "技能和物品的作用范围 +40/60/80/100，资料没说是固定值还是百分比，按固定值写成 aoe_radius"
+   ]
+  },
+  "D": {
+   "name": "Dragon Blood", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "hp_regen", "to": "self", "amount": "2 * (1 + 0.50 * (dragon_form > 0))"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "2 * (1 + 0.50 * (dragon_form > 0))"}
+    ]}
+   ],
+   "assumptions": [
+    "生命回复 +2、护甲 +2；古龙形态期间都提高 50%",
+    "数据只有一级，不写 max_rank"
+   ]
+  },
+  "R": {
+   "name": "Elder Dragon Form", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "100"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "dragon_form"},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "[25, 30, 35, 40]", "duration": 60},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "350", "duration": 60},
+      {"type": "buff", "stat": "cast_range", "to": "self", "amount": "350", "duration": 60},
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[0, 0, 0, 0.20]", "duration": 60},
+      {"type": "status", "kind": "flying", "to": "self", "amount": "[0, 0, 0, 1]", "duration": 60}
+    ]},
+    {"when": "attack_hit", "if": "dragon_form", "do": [
+      {"type": "state", "op": "set", "name": "corroded"}
+    ]},
+    {"when": "tick", "state": "corroded", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[25, 25, 25, 35]"}
+    ]},
+    {"when": "attack_hit", "if": "dragon_form and rank >= 2", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "AD * [0, 0.75, 0.75, 1.00]", "radius": "[0, 275, 275, 350]"}
+    ]},
+    {"when": "attack_hit", "if": "dragon_form and rank >= 3", "do": [
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0, 0, 0.30, 0.45]", "duration": "[0, 0, 3, 3]"},
+      {"type": "buff", "stat": "AS", "to": "enemies_in_area", "amount": "[0, 0, -50, -65]", "duration": "[0, 0, 3, 3]"}
+    ]}
+   ],
+   "derived": {
+    "model_scale": "中文：模型放大比例，只影响表现",
+    "health_bar_offset": "中文：血条显示高度，只影响表现"
+   },
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 60 秒：移动速度 +25/30/35/40（按固定值），攻击变远程，攻击距离和技能施法距离各 +350",
+    "1 级绿龙：攻击附带腐蚀，3 秒内每秒 25/25/25/35 魔法伤害，也能伤害建筑",
+    "2 级红龙：攻击对 275/275/350 范围造成 75/75/100% 溅射；资料没说溅射的伤害类型，按物理",
+    "3 级蓝龙：攻击附带冰霜，减速移动 30/45% 和攻击速度 50/65，持续 3 秒，穿透减益免疫",
+    "4 级：额外 20% 魔法抗性并获得飞行移动；数据有第 4 级，资料没说怎么获得第 4 级",
+    "溅射范围内的敌人都受到冰霜效果，资料没说冰霜是否只作用于主目标，这里写成范围内",
+    "各级效果可以叠加（The bonuses are cumulative）"
+   ]
+  }
+ }
+}

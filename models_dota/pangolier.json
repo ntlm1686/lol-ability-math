@@ -1,0 +1,348 @@
+{
+ "hero": "pangolier",
+ "state": {
+  "slashing": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "虚张声势冲刺后正在连续挥砍"
+  },
+  "rolling": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "滚滚向前：滚动中，时长随等级变化"
+  },
+  "lucky_shot": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "幸运一击：目标攻速和护甲降低，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Swashbuckle",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "vector",
+    "range": "[575, 650, 725, 800]",
+    "width": 155,
+    "end_width": 155,
+    "length": 850,
+    "cast_time": 0.15,
+    "cost": {
+     "resource": "mana",
+     "amount": "[85, 90, 95, 100]"
+    },
+    "cooldown": "[19, 16, 13, 10]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "t": 0.15,
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "distance": "[575, 650, 725, 800]",
+       "speed": 2000
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "slashing",
+       "duration": "4 * 0.1"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "slashing",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_hit",
+       "amount": "[25, 50, 75, 100]"
+      },
+      {
+       "type": "special",
+       "desc": "每次挥砍对范围内敌人进行一次攻击，触发攻击特效但物品效能降低",
+       "strikes": 4,
+       "procs_onhit_effects": 1,
+       "item_potency_pct": 60,
+       "damage_penalty": 25
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "1.0",
+       "duration": 0.6
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "物理伤害；穿透技能免疫",
+    "冲刺距离 575/650/725/800，速度 2000；冲刺结束后朝指定方向 850 长、155 宽的区域挥砍 4 次，每次间隔 0.1 秒",
+    "资料把 25/50/75/100 叫做“每次挥砍伤害”，这里写成每次挥砍的物理伤害；游戏里挥砍同时是一次攻击（PROCS ONHIT EFFECTS = 1），攻击本身的伤害和攻击特效写在 special 里",
+    "ITEM POTENCY = 60 理解为攻击特效按 60% 效能生效；DAMAGE PENALTY = 25 资料没有说明用途，只作为数字记在 special 里",
+    "减速 100% 持续 0.6 秒，每次挥砍刷新",
+    "挥砍伤害可以触发幸运一击"
+   ]
+  },
+  "W": {
+   "name": "Shield Crash",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "heroes_hit": "砸中的敌方英雄数"
+   },
+   "cast": {
+    "targeting": "self_area",
+    "radius": 500,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "[15, 12, 9, 6]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "distance": 225,
+       "duration": "0.75 if rolling else 0.4",
+       "height": "350 if rolling else 250"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "0.75 if rolling else 0.4",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_area",
+       "amount": "[60, 120, 180, 240]"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "0.75 if rolling else 0.4",
+     "if": "heroes_hit >= 1",
+     "do": [
+      {
+       "type": "shield",
+       "to": "self",
+       "amount": "[60, 120, 180, 240]",
+       "duration": 6
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "物理伤害；不穿透技能免疫；护盾可被驱散",
+    "跳起后落在前方 225 码处，对 500 半径内敌人造成伤害；跳跃时长 0.4 秒、高度 250，滚滚向前中为 0.75 秒、高度 350",
+    "只要砸中至少一个敌方英雄就获得 60/120/180/240 的全伤害护盾，持续 6 秒；资料没说护盾是否随英雄数叠加，这里按不叠加",
+    "滚滚向前中使用会保持前进方向，并能越过墙壁和悬崖（未建模）"
+   ]
+  },
+  "E": {
+   "name": "Lucky Shot",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "damage_dealt",
+     "chance": "0.17",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "lucky_shot",
+       "duration": "[3.5, 4, 4.5, 5]"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "target",
+       "amount": "[-35, -70, -105, -140]",
+       "duration": "[3.5, 4, 4.5, 5]"
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "target",
+       "amount": "[-2, -4, -6, -8]",
+       "duration": "[3.5, 4, 4.5, 5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "攻击或技能造成伤害时有 17% 几率触发，降低目标攻速 35/70/105/140、护甲 2/4/6/8，持续 3.5/4/4.5/5 秒"
+   ]
+  },
+  "R": {
+   "name": "Rolling Thunder",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "radius": 400,
+    "hit_radius": 150,
+    "cast_time": 1.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 125, 150]"
+    },
+    "cooldown": "[100, 90, 80]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 1.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "rolling",
+       "duration": "[10, 11, 12]"
+      },
+      {
+       "type": "status",
+       "kind": "debuff_immunity",
+       "to": "self",
+       "duration": "[10, 11, 12]"
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "self",
+       "amount": "0.80",
+       "duration": "[10, 11, 12]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "550",
+       "duration": "[10, 11, 12]"
+      },
+      {
+       "type": "buff",
+       "stat": "turn_rate",
+       "to": "self",
+       "amount": "120",
+       "duration": "[10, 11, 12]",
+       "boosted": 165
+      },
+      {
+       "type": "status",
+       "kind": "tree_walking",
+       "to": "self",
+       "duration": "[10, 11, 12]"
+      },
+      {
+       "type": "special",
+       "desc": "滚动开始后的加速阶段：移速逐渐升到滚动速度，转向能力下降",
+       "duration": 1
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "rolling",
+     "every": 0.05,
+     "do": [
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_hit",
+       "distance": 150,
+       "duration": 0.4
+      },
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_hit",
+       "amount": "0.80 * AD"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_hit",
+       "duration": 1.2,
+       "t": 0.4
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "撞到墙壁或悬崖",
+     "if": "rolling",
+     "do": [
+      {
+       "type": "lock",
+       "what": [
+        "move"
+       ],
+       "duration": 0.25
+      },
+      {
+       "type": "special",
+       "desc": "短暂停顿后反向继续滚动"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "物理伤害；不穿透技能免疫；不能被驱散",
+    "滚动中处于减益免疫状态（debuff_immunity，自定义状态名）并获得 80% 魔法抗性，资料还写了 DISPEL TYPE: Basic Dispel，理解为开始滚动时进行一次基础驱散（未单独建模）",
+    "滚动时以 550 速度移动，加速时间 1 秒，可穿过树木；转向速率 120，加速转向 165，资料没有说明这两个值的单位和用途区别",
+    "每 0.05 秒检测一次 150 半径内的敌人；撞到的敌人被击退 150 码、击退 0.4 秒，落地后眩晕 1.2 秒，受到 80% 攻击力的物理伤害；同一敌人短时间内不会被重复撞到（资料没写间隔）",
+    "撞到墙壁或悬崖时停顿 0.25 秒（JUMP RECOVER TIME），资料没写停顿时长，这里借用该数字，可能不准",
+    "1.2 秒施法时间是滚动开始前的准备时间",
+    "数据里有 400 的 RADIUS，资料没有说明用途，只记在 cast.radius；实际撞人用 150 的 hit_radius"
+   ]
+  },
+  "P": {
+   "name": "Fortune Favors the Bold",
+   "kind": "passive",
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "enemy_proc_chance_pct",
+       "to": "self",
+       "amount": "-0.50"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "1200 范围内敌人的物品和技能的随机效果对潘戈林生效的几率降低 50%",
+    "enemy_proc_chance_pct 是自定义属性名，表示敌方随机效果对自己生效几率的变化比例"
+   ]
+  }
+ }
+}

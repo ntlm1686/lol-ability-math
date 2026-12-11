@@ -1,0 +1,338 @@
+{
+ "hero": "centaur",
+ "state": {
+  "work_horse": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 6,
+   "desc": "驮马：挂上车，获得奔袭冲撞效果"
+  },
+  "hitched": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被带上车的友方英雄"
+  },
+  "stampede": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "奔袭冲撞进行中，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Hoof Stomp",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 325,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "[18, 16, 14, 12]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "self",
+       "duration": 0.5
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[70, 140, 210, 280]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "[1.6, 1.8, 2, 2.2]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "0.5 秒前摇期间半人马被缴械但可以移动，踩地时以当时位置为中心 325 半径"
+   ]
+  },
+  "W": {
+   "name": "Double Edge",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 175,
+    "radius": 220,
+    "cast_time": 0.25,
+    "cooldown": "3.5"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[120, 190, 260, 330] + [0.60, 0.85, 1.10, 1.35] * STR"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "self",
+       "amount": "min([120, 190, 260, 330] + [0.60, 0.85, 1.10, 1.35] * STR, cur_hp - 1)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "STRENGTH DAMAGE 60/85/110/135 理解为力量的百分比",
+    "半人马自己受到同样的伤害，但不会因此死亡（写成最多扣到剩 1 点生命）",
+    "伤害打到目标周围 220 范围内的敌人；没有魔法消耗"
+   ]
+  },
+  "E": {
+   "name": "Retaliate",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto",
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "attacked",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "attacker",
+       "amount": "[15, 25, 35, 45] + [0.14, 0.21, 0.28, 0.35] * STR"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；数据标记可驱散",
+    "STR RETURN DAMAGE 14/21/28/35 理解为力量的百分比",
+    "对防御塔只反弹一半伤害，未建模",
+    "数据里有 AURA RADIUS 1200，描述没有提到光环，原样写在 cast.radius，用途不明"
+   ]
+  },
+  "D": {
+   "name": "Work Horse",
+   "kind": "active",
+   "inputs": {
+    "dist": "被带上车的友方与半人马的距离"
+   },
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "35"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "work_horse"
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "200 - 150",
+       "duration": 6
+      },
+      {
+       "type": "status",
+       "kind": "phased",
+       "to": "self",
+       "duration": 6
+      },
+      {
+       "type": "buff",
+       "stat": "MS_to_max",
+       "to": "self",
+       "amount": "1",
+       "duration": 6
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "驮马期间半人马碰到敌人（每个敌人一次）",
+     "if": "work_horse",
+     "limit": "once_per_target",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[2, 2.25, 2.5] * STR"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "1.0",
+       "duration": 3
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "驮马期间对友方英雄施放 Hitch a Ride",
+     "if": "work_horse",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "hitched",
+       "duration": "6"
+      },
+      {
+       "type": "move",
+       "kind": "knockup",
+       "who": "ally",
+       "to": "self",
+       "duration": 0.5,
+       "height": 450
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "车上的友方离半人马太远",
+     "if": "hitched and dist > 600",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "hitched"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "持续 6 秒；期间获得当前等级奔袭冲撞的效果：穿过单位、以最大移速移动、踩到的敌人受伤并被减速，伤害系数按 R 的等级（列表按 R 的等级取值）",
+    "MELEE ATTACK RANGE 200 理解为驮马期间攻击距离变为 200（半人马原本 150）",
+    "Hitch a Ride 把友方英雄抛到车上（0.5 秒、高 450）；距离超过 600 时断开，这几项资料只给了数值，用途按键名理解",
+    "Hitch a Ride 的持续时间资料没有单独给，按驮马剩余时间（最多 6 秒）处理"
+   ]
+  },
+  "R": {
+   "name": "Stampede",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 200, 250]"
+    },
+    "cooldown": "[100, 95, 90]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "stampede",
+       "duration": "[3.5, 4, 4.5]"
+      },
+      {
+       "type": "status",
+       "kind": "phased",
+       "to": "allies_in_area",
+       "duration": "[3.5, 4, 4.5]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_to_max",
+       "to": "allies_in_area",
+       "amount": "1",
+       "duration": "[3.5, 4, 4.5]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "奔袭中的友方碰到敌人（每个敌人只踩一次），踩踏半径 105",
+     "radius": 105,
+     "if": "stampede",
+     "limit": "once_per_target",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[2, 2.25, 2.5] * STR"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "1.0",
+       "duration": 3
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明是否穿透技能免疫；不能被驱散",
+    "所有友方英雄都获得效果（全图），写成 allies_in_area",
+    "伤害 = 半人马力量 × 2/2.25/2.5",
+    "SLOW MOVEMENT SPEED 100 理解为 100% 减速，持续 3 秒；资料没写单位"
+   ]
+  },
+  "F": {
+   "name": "Horsepower",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "0.40 * STR"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "获得力量 40% 的移动速度（固定值）；不和鞋子的移速加成叠加，未建模"
+   ]
+  }
+ }
+}

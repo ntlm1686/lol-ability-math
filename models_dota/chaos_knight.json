@@ -1,0 +1,135 @@
+{
+ "hero": "chaos_knight",
+ "state": {
+  "rifted": {"kind": "mark", "on": "target", "duration": 6, "desc": "混沌裂隙：目标护甲降低"},
+  "phantasms": {"kind": "entity", "on": "self", "duration": 30, "desc": "混沌之军召唤的幻象"},
+  "armageddon_charge": {"kind": "flag", "on": "self", "duration": null, "desc": "本次混沌之军后还能发动一次冲锋"},
+  "armageddon_speed": {"kind": "accumulator", "on": "self", "duration": null, "desc": "持续移动积累的移动速度加成"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Chaos Bolt", "kind": "active", "max_rank": 4,
+   "inputs": {"roll": "随机数 0 到 1，决定伤害落在最小值和最大值之间的位置"},
+   "cast": {"targeting": "unit", "range": 600, "speed": 900, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "110"}, "cooldown": "[13, 12, 11, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[90, 120, 150, 180] + roll * ([155, 240, 325, 410] - [90, 120, 150, 180])"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": "[1.25, 1.5, 1.75, 2] + (1 - roll) * ([1.75, 2.25, 2.75, 3.25] - [1.25, 1.5, 1.75, 2])"}
+    ]}
+   ],
+   "derived": {
+    "fake_bolt_distance": "中文：幻象施放的假混乱之箭飞行距离，假箭没有效果，只影响表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "命中时间只算 0.4 秒施法时间，没算 900 速度的飞行时间",
+    "伤害和眩晕都在最小值和最大值之间随机；资料只说随机，按游戏知识写成伤害越高眩晕越短（同一个随机数反向使用）"
+   ]
+  },
+  "W": {
+   "name": "Reality Rift", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": "[600, 650, 700, 750]", "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "[15, 12, 9, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.25, "do": [
+      {"type": "move", "kind": "pull", "who": "target", "to": "self", "distance": "[300, 350, 400, 450]"},
+      {"type": "move", "kind": "blink", "who": "self", "to": "target"},
+      {"type": "state", "op": "set", "name": "rifted"},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "[-4, -5, -6, -7]", "duration": 6}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "混沌骑士、他的幻象和目标都被传送到两者连线上的一点；目标被拉近 300/350/400/450，混沌骑士传送到目标身边",
+    "幻象一起传送，未单独建模"
+   ]
+  },
+  "E": {
+   "name": "Chaos Strike", "kind": "passive", "max_rank": 4,
+   "inputs": {"crit_roll": "随机数 0 到 1，决定暴击倍率落在最小值和最大值之间的位置"},
+   "events": [
+    {"when": "attack_hit", "chance": "0.3333", "do": [
+      {"type": "buff", "stat": "crit", "to": "self", "amount": "1.20 + crit_roll * ([1.50, 1.90, 2.30, 2.70] - 1.20)", "desc": "这次攻击暴击"},
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "[0.30, 0.40, 0.50, 0.60]", "desc": "暴击这次的吸血"}
+    ]}
+   ],
+   "derived": {
+    "creep_multiplier": "中文：对小兵的暴击倍率乘数为 1，即与英雄相同，不另外建模"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "每次攻击 33.33% 概率暴击，倍率在 120% 到 150/190/230/270% 之间随机，暴击时附带 30/40/50/60% 吸血",
+    "幻象的攻击同样有此效果，未单独建模"
+   ]
+  },
+  "D": {
+   "name": "Ahead, Armageddon", "kind": "active", "max_rank": 1,
+   "inputs": {"moving": "混沌骑士正在移动且没有攻击时为 1，停下时为 0", "charge_time": "冲锋前蓄力时间（0 到 1 秒）"},
+   "cast": {"targeting": "location", "cast_time": 0.4, "turn_rate": 120, "radius": 150,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "30"},
+   "events": [
+    {"when": "tick", "state": "armageddon_speed", "every": 0.1, "if": "moving", "do": [
+      {"type": "state", "op": "accumulate", "name": "armageddon_speed", "amount": "min(5 * 0.1, 20 - armageddon_speed)"}
+    ]},
+    {"when": "tick", "state": "armageddon_speed", "every": 0.1, "if": "not moving", "do": [
+      {"type": "state", "op": "accumulate", "name": "armageddon_speed", "amount": "-min(5 * 4 * 0.1, armageddon_speed)"}
+    ]},
+    {"when": "attack_hit", "do": [{"type": "state", "op": "clear", "name": "armageddon_speed"}]},
+    {"when": "always", "do": [{"type": "buff", "stat": "MS", "to": "self", "amount": "min(armageddon_speed, 20)"}]},
+    {"when": "cast", "if": "phantasms and armageddon_charge", "do": [
+      {"type": "lock", "what": ["attack", "cast"], "duration": "min(charge_time, 1)"},
+      {"type": "state", "op": "clear", "name": "armageddon_charge"}
+    ]},
+    {"when": "hit", "t": "0.4 + min(charge_time, 1)", "if": "phantasms", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "duration": 0.5, "desc": "加速段：0.5 秒内从移动速度加速到 2 倍"},
+      {"type": "move", "kind": "dash", "who": "self", "speed": "2 * MS", "turn_rate": 25, "jump_distance": 500, "desc": "全速段"},
+      {"type": "move", "kind": "dash", "who": "self", "duration": 0.5, "desc": "松开后 0.5 秒内减速停下"},
+      {"type": "move", "kind": "dash", "who": "illusions_within_1300", "speed": "2 * MS", "radius": 1300},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "AD * 1", "desc": "冲锋路过的单位各挨一次攻击"}
+    ]}
+   ],
+   "derived": {
+    "formation_spacing": "中文：冲锋时幻象队形的间距，只影响表现",
+    "formation_jitter": "中文：幻象队形的随机偏移，只影响表现",
+    "formation_width": "中文：幻象队形宽度，只影响表现",
+    "run_animation_rate": "中文：奔跑动画播放速度，只影响表现",
+    "jump_height": "中文：越过地形时的跳跃高度，只影响表现",
+    "think_interval": "中文：移动速度加成每 0.1 秒更新一次，写在 tick 的 every 里"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "数据只有一级，max_rank 写 1",
+    "被动：持续移动且不攻击时每秒 +5 移动速度，最多 +20；停下时以 4 倍速度流失，攻击时全部失去。资料没说是固定值还是百分比，按固定值",
+    "主动：至少有一个混沌之军幻象存活时才能施放；每次混沌之军只能用一次（由 R 刷新）",
+    "蓄力最长 1 秒（MAX WINDUP TIME），蓄力时转身速度 120；冲锋速度为移动速度 × 2，加速和减速各 0.5 秒，冲锋转身速度 25",
+    "1300 范围内的幻象一起冲锋；混沌骑士和幻象攻击冲锋经过的 150 半径内单位",
+    "可以越过地形，跳跃距离 500",
+    "冲锋时间（距离）资料没有给出，未建模"
+   ]
+  },
+  "R": {
+   "name": "Phantasm", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[100, 200, 300]"}, "cooldown": "[85, 80, 75]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "status", "kind": "basic_dispel", "to": "self"},
+      {"type": "status", "kind": "invulnerable", "to": "self", "duration": 0.5}
+    ]},
+    {"when": "hit", "t": "0.4 + 0.5", "do": [
+      {"type": "spawn", "entity": "phantasms", "at": "self", "count": 3, "duration": 30,
+       "outgoing_damage": "1 + [-40, -20, 0] / 100", "incoming_damage": "1 + 250 / 100", "item_potency": 100, "vision_radius": 400},
+      {"type": "state", "op": "set", "name": "phantasms", "amount": "30"},
+      {"type": "state", "op": "set", "name": "armageddon_charge"}
+    ]}
+   ],
+   "assumptions": [
+    "驱散类型为基础驱散；施放时驱散自己",
+    "施法后混沌骑士无敌 0.5 秒再出现幻象，时间顺序按游戏知识",
+    "3 个幻象，持续 30 秒；造成 60/80/100% 伤害，受到 350% 伤害；物品效果 100%，视野 400",
+    "描述写的 60% 伤害是 1 级的数值"
+   ]
+  }
+ }
+}

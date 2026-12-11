@@ -1,0 +1,116 @@
+{
+ "hero": "ogre_magi",
+ "state": {
+  "multicast": {"kind": "stack", "on": "self", "max": 4, "duration": null, "desc": "这次施法的多重施法次数（2/3/4），没触发时为 0"},
+  "ignited": {"kind": "mark", "on": "target", "duration": 7, "desc": "引燃：持续灼烧并减速"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Fireblast", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 525, "cast_time": 0.45,
+            "cost": {"resource": "mana", "amount": "[85, 95, 105, 115]"}, "cooldown": "[14, 12, 10, 8]"},
+   "events": [
+    {"when": "hit", "t": 0.45, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 150, 200, 250]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1.2}
+    ]},
+    {"when": "custom", "desc": "多重施法触发：每隔 0.6 秒对同一目标再施放一次，共 multicast - 1 次", "every": 0.6, "if": "multicast >= 2", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 150, 200, 250]"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 1.2}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "多重施法的次数由 R 决定；额外几次火焰爆轰间隔 0.6 秒，都打同一个目标，眩晕会刷新"
+   ]
+  },
+  "W": {
+   "name": "Ignite", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": "[700, 800, 900, 1000]", "speed": 1000, "cast_time": 0.35,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110]"}, "cooldown": "17"},
+   "events": [
+    {"when": "hit", "t": 0.35, "do": [
+      {"type": "state", "op": "set", "name": "ignited"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.25", "duration": 7},
+      {"type": "special", "desc": "同时引燃附近另一个随机敌方单位，效果相同"}
+    ]},
+    {"when": "tick", "state": "ignited", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[10, 25, 40, 55]"}
+    ]},
+    {"when": "custom", "desc": "多重施法触发：每隔 0.6 秒对 1400 范围内另一个随机敌人再施放一次", "every": 0.6, "radius": 1400, "if": "multicast >= 2", "do": [
+      {"type": "cc", "kind": "slow", "to": "other_random_enemy", "strength": "0.25", "duration": 7},
+      {"type": "damage", "dtype": "magic", "to": "other_random_enemy", "amount": "[10, 25, 40, 55] * 7"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "命中时间只算 0.35 秒施法时间，没算 1000 速度的弹道飞行时间",
+    "每秒灼烧伤害持续 7 秒，减速 25% 同样 7 秒",
+    "资料说同时引燃另一个随机单位，但没给范围，写成 special；多重施法时额外的引燃目标在 1400 范围内随机选择，伤害写成 7 秒总量",
+    "再次引燃同一目标是刷新还是叠加，资料没有说明"
+   ]
+  },
+  "E": {
+   "name": "Bloodlust", "kind": "active", "max_rank": 4,
+   "inputs": {"on_self": "施放给食人魔魔法师自己时为 1"},
+   "cast": {"targeting": "unit", "range": 650, "cast_time": 0.45,
+            "cost": {"resource": "mana", "amount": "[40, 50, 60, 70]"}, "cooldown": "[20, 18, 16, 14]"},
+   "events": [
+    {"when": "hit", "t": 0.45, "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "[0.06, 0.08, 0.10, 0.12]", "duration": 30},
+      {"type": "buff", "stat": "AS", "to": "ally", "amount": "[35, 50, 65, 80]", "duration": 30}
+    ]},
+    {"when": "hit", "t": 0.45, "if": "on_self", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[40, 60, 80, 100] - [35, 50, 65, 80]", "duration": 30}
+    ]},
+    {"when": "custom", "desc": "多重施法触发：每隔 0.6 秒给 700 范围内另一个友方单位施放", "every": 0.6, "radius": 700, "if": "multicast >= 2", "do": [
+      {"type": "buff", "stat": "MS_pct", "to": "other_ally", "amount": "[0.06, 0.08, 0.10, 0.12]", "duration": 30},
+      {"type": "buff", "stat": "AS", "to": "other_ally", "amount": "[35, 50, 65, 80]", "duration": 30}
+    ]}
+   ],
+   "derived": {
+    "modelscale": "中文：受嗜血术影响的单位模型放大 25%，只影响外观，不建模"
+   },
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "移动速度加成 6/8/10/12 理解为百分比",
+    "施放给自己时攻速加成为 SELF BONUS ATTACK SPEED（40/60/80/100）而不是普通值，资料没说是替换还是叠加，按替换处理（写成补上差额）",
+    "可以对防御塔施放；可自动施法"
+   ]
+  },
+  "P": {
+   "name": "Dumb Luck", "kind": "passive",
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "max_mana", "to": "self", "amount": "6 * STR"},
+      {"type": "buff", "stat": "mana_regen", "to": "self", "amount": "0.02 * STR"}
+    ]},
+    {"when": "always", "if": "level >= 1", "do": [{"type": "buff", "stat": "ability_points", "to": "self", "amount": "1"}]},
+    {"when": "always", "if": "level >= 2", "do": [{"type": "buff", "stat": "ability_points", "to": "self", "amount": "1"}]}
+   ],
+   "assumptions": [
+    "资料没有说明，每点力量给 6 点最大魔法和 0.02 点魔法回复（食人魔魔法师智力为 0，魔法来自力量），按数据键名理解",
+    "资料没有说明，1 级和 2 级各多给 1 个技能点，按数据键名 LEVEL ONE/TWO ABILITY POINTS 理解",
+    "资料没有说明能否驱散"
+   ]
+  },
+  "R": {
+   "name": "Multicast", "kind": "passive", "max_rank": 3,
+   "cast": {"targeting": "auto", "radius": 600},
+   "events": [
+    {"when": "ability_cast", "chance": "0.75 + 0.01 * STR / 16", "do": [{"type": "state", "op": "set", "name": "multicast", "amount": "2"}]},
+    {"when": "ability_cast", "if": "multicast >= 2", "chance": "[0, 0.30, 0.30]", "do": [{"type": "state", "op": "set", "name": "multicast", "amount": "3"}]},
+    {"when": "ability_cast", "if": "multicast >= 3", "chance": "[0, 0, 0.15]", "do": [{"type": "state", "op": "set", "name": "multicast", "amount": "4"}]}
+   ],
+   "derived": {
+    "ability_draft_multicast_delay": "中文：技能征召模式下多重施法的间隔 0.6 秒，普通模式的间隔已写在 Q/W/E 里，不重复建模"
+   },
+   "assumptions": [
+    "施放技能或物品时按几率触发多重施法：2 倍 75%，3 倍 0/30/30%，4 倍 0/0/15%；每 16 点力量加 1% 几率",
+    "资料没说 3 倍、4 倍是独立几率还是在触发 2 倍之后再判定，这里按逐级判定；也没说力量加成加到哪一档，这里只加在 2 倍几率上",
+    "MULTICAST RADIUS 600 理解为物品等多重施法寻找额外目标的范围，资料没有说明",
+    "多重施法的具体效果写在 Q/W/E 各自的事件里"
+   ]
+  }
+ }
+}

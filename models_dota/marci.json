@@ -1,0 +1,179 @@
+{
+ "hero": "marci",
+ "state": {
+  "disposed": {"kind": "mark", "on": "target", "duration": 0.5, "desc": "被投掷到马西身后、正在空中的单位"},
+  "bodyguard": {"kind": "mark", "on": "target", "duration": 7, "desc": "保镖：马西和被施法的友方共享屏障"},
+  "unleash": {"kind": "buff", "on": "self", "duration": 16, "desc": "怒火释放持续中"},
+  "fury_charges": {"kind": "stack", "on": "self", "max": 5, "duration": null, "desc": "本轮怒火连击剩余的攻击次数"},
+  "fury_window": {"kind": "timer", "on": "self", "duration": 1, "desc": "怒火连击中两次攻击之间允许的最长间隔"},
+  "fury_recovery": {"kind": "timer", "on": "self", "duration": 1.5, "desc": "两轮怒火连击之间不能攻击的恢复期"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Dispose", "kind": "active", "max_rank": 4,
+   "inputs": {"is_enemy": "目标是敌方单位时为 1，友方为 0"},
+   "cast": {"targeting": "unit", "range": 175, "radius": 300, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "80"}, "cooldown": "[16, 14, 12, 10]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "disposed", "amount": 0.5},
+      {"type": "move", "kind": "knockback", "who": "target", "to": "behind_self", "distance": 250, "duration": 0.5, "height": 150}
+    ]},
+    {"when": "after", "t": 0.7, "if": "is_enemy", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[60, 150, 240, 330]", "radius": 300},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.20, 0.30, 0.40, 0.50]", "duration": 3}
+    ]}
+   ],
+   "derived": {
+    "pull_offset": "中文：抓起目标时把目标拉到马西身前的偏移量，只影响投掷动画的起点，不建模",
+    "pull_angle": "中文：抓取/投掷的角度范围（马西身后的落点方向），只影响落点几何，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "目标被扔到马西身后 250 距离，在空中 0.5 秒、最高 150；落地时（施法 0.2 秒 + 空中 0.5 秒）对目标和落点 300 半径内敌人造成伤害和 3 秒减速",
+    "投掷友方时只移动、不造成伤害和减速；落点范围内的敌人仍会受到伤害（这里写成仅目标为敌方时结算，友方情况下落点伤害未单独建模）"
+   ]
+  },
+  "W": {
+   "name": "Rebound", "kind": "active", "max_rank": 4,
+   "inputs": {"jump_distance": "从友方处弹出的距离（不超过最大弹跳距离）", "alt_cast": "开启自动施法（带友方一起跳）时为 1", "ally_distance": "马西冲向友方途中与友方的距离"},
+   "cast": {"targeting": "unit", "range": "[450, 550, 650, 750]", "radius": 300, "speed": 1700, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "[70, 80, 90, 100]"}, "cooldown": "[24, 20, 16, 12]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "ally", "speed": 1700}
+    ]},
+    {"when": "custom", "desc": "马西到达友方身边，弹向选定的落点", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "chosen_point", "distance": "min(jump_distance, [450, 550, 650, 750])",
+       "duration": "0.1 + (0.2 - 0.1) * min(jump_distance, [450, 550, 650, 750]) / [450, 550, 650, 750]"}
+    ]},
+    {"when": "custom", "desc": "马西落地", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[75, 150, 225, 300]", "radius": 300},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[0.8, 1.1, 1.4, 1.7]"}
+    ]},
+    {"when": "custom", "desc": "自动施法模式下马西落地，带着的友方一起到达", "if": "alt_cast", "do": [
+      {"type": "move", "kind": "dash", "who": "ally", "to": "chosen_point"},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "0.25", "duration": 4}
+    ]},
+    {"when": "custom", "desc": "冲向友方途中友方离得太远", "if": "ally_distance > 700", "do": [
+      {"type": "special", "desc": "弹跳中止，马西停在原地"}
+    ]}
+   ],
+   "derived": {
+    "min_height_above_lowest": "中文：弹跳弧线的最低高度，只影响表现",
+    "min_height_above_highest": "中文：弹跳弧线高出最高点的高度，只影响表现",
+    "min_acceleration": "中文：弹跳弧线的加速度，只影响飞行曲线表现",
+    "max_acceleration": "中文：弹跳弧线的加速度，只影响飞行曲线表现",
+    "vector_preview_radius": "中文：选择方向时预览圈的半径，只是界面显示",
+    "impact_position_offset": "中文：落地特效相对落点的偏移，只影响表现",
+    "ally_arc_offset": "中文：带友方一起跳时友方弧线的偏移，只影响表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫；眩晕只有强驱散才能驱散",
+    "马西以 1700 速度冲向友方，再弹向选定方向；弹跳飞行时间在 0.1～0.2 秒之间，按弹跳距离线性插值（资料没有给出公式）",
+    "落地对 300 半径内敌人造成伤害并眩晕",
+    "自动施法时友方随马西一起到达落点，获得 25% 移动速度 4 秒",
+    "target_abort_distance = 700 理解为：冲向友方途中与友方距离超过 700 时中止，资料描述没有提到"
+   ]
+  },
+  "E": {
+   "name": "Bodyguard", "kind": "active", "max_rank": 4,
+   "inputs": {"target_is_hero": "马西攻击的目标是英雄时为 1"},
+   "cast": {"targeting": "unit", "range": 600, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "60"}, "cooldown": "[21, 20, 19, 18]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "[0.12, 0.18, 0.24, 0.30]"},
+      {"type": "buff", "stat": "lifesteal_vs_creeps", "to": "self", "amount": "[0.12, 0.18, 0.24, 0.30] * (1 - 0.40)"},
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[12, 18, 24, 30]"}
+    ]},
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "bodyguard", "amount": 7},
+      {"type": "buff", "stat": "lifesteal", "to": "ally", "amount": "0.75 * [0.12, 0.18, 0.24, 0.30]", "duration": 7},
+      {"type": "buff", "stat": "AD", "to": "ally", "amount": "0.75 * [12, 18, 24, 30]", "duration": 7},
+      {"type": "shield", "to": "self_and_ally_shared", "amount": "[120, 180, 240, 300]", "duration": 7}
+    ]},
+    {"when": "damage_dealt", "if": "bodyguard and target_is_hero and dmg_type == 'physical'", "do": [
+      {"type": "shield", "to": "self_and_ally_shared", "amount": "0.30 * dmg"}
+    ]},
+    {"when": "custom", "desc": "保镖期间友方受到攻击，攻击者在马西攻击距离 + 125 之内", "if": "bodyguard", "cooldown": 0.45, "do": [
+      {"type": "special", "desc": "马西对攻击者发动一次攻击，两次之间至少间隔 0.45 秒", "range_buffer": 125}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "被动：马西获得吸血和基础攻击力；对小兵吸血降低 40%",
+    "对友方施放：友方获得马西被动吸血和攻击力的 75%（max_partner_penalty = 75 理解为同一个比例），持续 7 秒；马西和友方共享 120/180/240/300 的全伤害屏障",
+    "马西攻击英雄造成的伤害的 30% 回复屏障；条件写成物理伤害（攻击），资料只说“攻击英雄”",
+    "保镖期间友方被攻击时马西反击攻击者：bodyguard_attack_range_buffer 125 和 counter_cooldown 0.45 描述没有提到，按游戏知识理解",
+    "屏障到期时间没有单独说明，这里和效果一样 7 秒"
+   ]
+  },
+  "D": {
+   "name": "Special Delivery", "kind": "active",
+   "inputs": {"courier_level": "信使原本的等级"},
+   "cast": {"targeting": "self", "cast_time": 1, "cost": {"resource": "none", "amount": "0"}, "cooldown": "200"},
+   "events": [
+    {"when": "hit", "t": 1, "do": [
+      {"type": "move", "kind": "blink", "who": "own_courier", "to": "self"},
+      {"type": "special", "desc": "信使若从泉水出发会带上储藏处的物品，传送后交给马西再返回泉水"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "courier_level", "to": "allied_couriers", "amount": "min(courier_level + 3, 30)"},
+      {"type": "buff", "stat": "courier_hp_pips", "to": "allied_couriers", "amount": "4"}
+    ]}
+   ],
+   "assumptions": [
+    "立即把自己的信使召唤到身边，施法时间 1 秒",
+    "被动：所有友方信使 +3 级，最高 30 级",
+    "描述说信使多 1 格生命，数据是 bonus_hp = 4；这里把 4 当作信使的生命格数写入，两者关系资料没有说明"
+   ]
+  },
+  "R": {
+   "name": "Unleash", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "radius": 800, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "[100, 125, 150]"}, "cooldown": "[80, 70, 60]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "unleash", "amount": 16},
+      {"type": "state", "op": "set", "name": "fury_charges", "amount": "5"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.15", "duration": 16}
+    ]},
+    {"when": "always", "if": "unleash and fury_charges > 0", "do": [
+      {"type": "buff", "stat": "AS", "to": "self", "amount": "[700, 925, 1150]"}
+    ]},
+    {"when": "attack_hit", "if": "unleash and fury_charges > 0", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.30", "duration": 2},
+      {"type": "buff", "stat": "base_AS_pct", "to": "target", "amount": "-[0.60, 0.80, 1.00]", "duration": 2},
+      {"type": "state", "op": "add", "name": "fury_charges", "amount": "-1"},
+      {"type": "state", "op": "set", "name": "fury_window", "amount": 1}
+    ]},
+    {"when": "attack_hit", "if": "unleash and fury_charges == 1", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 100, 150]", "radius": 800},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.30", "duration": 2},
+      {"type": "buff", "stat": "base_AS_pct", "to": "enemies_in_area", "amount": "-[0.60, 0.80, 1.00]", "duration": 2},
+      {"type": "state", "op": "clear", "name": "fury_window"},
+      {"type": "state", "op": "set", "name": "fury_recovery", "amount": 1.5},
+      {"type": "lock", "what": ["attack"], "duration": 1.5},
+      {"type": "buff", "stat": "fixed_attack_rate", "to": "self", "amount": "2", "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "fury_window", "if": "unleash", "do": [
+      {"type": "state", "op": "set", "name": "fury_recovery", "amount": 1.5},
+      {"type": "lock", "what": ["attack"], "duration": 1.5}
+    ]},
+    {"when": "expire", "state": "fury_recovery", "if": "unleash", "do": [
+      {"type": "state", "op": "set", "name": "fury_charges", "amount": "5"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散；资料没有给出是否穿透技能免疫",
+    "持续 16 秒；每轮怒火 5 次攻击，攻击速度 +700/925/1150",
+    "资料说连击会让目标减移速和攻速 2 秒，数值只有脉冲的 30% 移速、60/80/100% 基础攻速；这里每次连击和最后一击的脉冲都用这组数值",
+    "每轮最后一击在目标周围 800 半径造成脉冲伤害；之后 1.5 秒不能攻击，再获得新一轮怒火",
+    "max_time_window_per_hit = 1 理解为：连击中超过 1 秒没有攻击，本轮怒火结束并进入恢复期，描述没有提到",
+    "recovery_fixed_attack_rate = 2 描述没有提到，这里写成恢复期的固定攻击间隔 2，具体用途资料没有说明",
+    "施放时移动速度 +15%，资料没说持续多久，这里按整个技能 16 秒"
+   ]
+  }
+ }
+}

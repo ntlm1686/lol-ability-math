@@ -1,0 +1,398 @@
+{
+ "hero": "arc_warden",
+ "state": {
+  "flux": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 6,
+   "desc": "电涌：持续伤害并减速"
+  },
+  "magnetic_field": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "磁场区域，时长随技能等级变化"
+  },
+  "spark_wraith": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 16,
+   "desc": "闪光幽魂，存在 16 秒"
+  },
+  "wraith_armed": {
+   "kind": "flag",
+   "on": "self",
+   "duration": null,
+   "desc": "闪光幽魂已成形、开始搜索敌人"
+  },
+  "rune_stacks": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": null,
+   "desc": "激活能量神符累积的永久层数"
+  },
+  "tempest_double": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "风暴双雄：天穹守望者的分身"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Flux",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "lone": "目标 225 范围内没有其他敌方单位时为 1，否则为 0"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[625, 700, 775, 850]",
+    "radius": 225,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "16"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "flux"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.20, 0.25, 0.30, 0.35]",
+       "duration": 6
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "flux",
+     "every": 0.5,
+     "if": "lone",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[15, 30, 45, 60] * 0.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "每秒伤害写成每 0.5 秒（THINK INTERVAL）结算一次；每次检查时目标 225 范围内有其他敌方单位（对目标而言的友军）就不造成伤害，用输入 lone 表示",
+    "减速持续整个 6 秒，不受附近有无单位影响"
+   ]
+  },
+  "W": {
+   "name": "Magnetic Field",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 900,
+    "radius": 300,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[60, 70, 80, 90]"
+    },
+    "cooldown": "[20, 19, 18, 17]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "magnetic_field",
+       "at": "target_location"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "magnetic_field",
+       "amount": "[4, 5, 6, 7]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "magnetic_field",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "allies_in_area",
+       "amount": "[30, 60, 90, 120]",
+       "duration": 0.1
+      },
+      {
+       "type": "status",
+       "kind": "evasion",
+       "to": "allies_in_area",
+       "amount": "1.00",
+       "duration": 0.1
+      },
+      {
+       "type": "special",
+       "desc": "把附近的神符吸向磁场，进入磁场的神符自动激活",
+       "radius": "[800, 1200, 1600, 2000]",
+       "pull_strength": 100,
+       "max_speed": "100 * 4",
+       "falloff": 3,
+       "activate_buffer": 30
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "磁场内友方单位获得攻击速度，并闪避所有来自磁场外的攻击（100%），磁场内发起的攻击不受影响；evasion 是自造的状态名",
+    "离开磁场后加成立即消失，写成每 0.1 秒刷新 0.1 秒",
+    "资料没有说明，吸神符的力度 100、最大速度为力度的 4 倍、衰减系数 3、激活范围在 300 半径外多 30 码，均按数值标题理解，只放在 special 里"
+   ]
+  },
+  "E": {
+   "name": "Spark Wraith",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "enemy_near": "幽魂 375 范围内是否有敌人（1 是，0 否）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 2000,
+    "radius": 375,
+    "speed": 550,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "80"
+    },
+    "cooldown": "4"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "spark_wraith",
+       "at": "target_location"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "spark_wraith"
+      }
+     ]
+    },
+    {
+     "when": "after",
+     "t": "0.3 + 1.5",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "wraith_armed",
+       "duration": "16 - 1.5"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "wraith_armed",
+     "every": 0.2,
+     "if": "enemy_near",
+     "limit": "once_per_cast",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "first_hit",
+       "amount": "[100, 170, 240, 310]",
+       "max_targets": 1
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "first_hit",
+       "strength": "1.00",
+       "duration": "[0.7, 0.8, 0.9, 1]"
+      },
+      {
+       "type": "vision",
+       "duration": 3.34,
+       "radius": 300
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "wraith_armed"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "spark_wraith"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "幽魂放下后 1.5 秒成形，之后每 0.2 秒搜索 375 范围内的敌人，找到第一个就以 550 速度飞过去融合；飞行时间未计入",
+    "减速 100%，持续 0.7/0.8/0.9/1 秒（数据键名叫 ministun_duration，但标题是 SLOW DURATION，按减速处理）",
+    "资料没有说明，300 半径视野持续 3.34 秒，按数值标题写在融合时；实际可能是幽魂本身的视野",
+    "16 秒内没找到目标则消失"
+   ]
+  },
+  "P": {
+   "name": "Runic Infusion",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "custom",
+     "desc": "天穹守望者或风暴双雄激活一个能量神符",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "rune_stacks",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "STR",
+       "to": "self",
+       "amount": "1.5 * rune_stacks"
+      },
+      {
+       "type": "buff",
+       "stat": "AGI",
+       "to": "self",
+       "amount": "1.5 * rune_stacks"
+      },
+      {
+       "type": "buff",
+       "stat": "INT",
+       "to": "self",
+       "amount": "1.5 * rune_stacks"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "water_bounty_rune_duration_pct": "中文：67，看名字与水神符、赏金神符的持续时间百分比有关，描述没有提到，看不出作用于谁，不建模"
+   },
+   "assumptions": [
+    "每激活一个能量神符永久加 1 层（BONUS STACKS PER RUNE PICKUP），每层全属性 +1.5",
+    "属性的连带效果由英雄属性系统给出，未单独建模"
+   ]
+  },
+  "R": {
+   "name": "Tempest Double",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "elapsed_frac": "分身已存在时间占总时长的比例（0 到 1）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "cast_time": 0.15,
+    "cooldown": "[60, 55, 50]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.15,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "tempest_double",
+       "at": "target_location"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "tempest_double",
+       "amount": "[18, 21, 24]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "tempest_double",
+     "every": 1,
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "tempest_double",
+       "amount": "-0.35 * elapsed_frac",
+       "duration": 1
+      },
+      {
+       "type": "cc",
+       "kind": "blind",
+       "to": "tempest_double",
+       "strength": "0.35 * elapsed_frac",
+       "duration": 1
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "风暴双雄被敌方击杀",
+     "do": [
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "gold",
+       "to": "killer",
+       "amount": "100"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "xp",
+       "to": "killer",
+       "amount": "100"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "has_debuff": "中文：值为 1 的开关，表示分身有随时间加深的减益；减益本身已在事件里建模"
+   },
+   "assumptions": [
+    "在 700 范围内的目标点创造分身，持续 18/21/24 秒；没有魔法消耗",
+    "分身可以使用天穹守望者当前的物品和技能（大部分消耗品和死亡掉落物品除外），技能和物品冷却独立；未展开建模",
+    "分身随时间变慢、命中率下降，最多 35% 减速、35% 落空；资料没说增长曲线，这里按时间线性增长，用输入 elapsed_frac 表示",
+    "分身被击杀时击杀方获得 100 金钱和 100 经验（BOUNTY / BOUNTY XP）"
+   ]
+  }
+ }
+}

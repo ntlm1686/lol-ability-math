@@ -1,0 +1,99 @@
+{
+ "hero": "queenofpain",
+ "state": {
+  "shadow_strike": {"kind": "mark", "on": "target", "duration": 13, "desc": "暗影突袭的毒：持续掉血并减速"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Shadow Strike", "kind": "active", "max_rank": 4,
+   "inputs": {"dist": "痛苦女王到目标的距离"},
+   "cast": {"targeting": "unit", "range": "[450, 500, 550, 600]", "speed": 900, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[100, 105, 110, 115]"}, "cooldown": "[11, 9, 7, 5]"},
+   "events": [
+    {"when": "hit", "t": "0.3 + dist / 900", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[50, 80, 110, 140]"},
+      {"type": "state", "op": "set", "name": "shadow_strike"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.25, 0.35, 0.45, 0.55]", "duration": 13}
+    ]},
+    {"when": "tick", "state": "shadow_strike", "every": 3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[25, 50, 75, 100]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "命中造成初始伤害，之后 13 秒内每 3 秒一跳伤害（共 4 跳），整个持续时间都减速",
+    "命中时间算了飞行时间（速度 900）"
+   ]
+  },
+  "W": {
+   "name": "Blink", "kind": "active", "max_rank": 4,
+   "inputs": {"blink_dist": "想闪烁的距离"},
+   "cast": {"targeting": "location", "range": "[1075, 1150, 1225, 1300]", "cast_time": 0.33,
+            "cost": {"resource": "mana", "amount": "65"}, "cooldown": "[12, 10, 8, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.33, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "distance": "min(max(blink_dist, 200), [1075, 1150, 1225, 1300])"}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有给出是否穿透技能免疫和能否驱散",
+    "最短闪烁 200，最远 1075/1150/1225/1300"
+   ]
+  },
+  "E": {
+   "name": "Scream Of Pain", "kind": "active", "max_rank": 4,
+   "inputs": {"heroes_hit": "被尖叫打中的敌方英雄数量"},
+   "cast": {"targeting": "self_area", "radius": 600, "speed": 900, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "120"}, "cooldown": "[7.5, 7, 6.5, 6]"},
+   "events": [
+    {"when": "hit", "t": "600 / 900", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[90, 175, 260, 345]"},
+      {"type": "damage", "dtype": "magic", "to": "self", "amount": "0.25 * [90, 175, 260, 345] * heroes_hit"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "尖叫以弹道形式向外扩散，速度 900；命中时间按最远 600 估算",
+    "对英雄造成伤害的 25% 反弹给痛苦女王自己；这里按伤害面板值估算，资料没有说明反弹的伤害类型和是否按抗性后的实际伤害计算",
+    "对非英雄单位的伤害不反弹"
+   ]
+  },
+  "D": {
+   "name": "Succubus", "kind": "passive",
+   "inputs": {"enemy_dist": "离痛苦女王最近的敌人距离", "spell_dmg": "这次伤害来自技能（魔法或纯粹伤害）时为 1"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "spell_lifesteal", "to": "self",
+       "amount": "0.03 + (0.17 - 0.03) * min(1, max(0, (800 - enemy_dist) / (800 - 150)))"}
+    ]},
+    {"when": "damage_dealt", "if": "spell_dmg", "do": [
+      {"type": "heal", "to": "self", "amount": "dmg * (0.03 + (0.17 - 0.03) * min(1, max(0, (800 - enemy_dist) / (800 - 150))))"}
+    ]}
+   ],
+   "assumptions": [
+    "技能吸血在敌人 150 码以内为 17%，800 码以外为 3%，中间按线性变化，资料没说中间怎么变",
+    "所有技能吸血来源也对纯粹伤害生效；这里把魔法和纯粹的技能伤害都按当前技能吸血回复",
+    "资料没有给出是否穿透技能免疫和能否驱散"
+   ]
+  },
+  "R": {
+   "name": "Sonic Wave", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "direction", "range": 700, "distance": 900, "width": 100, "end_width": 450, "speed": 900, "cast_time": 0.452,
+            "cost": {"resource": "mana", "amount": "[250, 400, 550]"}, "cooldown": "[105, 90, 75]"},
+   "events": [
+    {"when": "hit", "t": 0.452, "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_hit", "amount": "[325, 455, 585]"},
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "distance": 350, "duration": 1.4}
+    ]}
+   ],
+   "derived": {
+    "tick_rate": "中文：音波每 0.1 秒检测一次碰到的单位，只影响判定精度，不单独建模"
+   },
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "音波从 100 宽扩到 450 宽，飞行 900 距离，速度 900；命中时间只算了施法时间",
+    "被击中的敌人被推开 350，用时 1.4 秒"
+   ]
+  }
+ }
+}

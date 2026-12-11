@@ -1,0 +1,368 @@
+{
+ "hero": "lone_druid",
+ "state": {
+  "entangle_stacks": {
+   "kind": "stack",
+   "on": "target",
+   "max": 5,
+   "duration": null,
+   "desc": "缠绕层数，满 5 层被缠绕；层数持续时间随技能等级变化"
+  },
+  "entangled": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被缠绕（定身并持续受伤），时长随技能等级变化"
+  },
+  "druid_empowered": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 10,
+   "desc": "德鲁伊的攻击对敌方英雄加缠绕层数"
+  },
+  "spirit_bear": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "熊灵"
+  },
+  "true_form": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 25,
+   "desc": "真熊形态"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Entangle",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "target_is_creep": "目标是敌方小兵时为 1，英雄时为 0"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "radius": 350,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "60"
+    },
+    "cooldown": "[20, 19, 18, 17]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "if": "not entangled and not target_is_creep",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "entangle_stacks",
+       "amount": "2",
+       "duration": "[7, 8, 9, 10]"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.3,
+     "if": "not entangled and target_is_creep",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "entangle_stacks",
+       "amount": "5",
+       "duration": "[7, 8, 9, 10]"
+      }
+     ]
+    },
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "druid_empowered"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "druid_empowered and not entangled",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "entangle_stacks",
+       "amount": "1",
+       "duration": "[7, 8, 9, 10]"
+      }
+     ]
+    },
+    {
+     "when": "state_max",
+     "state": "entangle_stacks",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "entangle_stacks"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "entangled",
+       "duration": "[1.2, 1.6, 2, 2.4]"
+      },
+      {
+       "type": "cc",
+       "kind": "root",
+       "to": "target",
+       "duration": "[1.2, 1.6, 2, 2.4]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "entangled",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "90"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "施放时 350 范围内敌方英雄加 2 层、敌方小兵加 5 层（用输入 target_is_creep 区分）；层数持续 7/8/9/10 秒",
+    "之后 10 秒内德鲁伊每次攻击敌方英雄加 1 层（资料说的是英雄，这里攻击命中都算）",
+    "满 5 层被缠绕：定身 1.2/1.6/2/2.4 秒并每秒受到 90 魔法伤害；资料没有给出结算间隔，写成每 1 秒",
+    "被缠绕期间不能获得层数（nostack_protection = 1）",
+    "升级此技能同时升级熊灵的缠绕之爪，熊灵的部分未建模"
+   ]
+  },
+  "W": {
+   "name": "Spirit Link",
+   "kind": "passive",
+   "max_rank": 4,
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "[15, 30, 45, 60]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "spirit_bear",
+       "amount": "[20, 40, 60, 80]"
+      }
+     ]
+    },
+    {
+     "when": "damage_dealt",
+     "do": [
+      {
+       "type": "special",
+       "desc": "德鲁伊攻击吸血时，熊灵也获得同样吸血量的一部分（反之亦然）"
+      },
+      {
+       "type": "heal",
+       "to": "spirit_bear",
+       "amount": "[0.15, 0.30, 0.45, 0.60] * lifesteal_heal * (1 - 0.40 * vs_creep)"
+      }
+     ]
+    }
+   ],
+   "inputs": {
+    "lifesteal_heal": "这次攻击吸血回复的生命",
+    "vs_creep": "攻击目标是小兵时为 1，否则为 0"
+   },
+   "derived": {
+    "duration": "中文：资料描述没有提到持续 20 秒的效果，用途不明，未建模",
+    "active_bonus": "中文：资料描述没有提到主动加成 35，用途不明，未建模"
+   },
+   "assumptions": [
+    "德鲁伊移动速度 +15/30/45/60，熊灵 +20/40/60/80，理解为固定数值",
+    "一方吸血时，另一方获得该吸血量的 15/30/45/60%；对小兵吸血时打 40% 折扣（creep_lifesteal_penalty = 40 理解为减少 40%）",
+    "熊灵回复用选择器 spirit_bear；熊灵吸血分给德鲁伊的方向写在 special 里"
+   ]
+  },
+  "E": {
+   "name": "Savage Roar",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 350,
+    "only_affects_player_units": 1,
+    "cast_time": 0.1,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "[29, 26, 23, 20]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.1,
+     "do": [
+      {
+       "type": "cc",
+       "kind": "fear",
+       "to": "enemies_in_area",
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "enemies_in_area",
+       "amount": "0.20",
+       "duration": "[1.1, 1.4, 1.7, 2]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "350 范围内的敌人逃向自己的基地 1.1/1.4/1.7/2 秒，逃跑时移动速度提高 20%",
+    "只影响玩家控制的单位（only_affects_player_units = 1），不影响中立野怪和小兵",
+    "熊灵也有同名技能，熊灵的咆哮未建模"
+   ]
+  },
+  "D": {
+   "name": "Summon Spirit Bear",
+   "kind": "active",
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.5,
+    "cost": {
+     "resource": "mana",
+     "amount": "100"
+    },
+    "cooldown": "120"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.5,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "spirit_bear",
+       "at": "self",
+       "hp": 1500,
+       "base_attack_time": 1.5,
+       "armor": -1,
+       "move_speed": 310,
+       "magic_resist": 0.25,
+       "attack_leash_range": 1100
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "spirit_bear"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "熊灵死亡",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "self",
+       "amount": "0.20 * HP",
+       "no_proc": true
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "spirit_bear"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "熊灵基础生命 1500、基础攻击间隔 1.5、护甲 -1、移速 310、魔抗 25%，可以携带物品",
+    "熊灵离德鲁伊超过 1100 码时不能攻击",
+    "熊灵死亡时德鲁伊受到最大生命 20% 的反噬伤害；资料没有说明伤害类型，这里写成纯粹伤害",
+    "熊灵的攻击和技能（拆毁、回归、缠绕之爪等）未建模"
+   ]
+  },
+  "R": {
+   "name": "True Form",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 1.933,
+    "cost": {
+     "resource": "mana",
+     "amount": "80"
+    },
+    "cooldown": "[60, 55, 50]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 1.933,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "true_form"
+      },
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "self",
+       "amount": "[10, 15, 20]",
+       "duration": 25
+      },
+      {
+       "type": "buff",
+       "stat": "HP",
+       "to": "self",
+       "amount": "[500, 1000, 1500]",
+       "duration": 25
+      },
+      {
+       "type": "buff",
+       "stat": "bAD",
+       "to": "self",
+       "amount": "[50, 90, 130]",
+       "duration": 25
+      },
+      {
+       "type": "status",
+       "kind": "melee_attack",
+       "to": "self",
+       "duration": 25
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "变身用时 1.933 秒，写成施法时间；变身后持续 25 秒",
+    "变成近战（失去远程攻击），写成状态 melee_attack；资料没有给出近战攻击距离，未写数值"
+   ]
+  }
+ }
+}

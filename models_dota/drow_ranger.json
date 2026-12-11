@@ -1,0 +1,139 @@
+{
+ "hero": "drow_ranger",
+ "state": {
+  "multishot": {"kind": "flag", "on": "self", "duration": 1.75, "desc": "正在持续施放多重射击"},
+  "glacier": {"kind": "entity", "on": "self", "duration": null, "desc": "脚下的冰川，资料没有给出持续时间"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Frost Arrows", "kind": "active", "max_rank": 4,
+   "inputs": {"frost_on": "这次攻击使用霜冻之箭（手动或自动施放）时为 1"},
+   "cast": {"targeting": "unit", "range": 625, "cast_time": 0, "cost": {"resource": "mana", "amount": "[9, 10, 11, 12]"}},
+   "events": [
+    {"when": "attack_hit", "if": "frost_on", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[12, 18, 24, 30]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.15, 0.25, 0.35, 0.45]", "duration": 1.5}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "攻击附加技能，每次带霜冻的攻击消耗 9/10/11/12 魔法；额外伤害按物理伤害计算"
+   ]
+  },
+  "W": {
+   "name": "Gust", "kind": "active", "max_rank": 4,
+   "inputs": {"dist": "被吹中的敌人离卓尔的距离"},
+   "cast": {"targeting": "direction", "range": 900, "width": 250, "speed": 2000, "cast_time": 0.25,
+            "cost": {"resource": "mana", "amount": "55"}, "cooldown": "[18, 16, 14, 12]"},
+   "events": [
+    {"when": "hit", "t": "0.25 + dist / 2000", "do": [
+      {"type": "cc", "kind": "silence", "to": "enemies_hit", "duration": "[3, 4, 5, 6]"},
+      {"type": "move", "kind": "knockback", "who": "enemies_hit", "distance": "450 * (1 - dist / 900)",
+       "duration": "max(0.4, [0.6, 0.7, 0.8, 0.9] * (1 - dist / 900))"},
+      {"type": "status", "kind": "revealed", "to": "enemies_hit", "duration": null}
+    ]}
+   ],
+   "derived": {
+    "gust_reveals_invis": "中文：开关值 1，表示揭示隐身单位，已用 revealed 状态表示"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "波长 900、宽 250、速度 2000；沉默 3/4/5/6 秒",
+    "击退距离越近越远：这里按线性写成 450 × (1 − 距离 / 900)，资料只说“和离卓尔的远近有关”；击退时间同理按线性缩放，最少 0.4 秒",
+    "揭示隐身的时长资料没有给出，写成 null"
+   ]
+  },
+  "E": {
+   "name": "Multishot", "kind": "channel", "max_rank": 4,
+   "inputs": {"atk_range": "卓尔当前的攻击距离"},
+   "cast": {"targeting": "direction", "range": "1 * atk_range + 475", "angle": 50, "width": 90, "speed": 1300, "channel": 1.75,
+            "cost": {"resource": "mana", "amount": "[70, 85, 100, 115]"}, "cooldown": "[24, 21, 18, 15]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "multishot"},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "-0.35", "duration": 1.75}
+    ]},
+    {"when": "tick", "state": "multishot", "every": "1.75 / 3", "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[0.80, 1.00, 1.20, 1.40] * AD", "arrows": 4},
+      {"type": "special", "desc": "每支箭附带霜冻之箭的效果（减速和额外伤害，按 Q 的等级）"}
+    ]}
+   ],
+   "derived": {
+    "bypass_block": "中文：开关值 1，表示箭矢无视伤害格挡，没有单独建模"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "持续施法 1.75 秒，分 3 波、每波 4 支箭，扇形角度 50、箭宽 90、速度 1300，射程 = 攻击距离 × 1 + 475",
+    "ARROW BASE DAMAGE BONUS 80/100/120/140 理解为每支箭造成攻击力 80/100/120/140% 的物理伤害，资料没有写清楚",
+    "同一个敌人每波最多被一支箭命中，资料没有说明，按游戏知识写",
+    "施法期间移动速度降低 35%，可以使用物品"
+   ]
+  },
+  "D": {
+   "name": "Glacier", "kind": "active",
+   "inputs": {"on_glacier": "单位站在冰川上时为 1", "target_below": "卓尔在冰川上攻击冰川下面的目标时为 1"},
+   "cast": {"targeting": "self", "range": 400, "radius": 150, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "25"},
+   "events": [
+    {"when": "hit", "t": 0.1, "do": [
+      {"type": "spawn", "entity": "glacier", "at": "self"},
+      {"type": "state", "op": "set", "name": "glacier"},
+      {"type": "move", "kind": "knockback", "who": "enemies_in_area", "distance": 225, "duration": 0.1, "height": 50}
+    ]},
+    {"when": "always", "if": "glacier and on_glacier", "do": [
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "200"},
+      {"type": "buff", "stat": "attack_range", "to": "ranged_allies_on_glacier", "amount": "200"},
+      {"type": "status", "kind": "flying_vision", "to": "units_on_glacier"}
+    ]},
+    {"when": "attack_hit", "if": "glacier and on_glacier and target_below", "do": [
+      {"type": "buff", "stat": "damage_out_pct", "to": "self", "amount": "0.25"}
+    ]}
+   ],
+   "derived": {
+    "end_height": "中文：冰川高度 128，只影响地形外观",
+    "hilltop_offset": "中文：山顶离施法点的偏移 200，只影响地形形状",
+    "z_speed_override": "中文：击退时的竖直速度 800，只影响动画"
+   },
+   "assumptions": [
+    "不穿透技能免疫；资料没有说明能否驱散；数据伤害类型为魔法但没有伤害数值",
+    "击退的范围资料没有给出，这里借用坡道半径 150",
+    "冰川上的单位获得飞行视野（flying_vision 是新造的状态名）；卓尔和冰川上的远程友方加 200 攻击距离",
+    "HIGH GROUND DAMAGE BONUS 25 理解为卓尔在冰川上攻击下方目标时伤害 +25%，资料没有写单位",
+    "冰川前侧阻挡视野、只有卓尔能穿过，未建模；冰川的持续时间资料没有给出",
+    "施放不会打断多重射击",
+    "数据只有一个等级，不写 max_rank"
+   ]
+  },
+  "P": {
+   "name": "Precision Aura", "kind": "passive",
+   "cast": {"radius": 1200},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AGI", "to": "self", "amount": "0.10 * AGI"},
+      {"type": "buff", "stat": "AGI", "to": "ranged_allied_heroes_in_area", "amount": "0.50 * 0.10 * AGI", "radius": 1200}
+    ]}
+   ],
+   "assumptions": [
+    "AGILITY BONUS 10 理解为卓尔当前敏捷的 10%；描述说还和等级有关，但资料没有给出等级系数，未建模",
+    "1200 范围内的远程友方英雄获得卓尔这份加成的 50%",
+    "加成算在当前敏捷上会互相影响，这里不迭代计算"
+   ]
+  },
+  "R": {
+   "name": "Marksmanship", "kind": "passive", "max_rank": 3,
+   "inputs": {"enemy_hero_near": "卓尔 300 范围内有敌方英雄时为 1"},
+   "cast": {"targeting": "auto", "radius": 300},
+   "events": [
+    {"when": "attack_hit", "if": "not enemy_hero_near", "chance": "[0.30, 0.35, 0.40]", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[60, 75, 90]"},
+      {"type": "special", "desc": "这次攻击无视目标的基础护甲"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "攻击有 30/35/40% 几率额外造成 60/75/90 物理伤害并无视基础护甲",
+    "300 范围内有敌方英雄时技能失效"
+   ]
+  }
+ }
+}

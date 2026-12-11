@@ -1,0 +1,91 @@
+{
+ "hero": "antimage",
+ "state": {
+  "counterspell": {"kind": "buff", "on": "self", "duration": 1.3, "desc": "法术反制护盾：格挡并反弹指向性技能"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Mana Break", "kind": "passive", "max_rank": 4,
+   "inputs": {"is_illusion": "攻击者是幻象时为 1"},
+   "events": [
+    {"when": "attack_hit", "do": [
+      {"type": "resource", "op": "spend", "resource": "target_mana", "amount": "min(t_mana, [25, 30, 35, 40] + [0.018, 0.027, 0.036, 0.045] * t_max_mana) * (0.25 if is_illusion else 1)"},
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "0.65 * min(t_mana, [25, 30, 35, 40] + [0.018, 0.027, 0.036, 0.045] * t_max_mana) * (0.25 if is_illusion else 1)"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "每次攻击烧掉目标 25/30/35/40 + 最大魔法 1.8/2.7/3.6/4.5% 的魔法，不超过目标剩余魔法；按烧掉量的 65% 造成物理伤害",
+    "幻象只有 25% 效果（illusion_percentage）",
+    "烧蓝写成 resource spend，资源名 target_mana 表示目标的魔法"
+   ]
+  },
+  "W": {
+   "name": "Blink", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": "[875, 950, 1025, 1100]", "min_range": 200, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[60, 55, 50, 45]"}, "cooldown": "[10.5, 9, 7.5, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "move", "kind": "blink", "who": "self", "to": "location", "distance": "[875, 950, 1025, 1100]", "min_distance": 200}
+    ]}
+   ],
+   "assumptions": [
+    "瞬移最远 875/950/1025/1100，最近 200"
+   ]
+  },
+  "E": {
+   "name": "Counterspell", "kind": "active", "max_rank": 4,
+   "inputs": {"is_illusion": "施放者是幻象时为 1"},
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "mana", "amount": "50"}, "cooldown": "[15, 11, 7, 3]"},
+   "events": [
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "MR", "to": "self", "amount": "[0.14, 0.21, 0.28, 0.35]"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "counterspell", "amount": "4 if is_illusion else 1.3"},
+      {"type": "status", "kind": "spell_shield", "to": "self", "duration": "4 if is_illusion else 1.3", "reflect": 1}
+    ]},
+    {"when": "custom", "desc": "护盾期间被敌方指向性技能命中", "if": "counterspell", "do": [
+      {"type": "special", "desc": "格挡该技能并反弹给施法者"}
+    ]}
+   ],
+   "derived": {
+    "incoming_damage": "中文：数值 100，描述没有提到，可能是幻象受到的伤害比例，含义不明，不建模"
+   },
+   "assumptions": [
+    "可被驱散",
+    "被动加 14/21/28/35% 魔抗",
+    "主动开启 1.3 秒的反魔法护盾，格挡并反弹指向性技能（does_reflect 1）；幻象的护盾持续 4 秒（按 duration_illusion 的名字理解）"
+   ]
+  },
+  "D": {
+   "name": "Persecutor", "kind": "passive",
+   "events": [
+    {"when": "attack_hit", "if": "t_mana / t_max_mana <= 0.60", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "duration": 0.75,
+       "strength": "(0.12 + (0.24 - 0.12) * (0.60 - t_mana / t_max_mana) / 0.60)"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "目标魔法在 60% 时减速 12%，0% 时减速 24%，中间按线性插值（资料没说是线性）；高于 60% 无效，减速持续 0.75 秒"
+   ]
+  },
+  "R": {
+   "name": "Mana Void", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 600, "radius": "[400, 450, 500]", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[100, 150, 200]"}, "cooldown": "[100, 85, 70]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "1 * (t_max_mana - t_mana)"},
+      {"type": "damage", "dtype": "magic", "to": "other_enemies_in_area", "amount": "1 * (t_max_mana - t_mana)"},
+      {"type": "cc", "kind": "stun", "to": "target", "duration": 0.3}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "主目标每损失 1 点魔法造成 1 点魔法伤害，对它和周围 400/450/500 范围内的其他敌人造成同样伤害；主目标被眩晕 0.3 秒"
+   ]
+  }
+ }
+}

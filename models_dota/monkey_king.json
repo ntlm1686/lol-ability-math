@@ -1,0 +1,168 @@
+{
+ "hero": "monkey_king",
+ "state": {
+  "perched": {"kind": "flag", "on": "self", "duration": null, "desc": "美猴王站在树上（棒立顶端）"},
+  "jingu_hits": {"kind": "stack", "on": "target", "max": 4, "duration": null, "desc": "如意棒法：对同一敌方英雄的攻击计数，持续时间随等级变化"},
+  "jingu_charges": {"kind": "stack", "on": "self", "max": 4, "duration": 35, "desc": "如意棒法：已充能的强化攻击次数"},
+  "disguised": {"kind": "flag", "on": "self", "duration": null, "desc": "七十二变：变成周围物体的样子"},
+  "soldiers": {"kind": "entity", "on": "self", "duration": 14, "desc": "猴子猴孙：圆形阵列的猴兵"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Boundless Strike", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 1100, "width": 150, "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[85, 90, 95, 100]"}, "cooldown": "[24, 20, 16, 12]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "[0.75, 1, 1.25, 1.5]"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_hit", "amount": "[1.20, 1.30, 1.40, 1.50] * (AD + [25, 50, 75, 100])"},
+      {"type": "status", "kind": "true_strike", "to": "self"}
+    ]}
+   ],
+   "derived": {
+    "acceleration_z": "中文：从树上施放时美猴王跳起的竖直加速度，只影响动画",
+    "min_height_above_lowest": "中文：跳起的最低高度，只影响动画",
+    "min_height_above_highest": "中文：跳起的高度参数，只影响动画",
+    "max_horizontal_acceleration": "中文：跳起时的水平加速度上限，只影响动画",
+    "duration": "中文：资料没有说明这个 0.2 秒的用途，推测是起跳动作的时长，不建模",
+    "spring_channel_pct": "中文：资料没有说明，名字是“猴子跳持续施法百分比”，推测与从树上施放时连带猴子跳有关，基础技能不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "在 1100 长、半径 150 的直线上眩晕并对每个敌人造成一次暴击攻击：伤害 = (攻击力 + 25/50/75/100) × 120/130/140/150%",
+    "资料没说额外伤害是否也被暴击放大；按“基于攻击的暴击”理解为先加额外伤害再暴击",
+    "有克敌机先（不会被闪避），写成 true_strike 状态",
+    "攻击的连带效果（如意棒法计数等）未单独建模"
+   ]
+  },
+  "W": {
+   "name": "Tree Dance", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 1000, "cast_time": 0.2, "cost": {"resource": "none", "amount": "0"},
+            "cooldown": "[0.9, 0.6, 0.3, 0.0]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 600, "distance": 1000, "give_up_distance": 1850},
+      {"type": "state", "op": "set", "name": "perched"},
+      {"type": "vision", "duration": null, "radius_day": 700, "radius_night": 500}
+    ]},
+    {"when": "custom", "desc": "美猴王所在的树被摧毁", "if": "perched", "do": [
+      {"type": "state", "op": "clear", "name": "perched"},
+      {"type": "cc", "kind": "stun", "to": "self", "duration": 3}
+    ]},
+    {"when": "damage_taken", "if": "not perched", "do": [
+      {"type": "cooldown", "op": "set", "ability": "W", "amount": "3"}
+    ]}
+   ],
+   "derived": {
+    "spring_leap_speed": "中文：从树上用猴子跳跳下时的速度 1300，写在 E（Primal Spring）的移动里",
+    "perched_spot_height": "中文：站在树上的显示高度，只影响表现",
+    "top_level_height": "中文：跳树时的最高高度，只影响动画",
+    "ground_jump_distance": "中文：从地面跳树的最远距离 1000，与施法距离 1000 相同",
+    "perched_jump_distance": "中文：从树上跳到另一棵树的最远距离 1000，与施法距离 1000 相同",
+    "range": "中文：与施法距离 1000 相同"
+   },
+   "assumptions": [
+    "以 600 速度跳到目标树上；资料里 GIVE UP DISTANCE 1850 按名字理解为跳跃途中距离超过 1850 就放弃",
+    "在树上时白天视野 700、夜晚视野 500，持续到离开树",
+    "树被摧毁时掉下并眩晕自己 3 秒",
+    "在地面受到伤害时，本技能进入 3 秒冷却（DAMAGE COOLDOWN），写成把冷却设为 3 秒",
+    "冷却 0.9/0.6/0.3/0 来自数据"
+   ]
+  },
+  "E": {
+   "name": "Primal Spring", "kind": "channel", "max_rank": 4,
+   "inputs": {"channel_pct": "持续施法时间占满 1.75 秒的比例（0 到 1）"},
+   "cast": {"targeting": "location", "range": 800, "radius": 375, "channel": 1.75,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[18, 16, 14, 12]"},
+   "events": [
+    {"when": "hit", "t": "1.75 * channel_pct", "if": "perched", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "speed": 1300},
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[110, 200, 290, 380] * channel_pct"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "[0.30, 0.40, 0.50, 0.60] * channel_pct", "duration": "4 * channel_pct"},
+      {"type": "state", "op": "clear", "name": "perched"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "只能在树上施放；持续施法最长 1.75 秒，伤害和减速按持续施法时间占比缩放",
+    "MAX SLOW DURATION 4 秒是满持续施法时的减速时长；资料没说时长是否也按比例缩放，这里按比例缩放",
+    "跳下速度 1300 取自 W 的 SPRING LEAP SPEED"
+   ]
+  },
+  "D": {
+   "name": "Jingu Mastery", "kind": "passive", "max_rank": 4,
+   "events": [
+    {"when": "attack_hit", "if": "not jingu_charges", "do": [
+      {"type": "state", "op": "add", "name": "jingu_hits", "amount": "1", "duration": "[5.5, 7, 8.5, 10]"}
+    ]},
+    {"when": "state_max", "state": "jingu_hits", "do": [
+      {"type": "state", "op": "clear", "name": "jingu_hits"},
+      {"type": "state", "op": "set", "name": "jingu_charges", "amount": "4"}
+    ]},
+    {"when": "attack_hit", "if": "jingu_charges", "do": [
+      {"type": "buff", "stat": "AD", "to": "self", "amount": "[30, 80, 130, 180]", "desc": "这次攻击的额外攻击力"},
+      {"type": "buff", "stat": "lifesteal", "to": "self", "amount": "[0.20, 0.40, 0.60, 0.80]", "desc": "这次攻击的额外吸血"},
+      {"type": "state", "op": "add", "name": "jingu_charges", "amount": "-1"}
+    ]}
+   ],
+   "assumptions": [
+    "额外伤害为物理；穿透技能免疫；不能被驱散",
+    "只计对敌方英雄的攻击；同一目标攻击 4 次后获得 4 次强化攻击",
+    "每次计数后计数持续 5.5/7/8.5/10 秒（COUNTER DURATION），写在计数效果的时长里",
+    "强化攻击层数最多保留 35 秒",
+    "资料没说有强化层数时是否仍累积计数，这里写成有层数时不计数"
+   ]
+  },
+  "F": {
+   "name": "Mischief", "kind": "active",
+   "cast": {"targeting": "self", "cost": {"resource": "none", "amount": "0"}, "cooldown": "24.5"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "disguised"},
+      {"type": "status", "kind": "damage_immunity", "to": "self", "duration": 0.1},
+      {"type": "cc", "kind": "polymorph", "to": "self", "duration": null},
+      {"type": "buff", "stat": "MS", "to": "self", "amount": "8", "duration": null}
+    ]},
+    {"when": "damage_taken", "if": "disguised", "do": [{"type": "state", "op": "clear", "name": "disguised"}]},
+    {"when": "attack_hit", "if": "disguised", "do": [{"type": "state", "op": "clear", "name": "disguised"}]},
+    {"when": "ability_cast", "if": "disguised", "do": [{"type": "state", "op": "clear", "name": "disguised"}]},
+    {"when": "custom", "desc": "敌方单位靠近到 200 范围内", "if": "disguised", "do": [
+      {"type": "status", "kind": "revealed", "to": "self", "radius": 200}
+    ]}
+   ],
+   "assumptions": [
+    "变身后 0.1 秒内免疫伤害",
+    "变身期间移动速度 +8（资料没说是固定值还是百分比，按固定值），持续到伪装被打破",
+    "受到伤害、攻击、使用任何物品或技能都会打破伪装",
+    "REVEAL RADIUS 200 按名字理解为敌人进入 200 范围会识破伪装",
+    "变身写成对自己的 polymorph（变形），不是控制效果，只表示外形改变"
+   ]
+  },
+  "R": {
+   "name": "Wukong's Command", "kind": "active", "max_rank": 3,
+   "inputs": {"soldiers_attacking": "正在攻击同一个敌方英雄的猴兵数量"},
+   "cast": {"targeting": "location", "range": 625, "radius": 750, "inner_radius": 300, "cast_time": 1,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "hit", "t": 1, "do": [
+      {"type": "spawn", "entity": "soldiers", "at": "target", "count_inner": 5, "radius_inner": 300, "count_outer": 9, "radius_outer": 750, "speed": 700, "duration": 14},
+      {"type": "state", "op": "set", "name": "soldiers"},
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[15, 20, 25]", "duration": 14}
+    ]},
+    {"when": "tick", "state": "soldiers", "every": 1.1, "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD * soldiers_attacking"}
+    ]},
+    {"when": "custom", "desc": "美猴王离开阵列范围", "do": [
+      {"type": "state", "op": "clear", "name": "soldiers"}
+    ]}
+   ],
+   "assumptions": [
+    "内圈 300 半径 5 个猴兵、外圈 750 半径 9 个猴兵，以 700 速度散开到位置，持续 14 秒",
+    "猴兵用美猴王的攻击，每 1.1 秒攻击一次，只攻击敌方英雄；伤害写成攻击力 × 正在攻击的猴兵数",
+    "猴兵的攻击是否触发如意棒法等攻击效果，资料没说，未建模",
+    "美猴王在阵列持续期间获得 15/20/25 护甲；离开范围时猴兵解散、护甲也随之消失",
+    "可以变成任意一个猴兵、与其互换位置，这个伪装效果未建模"
+   ]
+  }
+ }
+}

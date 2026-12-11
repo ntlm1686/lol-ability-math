@@ -1,0 +1,136 @@
+{
+ "hero": "phoenix",
+ "state": {
+  "icarus_burn": {"kind": "mark", "on": "target", "duration": 4, "desc": "被烈火精灵俯冲灼烧的目标"},
+  "fire_spirits": {"kind": "stack", "on": "self", "max": 5, "duration": 20, "desc": "环绕凤凰的烈火精灵"},
+  "spirit_burn": {"kind": "mark", "on": "target", "duration": 4, "desc": "被烈火精灵灼烧的目标"},
+  "sun_ray": {"kind": "flag", "on": "self", "duration": 6, "desc": "烈日炙烤光束正在发射"},
+  "dying_light": {"kind": "flag", "on": "self", "duration": null, "desc": "垂死之光光环（学会后一直生效）"},
+  "supernova": {"kind": "entity", "on": "self", "duration": 6, "desc": "凤凰化身的太阳（超新星）"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Icarus Dive", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": "[1100, 1200, 1300, 1400]", "width": 500, "radius": 200, "cast_time": 0.2,
+            "cost": {"resource": "health", "amount": "0.15 * cur_hp"}, "cooldown": "[40, 35, 30, 25]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "distance": "[1100, 1200, 1300, 1400]", "duration": 2}
+    ]},
+    {"when": "hit", "t": 0.2, "do": [
+      {"type": "state", "op": "set", "name": "icarus_burn"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "[0.10, 0.15, 0.20, 0.25]", "duration": 4}
+    ]},
+    {"when": "tick", "state": "icarus_burn", "every": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[20, 40, 60, 80] * 0.2"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "凤凰沿弧线向前俯冲 1100/1200/1300/1400 码再绕回原位，全程 2 秒；弧线宽 500，接触半径 200",
+    "生命消耗 15%，资料没说是当前生命还是最大生命，按游戏知识写成当前生命",
+    "接触到的敌人被灼烧 4 秒，每 0.2 秒结算一次每秒伤害，同时被减速",
+    "命中时间只写施法时间 0.2 秒，没有区分俯冲途中何时接触",
+    "凤凰施放超新星时俯冲提前结束，未建模"
+   ]
+  },
+  "W": {
+   "name": "Fire Spirits", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self", "range": 1400, "radius": 200, "speed": 1000,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[50, 40, 30, 20]"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "resource", "op": "spend", "resource": "health", "amount": "0.20 * cur_hp"},
+      {"type": "state", "op": "set", "name": "fire_spirits", "amount": "5"},
+      {"type": "spawn", "entity": "fire_spirit", "at": "self", "count": 5, "duration": 20}
+    ]},
+    {"when": "recast", "if": "fire_spirits > 0", "do": [
+      {"type": "state", "op": "add", "name": "fire_spirits", "amount": "-1"},
+      {"type": "state", "op": "set", "name": "spirit_burn"},
+      {"type": "buff", "stat": "AS", "to": "enemies_in_area", "amount": "-[35, 70, 105, 140]", "duration": 4}
+    ]},
+    {"when": "tick", "state": "spirit_burn", "every": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 40, 60, 80] * 0.2"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散；瞬发",
+    "资料描述说召唤 4 个精灵，数据 spirit_count = 5，按数据写成 5 个",
+    "生命消耗 20%，按游戏知识写成当前生命，用消耗资源效果表示",
+    "精灵环绕凤凰 20 秒；每次再施放把一个精灵以 1000 速度射向 1400 范围内的目标点，落点 200 半径内的敌人被灼烧 4 秒",
+    "灼烧每 0.2 秒结算一次每秒伤害，攻击速度降低 35/70/105/140 点",
+    "多个精灵命中同一目标时是否叠加资料没有说明，这里每次命中刷新灼烧；精灵飞行时间未计入命中时间"
+   ]
+  },
+  "E": {
+   "name": "Sun Ray", "kind": "active", "max_rank": 4,
+   "inputs": {"ramp": "光束百分比部分已增长到的程度（0～1），资料只说随光束持续发射而增加", "ally_max_hp": "被治疗友方的最大生命"},
+   "cast": {"targeting": "location", "range": 1200, "width": 130, "cast_time": 0.01,
+            "forward_move_speed": 250, "turn_rate_initial": 250, "turn_rate": 25,
+            "cost": {"resource": "mana", "amount": "[90, 105, 120, 135]"}, "cooldown": "30"},
+   "events": [
+    {"when": "cast", "do": [{"type": "state", "op": "set", "name": "sun_ray"}]},
+    {"when": "tick", "state": "sun_ray", "every": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "([20, 25, 30, 35] + ramp * [1.5, 3, 4.5, 6] / 100 * t_max_hp) * 0.2"},
+      {"type": "heal", "to": "allies_hit", "amount": "([7, 10, 13, 16] + ramp * [0.4, 0.8, 1.2, 1.6] / 100 * ally_max_hp) * 0.2"},
+      {"type": "resource", "op": "spend", "resource": "health", "amount": "0.05 * cur_hp * 0.2"}
+    ]},
+    {"when": "recast", "do": [{"type": "state", "op": "clear", "name": "sun_ray"}]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "光束最长持续 6 秒，宽 130、长 1200；每 0.2 秒结算一次每秒伤害/治疗",
+    "最大生命百分比部分随光束持续发射而增加，资料没有给出增长方式，用输入 ramp 表示已增长的比例，1 时达到数据里的 1.5/3/4.5/6%（治疗 0.4/0.8/1.2/1.6%）",
+    "每秒消耗 5% 生命，资料没说是当前生命还是最大生命，按游戏知识写成当前生命",
+    "发射时光束以 25 的转向速度跟随鼠标（开始时 250），凤凰可以 250 速度向前移动；这些写在 cast 里，转向和移动未建模为事件",
+    "再施放写成提前停止光束"
+   ]
+  },
+  "P": {
+   "name": "Dying Light", "kind": "passive",
+   "cast": {"radius": 400},
+   "events": [
+    {"when": "always", "do": [{"type": "state", "op": "set", "name": "dying_light"}]},
+    {"when": "tick", "state": "dying_light", "every": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "0.035 * missing_hp * 0.2", "radius": 400}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每秒造成已损失生命 3.5% 的魔法伤害，每 0.2 秒结算一次"
+   ]
+  },
+  "R": {
+   "name": "Supernova", "kind": "active", "max_rank": 3,
+   "inputs": {"sun_killed": "太阳在 6 秒内被敌方英雄攻击打掉时为 1，否则为 0"},
+   "cast": {"targeting": "self", "range": 450, "radius": 1200, "cast_time": 0.01,
+            "cost": {"resource": "mana", "amount": "[150, 200, 250]"}, "cooldown": "120"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "supernova"},
+      {"type": "spawn", "entity": "sun", "at": "self", "hero_attacks_to_kill": "[6, 8, 10]", "duration": 6},
+      {"type": "status", "kind": "untargetable", "to": "self", "duration": 6}
+    ]},
+    {"when": "tick", "state": "supernova", "every": 0.2, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[50, 80, 110] * 0.2", "radius": 1200}
+    ]},
+    {"when": "expire", "state": "supernova", "if": "not sun_killed", "do": [
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[1.8, 2.1, 2.4]", "radius": 1200},
+      {"type": "heal", "to": "self", "amount": "HP"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "max_mana"},
+      {"type": "cooldown", "op": "reset", "ability": "all", "amount": "0"},
+      {"type": "status", "kind": "strong_dispel", "to": "self"}
+    ]}
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散；施放时对凤凰进行强驱散",
+    "凤凰化身太阳 6 秒，期间每 0.2 秒对 1200 范围内敌人结算一次每秒伤害",
+    "太阳的生命按攻击次数计算：敌方英雄攻击 6/8/10 次打掉；小兵和幻象只造成 25%",
+    "太阳被打掉时凤凰死亡、没有爆炸（用输入 sun_killed 表示），未建模死亡本身",
+    "6 秒后爆炸，眩晕附近敌人 1.8/2.1/2.4 秒；资料只说“附近”，这里用光环半径 1200",
+    "爆炸时凤凰回满生命和法力，并刷新所有技能冷却",
+    "施法距离 450 是带友方英雄一起进入太阳的升级用的，这里只写在 cast 里"
+   ]
+  }
+ }
+}

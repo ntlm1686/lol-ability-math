@@ -1,0 +1,139 @@
+{
+ "hero": "tidehunter",
+ "state": {
+  "kraken_active": {"kind": "buff", "on": "self", "duration": 4, "desc": "主动开启海妖外壳：格挡翻倍、移动速度降低"},
+  "kraken_damage": {"kind": "accumulator", "on": "self", "duration": 7, "desc": "近期受到的伤害累计，7 秒没受伤害时清零，超过阈值触发强驱散"},
+  "anchored": {"kind": "mark", "on": "target", "duration": 10, "desc": "被沉锚拴住的敌方英雄"},
+  "fish": {"kind": "entity", "on": "self", "duration": 30, "desc": "利维坦之获产生的鱼"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Gush", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": 700, "speed": 2500, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "12"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[100, 160, 220, 280]"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.40", "duration": 4},
+      {"type": "buff", "stat": "armor", "to": "target", "amount": "-[3, 4, 5, 6]", "duration": 4}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减益可被驱散",
+    "命中时间只算 0.3 秒施法时间，没算 2500 速度的飞行时间",
+    "减速 40% 和减甲持续 4 秒（DEBUFF DURATION）"
+   ]
+  },
+  "W": {
+   "name": "Kraken Shell", "kind": "active", "max_rank": 4,
+   "inputs": {"from_creep": "这次攻击是否来自小兵（1 是，0 否）"},
+   "cast": {"targeting": "self", "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "45"}, "cooldown": "30"},
+   "events": [
+    {"when": "attacked", "do": [
+      {"type": "status", "kind": "damage_block", "to": "self",
+       "amount": "[15, 35, 55, 75] * (1 - 0.50 * from_creep) * (2.00 if kraken_active else 1)"}
+    ]},
+    {"when": "damage_taken", "do": [
+      {"type": "state", "op": "accumulate", "name": "kraken_damage", "amount": "dmg"}
+    ]},
+    {"when": "damage_taken", "if": "kraken_damage > [600, 550, 500, 450]", "do": [
+      {"type": "status", "kind": "strong_dispel", "to": "self"},
+      {"type": "state", "op": "clear", "name": "kraken_damage"}
+    ]},
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "kraken_active", "amount": 4},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "-0.40", "duration": 4}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "被动：每次受到的物理攻击伤害减去 15/35/55/75；来自小兵的攻击只格挡一半（CREEP PENALTY 50%）",
+    "主动：4 秒内格挡量翻倍（200%），移动速度降低 40%",
+    "受到的伤害累计超过 600/550/500/450 时进行一次强驱散并清零；7 秒内没有再受伤害时累计清零（DAMAGE RESET INTERVAL），资料没说清是否按最近一次受伤计时"
+   ]
+  },
+  "E": {
+   "name": "Anchor Smash", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "self_area", "radius": "150 + 225", "cast_time": 0.4,
+            "cost": {"resource": "mana", "amount": "[40, 45, 50, 55]"}, "cooldown": "[7, 6, 5, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.4, "do": [
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_area", "amount": "AD + [50, 100, 150, 200]"},
+      {"type": "buff", "stat": "AD_pct", "to": "enemies_in_area", "amount": "-[0.25, 0.30, 0.35, 0.40]", "duration": 6}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；减益可被驱散",
+    "对周围敌人进行一次攻击，额外造成 50/100/150/200 物理伤害，写成攻击力 + 额外伤害；攻击效果（暴击、法球等）未单独建模",
+    "半径 = 潮汐猎人的攻击距离 + 225；攻击距离取英雄数据的 150",
+    "敌人攻击力降低 25/30/35/40%，持续 6 秒"
+   ]
+  },
+  "D": {
+   "name": "Dead in the Water", "kind": "active",
+   "inputs": {"anchor_distance": "目标与锚的距离"},
+   "cast": {"targeting": "unit", "range": 350, "speed": 1000, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "110"}, "cooldown": "35"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "anchored", "amount": 10},
+      {"type": "spawn", "entity": "anchor", "at": "target", "hp": 4, "duration": 10}
+    ]},
+    {"when": "tick", "state": "anchored", "every": 0.1, "if": "anchor_distance > 350", "do": [
+      {"type": "buff", "stat": "MS_max", "to": "target", "amount": "100", "duration": 0.1},
+      {"type": "move", "kind": "pull", "who": "anchor", "to": "target", "speed": 100}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "命中时间只算 0.3 秒施法时间，没算 1000 速度的飞行时间",
+    "锚持续 10 秒，生命为 4 格（4 次攻击摧毁）；锚被摧毁时效果结束（未建模）",
+    "目标离锚超过 350（锚链长度）时移动速度被限制为 100，并拖着锚走；写成每 0.1 秒检查一次，检查间隔是推测",
+    "数据把伤害类型标为魔法，但资料没有给出伤害数值，未建模伤害"
+   ]
+  },
+  "R": {
+   "name": "Ravage", "kind": "active", "max_rank": 3,
+   "inputs": {"distance": "目标与潮汐猎人的距离", "ravage_damage": "毁灭的伤害（数据里没有给出数值）"},
+   "cast": {"targeting": "self_area", "radius": 1250, "speed": 725, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[125, 225, 325]"}, "cooldown": "[150, 145, 140]"},
+   "events": [
+    {"when": "hit", "t": "0.3 + distance / 725", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "ravage_damage"},
+      {"type": "cc", "kind": "stun", "to": "enemies_in_area", "duration": "[2, 2.2, 2.4]"},
+      {"type": "cc", "kind": "airborne", "to": "enemies_in_area", "duration": null}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；只有强驱散才能驱散",
+    "触手以 725 速度向外扩散到 1250 半径，命中时间 = 0.3 秒施法 + 距离 / 725",
+    "资料说造成伤害，但数据里没有伤害数值，用输入 ravage_damage 代替",
+    "资料没有说明，敌人被触手击飞，击飞时长资料没有给出；晕眩 2/2.2/2.4 秒"
+   ]
+  },
+  "P": {
+   "name": "Leviathan's Catch", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "资料没有说明的触发条件（可能与击杀或钓鱼有关）", "do": [
+      {"type": "spawn", "entity": "fish", "at": "near_self", "max_distance": 200, "duration": 30},
+      {"type": "state", "op": "set", "name": "fish", "amount": 30},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "2", "duration": 30},
+      {"type": "buff", "stat": "damage_block", "to": "self", "amount": "1", "duration": 30},
+      {"type": "buff", "stat": "HP", "to": "self", "amount": "5", "duration": 30}
+    ]}
+   ],
+   "derived": {
+    "fish_model_scale": "中文：鱼的模型缩放，只影响表现，不建模",
+    "health_bar_offset_base": "中文：血条显示位置的基础偏移，只影响表现，不建模",
+    "health_bar_offset_per_level": "中文：血条显示位置随等级的偏移，只影响表现，不建模"
+   },
+   "assumptions": [
+    "资料没有说明，这个隐藏被动没有描述，触发条件未知，写成 custom 事件",
+    "资料没有说明，按数据名字理解为在身边 200 距离内放出一条鱼，持续 30 秒",
+    "资料没有说明，FISH ATTACK RANGE 2、FISH DAMAGE BLOCK 1、FISH HEALTH BONUS 5 理解为获得鱼后潮汐猎人得到的小加成（攻击距离、伤害格挡、生命），也可能是鱼自身的属性",
+    "资料没有说明，这些数值很小，可能只是装饰性效果"
+   ]
+  }
+ }
+}

@@ -1,0 +1,376 @@
+{
+ "hero": "dark_seer",
+ "state": {
+  "ion_shell": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "带着离子外壳的单位，时长随技能等级变化"
+  },
+  "moved_recently": {
+   "kind": "accumulator",
+   "on": "self",
+   "duration": 3,
+   "desc": "黑暗贤者最近 3 秒内移动的距离"
+  },
+  "wall": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 30,
+   "desc": "复制之墙"
+  },
+  "replicas": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "复制之墙造出的敌方英雄复制品，归黑暗贤者控制"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Vacuum",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": "[450, 500, 550, 600]",
+    "radius": "[325, 400, 475, 550]",
+    "tree_radius": 150,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[60, 90, 120, 150]"
+    },
+    "cooldown": "[50, 42, 34, 26]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "enemies_in_area",
+       "to": "location",
+       "duration": "[0.3, 0.4, 0.5, 0.6]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "[0.3, 0.4, 0.5, 0.6]"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[70, 130, 190, 250]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；只有强驱散才能驱散",
+    "敌人在 0.3/0.4/0.5/0.6 秒内被吸到中心，期间被打断（写成同样时长的晕眩），之后受到伤害；伤害时机资料没说，写在同一时刻",
+    "资料没有说明，RADIUS TREE 150 理解为摧毁中心 150 范围内的树木"
+   ]
+  },
+  "W": {
+   "name": "Ion Shell",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "radius": 275,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "9"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ion_shell",
+       "duration": "[20, 22, 24, 26]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "ion_shell",
+     "every": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[30, 50, 70, 90] * 0.2"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "可以施放在友方或敌方单位上；外壳对带壳单位 275 半径内的敌方单位造成伤害（带壳单位自己不受伤害）",
+    "每秒伤害每 0.2 秒结算一次，持续 20/22/24/26 秒"
+   ]
+  },
+  "E": {
+   "name": "Surge",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "[24, 19, 14, 9]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "ally",
+       "amount": "550",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_limit_removed",
+       "to": "ally",
+       "amount": "1",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "status",
+       "kind": "ghost",
+       "to": "ally",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "status",
+       "kind": "slow_immune",
+       "to": "ally",
+       "duration": "[3, 4, 5, 6]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "目标是友方单位（含自己）；获得 550 移动速度、相位移动、不受减速，并能达到最大移动速度（突破移速上限）"
+   ]
+  },
+  "P": {
+   "name": "Normal Punch",
+   "kind": "passive",
+   "inputs": {
+    "move_step": "一次移动的距离"
+   },
+   "cast": {
+    "targeting": "auto",
+    "cooldown": "10"
+   },
+   "events": [
+    {
+     "when": "custom",
+     "desc": "黑暗贤者移动",
+     "do": [
+      {
+       "type": "state",
+       "op": "accumulate",
+       "name": "moved_recently",
+       "amount": "move_step"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "status",
+       "kind": "true_strike",
+       "to": "self"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "400 * min(moved_recently, 1100) / 1100"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "1.25 * min(moved_recently, 1100) / 1100"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "target",
+       "distance": "350 * min(moved_recently, 1100) / 1100"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "replicas",
+       "at": "target",
+       "duration": 6,
+       "item_potency": 0.6
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "只对英雄触发；下一次攻击必定命中（True Strike），每 10 秒一次",
+    "伤害、晕眩、击退都按最近 3 秒内移动距离线性增长，移动 1100 距离时达到最大（400 伤害、1.25 秒晕眩、350 击退）；线性是推测，资料只说“根据移动距离”",
+    "资料没有给出伤害类型，这里写成魔法伤害",
+    "命中 0.25 秒后从目标身上打出一个复制品，归黑暗贤者控制，持续 6 秒，物品效果 60%"
+   ]
+  },
+  "P2": {
+   "name": "Quick Wit",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "1 * INT"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "黑暗贤者升级",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "0.085 * HP"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.085 * max_mana"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "每点智力加 1 攻击速度",
+    "升级时回复 8.5% 最大生命和最大魔法"
+   ]
+  },
+  "R": {
+   "name": "Wall of Replica",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "location",
+    "range": 1000,
+    "width": 1300,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 250, 375]"
+    },
+    "cooldown": "80"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "wall",
+       "amount": 30
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "敌方英雄穿过光墙",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[25, 40, 55]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "0.40",
+       "duration": 1
+      },
+      {
+       "type": "spawn",
+       "entity": "replicas",
+       "at": "target",
+       "damage_out_pct": [
+        -30,
+        -20,
+        -10
+       ],
+       "damage_in_pct": 100,
+       "item_potency": 0.6
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "replicas"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "wall",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "replicas"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "墙长 1300，持续 30 秒",
+    "资料没有给出伤害类型，这里写成魔法伤害；资料没说伤害是一次还是每秒，这里写成每次穿过时一次",
+    "穿过的敌方英雄被减速 40%，持续 1 秒，并生成一个复制品：造成 70/80/90% 伤害（-30/-20/-10%），承受 200% 伤害（+100%），物品效果 60%",
+    "复制品存在到被摧毁或墙消失为止；资料没说同一英雄能否被复制多次（游戏里每人一次，未建模）"
+   ]
+  }
+ }
+}

@@ -1,0 +1,270 @@
+{
+ "hero": "ursa",
+ "state": {
+  "overpower": {
+   "kind": "stack",
+   "on": "self",
+   "duration": 20,
+   "desc": "怒意狂击剩余的加速攻击次数"
+  },
+  "fury_stacks": {
+   "kind": "stack",
+   "on": "target",
+   "duration": null,
+   "desc": "怒意狂击层数：对同一目标的连续攻击"
+  },
+  "fury_timer": {
+   "kind": "timer",
+   "on": "target",
+   "duration": null,
+   "desc": "多久没打同一目标会清空层数，时长随等级变化"
+  },
+  "enrage": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "激怒，时长随等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Earthshock",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 385,
+    "cast_time": 0,
+    "cost": {
+     "resource": "mana",
+     "amount": "95"
+    },
+    "cooldown": "[15, 13, 11, 9]",
+    "charges": {
+     "max": null,
+     "recharge": "[15, 13, 11, 9]"
+    }
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "distance": 250,
+       "duration": 0.25,
+       "height": 83
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.25,
+     "do": [
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.16, 0.24, 0.32, 0.40]",
+       "duration": 3.5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "向前跳 250（0.25 秒、高 83）后砸地，385 范围内敌人减速 3.5 秒",
+    "描述说造成伤害，但数据里没有伤害数值，模型里没有写伤害效果",
+    "数据有充能恢复时间 15/13/11/9，但没给充能个数，写成 null"
+   ]
+  },
+  "W": {
+   "name": "Overpower",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[45, 50, 55, 60]"
+    },
+    "cooldown": "[12, 11, 10, 9]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "overpower",
+       "amount": "[3, 4, 5, 6]"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "overpower",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "400"
+      },
+      {
+       "type": "buff",
+       "stat": "slow_resist",
+       "to": "self",
+       "amount": "0.25"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "overpower",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "overpower",
+       "amount": "-1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "可被驱散",
+    "之后 3/4/5/6 次攻击获得 400 攻击速度和 25% 减速抗性；20 秒内没打完则消失",
+    "BONUS ATTACK SPEED 400 按攻速数值处理（数据键名带 pct，资料没说是百分比还是攻速点数）"
+   ]
+  },
+  "E": {
+   "name": "Fury Swipes",
+   "kind": "passive",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "auto"
+   },
+   "events": [
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "target",
+       "amount": "[12, 20, 28, 36] * fury_stacks",
+       "no_proc": true
+      },
+      {
+       "type": "state",
+       "op": "add",
+       "name": "fury_stacks",
+       "amount": "1"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "fury_timer",
+       "duration": "[8, 12, 16, 20]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "fury_timer",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "fury_stacks"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "bonus_reset_time_roshan": "中文：对肉山的层数重置时间 8 秒，模型不处理野怪，不建模"
+   },
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "每次攻击按当前层数加伤害，然后加一层；8/12/16/20 秒内没再打同一目标则清空",
+    "资料没有说明第一击是否已带一层，这里按第一击不带额外伤害处理"
+   ]
+  },
+  "P": {
+   "name": "Maul",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "0.0175 * cur_hp"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "攻击力加成 = 当前生命 × 1.75%"
+   ]
+  },
+  "R": {
+   "name": "Enrage",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "cooldown": "[60, 45, 30]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "status",
+       "kind": "strong_dispel",
+       "to": "self"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "enrage",
+       "duration": "[4, 4.5, 5]"
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "self",
+       "amount": "0.80",
+       "duration": "[4, 4.5, 5]"
+      },
+      {
+       "type": "buff",
+       "stat": "status_resistance",
+       "to": "self",
+       "amount": "0.50",
+       "duration": "[4, 4.5, 5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "施放时强驱散自己身上的减益；4/4.5/5 秒内受到的伤害减少 80%，状态抗性 +50%",
+    "没有魔法消耗"
+   ]
+  }
+ }
+}

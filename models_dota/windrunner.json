@@ -1,0 +1,296 @@
+{
+ "hero": "windrunner",
+ "state": {
+  "windrun": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "风行：加移速并闪避物理攻击，持续时间随等级变化"
+  },
+  "focus_fire": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 20,
+   "desc": "集中火力：对一个目标大幅加攻速"
+  },
+  "tailwind": {
+   "kind": "stack",
+   "on": "self",
+   "duration": 2.5,
+   "desc": "顺风层数，每层加移速"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Shackleshot",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "anchor_behind": "目标身后 575 范围、23 度角内有敌方单位或树时为 1，否则为 0"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "speed": 1650,
+    "cast_time": 0.15,
+    "cost": {
+     "resource": "mana",
+     "amount": "[70, 80, 90, 100]"
+    },
+    "cooldown": "[16, 14, 12, 10]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.15,
+     "if": "anchor_behind",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[1.75, 2.25, 2.75, 3.25]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "shackled_unit_behind",
+       "duration": "[1.75, 2.25, 2.75, 3.25]",
+       "distance": 575,
+       "angle": 23,
+       "count": 1
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": 0.15,
+     "if": "not anchor_behind",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": 0.6
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；强驱散才能驱散",
+    "箭速 1650，命中时间只算施法时间",
+    "目标身后 575 距离、23 度角内有敌方单位或树时，把目标和它（最多 1 个）缚在一起；没有时目标只被眩晕 0.6 秒"
+   ]
+  },
+  "W": {
+   "name": "Powershot",
+   "kind": "channel",
+   "max_rank": 4,
+   "inputs": {
+    "charge": "蓄力比例 0~1（蓄力秒数 / 1 秒）",
+    "units_before": "这一箭在打到该敌人之前已命中的单位数"
+   },
+   "cast": {
+    "targeting": "direction",
+    "range": 3000,
+    "width": 125,
+    "speed": 3000,
+    "channel": 1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 100, 110, 120]"
+    },
+    "cooldown": "[12, 11, 10, 9]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "1 * charge",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[170, 270, 370, 470] * charge * max(0, 1 - 0.15 * units_before)"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "[0.22, 0.28, 0.34, 0.40] * charge * max(0, 1 - 0.15 * units_before)",
+       "duration": 3
+      },
+      {
+       "type": "vision",
+       "duration": 3.34,
+       "radius": 400
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "tree_width": "中文：箭摧毁树木的宽度 50，只影响地形，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "最长蓄力 1 秒，伤害和减速按蓄力比例线性增长（资料只说“蓄力越久伤害越高”，线性是假设）",
+    "每命中一个单位，后面的伤害和减速降低 15%；按相加计算（每多一个减 15% 原值）是假设，也可能是连乘",
+    "箭飞行路径提供 400 范围视野 3.34 秒"
+   ]
+  },
+  "E": {
+   "name": "Windrun",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "[14, 13, 12, 11]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "windrun",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "0.50",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "buff",
+       "stat": "evasion",
+       "to": "self",
+       "amount": "1.0",
+       "duration": "[3, 4, 5, 6]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "资料只说加闪避、没给数值；这里写成闪避所有物理攻击（100%），按描述“from all physical attacks”理解"
+   ]
+  },
+  "R": {
+   "name": "Focus Fire",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "cost": {
+     "resource": "mana",
+     "amount": "[75, 100, 125]"
+    },
+    "cooldown": "[50, 40, 30]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "focus_fire",
+       "amount": "20"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[350, 425, 500]",
+       "vs": "target",
+       "duration": 20
+      },
+      {
+       "type": "buff",
+       "stat": "AD_pct",
+       "to": "self",
+       "amount": "-0.18",
+       "duration": 20
+      },
+      {
+       "type": "buff",
+       "stat": "item_potency",
+       "to": "self",
+       "amount": "0.75",
+       "duration": 20,
+       "process_procs": 1,
+       "fire_on_the_move": 1
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "风行者攻击了别的目标或停止攻击",
+     "do": [
+      {
+       "type": "cooldown",
+       "op": "set",
+       "ability": "R",
+       "amount": "0.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "只对集中火力的目标加 350/425/500 攻速，攻击伤害降低 18%，攻击触发的物品效果只有 75%",
+    "可以边移动边攻击（fire_on_the_move），攻击照常触发效果（process_procs）",
+    "unfocused_cancel_initial_cooldown 0.5 理解为：取消集中火力后进入 0.5 秒的初始冷却，资料没有说明"
+   ]
+  },
+  "P": {
+   "name": "Tailwind",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "ability_cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "tailwind",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS",
+       "to": "self",
+       "amount": "35 * tailwind"
+      },
+      {
+       "type": "buff",
+       "stat": "max_MS",
+       "to": "self",
+       "amount": "600"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "可被驱散",
+    "每次施放技能加一层顺风，每层加 35 移速，持续 2.5 秒；后半段逐渐衰减，未建模",
+    "移速上限提高到 600；max_MS 是自造属性名"
+   ]
+  }
+ }
+}

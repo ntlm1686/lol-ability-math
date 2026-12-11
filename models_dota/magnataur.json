@@ -1,0 +1,319 @@
+{
+ "hero": "magnataur",
+ "state": {
+  "empowered": {
+   "kind": "buff",
+   "on": "target",
+   "duration": null,
+   "desc": "授予魔法：友方单位获得攻击力加成和分裂攻击，时长随技能等级变化"
+  },
+  "skewered": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被巨角冲撞挑在角上、正被拖向终点的敌方英雄"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Shockwave",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "direction",
+    "range": 1200,
+    "width": 200,
+    "speed": 1200,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[85, 90, 95, 100]"
+    },
+    "cooldown": "[13, 12, 11, 10]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[90, 160, 230, 300]"
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "enemies_hit",
+       "to": "self",
+       "distance": 150,
+       "duration": 0.2
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "0.75",
+       "duration": "[0.55, 0.7, 0.85, 1]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "slow_duration": "中文：数据里另有一个 2 秒的减速时长，资料没有说明它用在哪（可能是对非英雄单位或升级效果），描述说的是“短暂”减速，所以英雄按 0.55/0.7/0.85/1 秒建模，这个 2 秒不单独建模",
+    "abilityduration": "中文：0.6875 秒的技能持续时间，资料没有说明含义（大概是冲击波的表现/存在时间），只影响表现，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "命中时间只算 0.3 秒施法时间，没算冲击波以 1200 速度飞行的时间",
+    "被命中的敌人在 0.2 秒内被拉向马格纳斯 150 码，然后被减速 75%",
+    "减速时长用 basic_slow_duration（0.55/0.7/0.85/1 秒），资料没有说明它和 2 秒那个减速时长的分工，这是我的理解",
+    "对小兵等非英雄单位同样造成伤害和拉扯，未单独区分"
+   ]
+  },
+  "W": {
+   "name": "Empower",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "self_stacks": "马格纳斯自身授予魔法加成的层数，资料没有说明如何获得层数"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[45, 55, 65, 75]"
+    },
+    "cooldown": "8"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "empowered",
+       "duration": "[30, 33, 36, 39]"
+      },
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "ally",
+       "amount": "[0.16, 0.24, 0.32, 0.40] * AD",
+       "duration": "[30, 33, 36, 39]"
+      },
+      {
+       "type": "buff",
+       "stat": "cleave_pct",
+       "to": "ally",
+       "amount": "[0.16, 0.24, 0.32, 0.40]",
+       "duration": "[30, 33, 36, 39]",
+       "cleave": {
+        "start_width": 150,
+        "end_width": 360,
+        "distance": 650
+       }
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "(1 + 0.30 + [0.05, 0.06, 0.07, 0.08] * min(self_stacks, [25, 30, 35, 40])) * [0.16, 0.24, 0.32, 0.40] * AD"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "physical",
+       "to": "enemies_in_cone_behind_target",
+       "amount": "(1 + 0.30 + [0.05, 0.06, 0.07, 0.08] * min(self_stacks, [25, 30, 35, 40])) * [0.16, 0.24, 0.32, 0.40] * AD",
+       "cleave": {
+        "start_width": 150,
+        "end_width": 360,
+        "distance": 650
+       }
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "额外攻击力按受益者攻击力的百分比计算，资料没有说明是基础攻击力还是总攻击力，这里用 AD；对友方时 AD 指该友方的攻击力",
+    "分裂伤害按攻击力百分比，作用在目标身后的锥形区域（起始宽 150、末端宽 360、长 650），只打敌人；伤害类型资料没有给出，按物理写（游戏里分裂无视护甲）。友方的分裂写成一个分裂加成 buff（因为攻击的是友方，不是马格纳斯），马格纳斯自己的写成攻击命中时的分裂伤害",
+    "马格纳斯自身始终享有授予魔法，加成多 30%（self_multiplier）",
+    "self_multiplier_bonus_per_stack（5/6/7/8%）和 self_multiplier_bonus_max_stacks（25/30/35/40 层）资料没有说明层数怎么获得，这里理解为每层再给自身倍率加若干百分点，层数用输入 self_stacks 表示",
+    "对友方施放时的持续时间 30/33/36/39 秒写在设置状态 empowered 和攻击力加成的时长里"
+   ]
+  },
+  "E": {
+   "name": "Skewer",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "travel_distance": "马格纳斯本次冲撞实际移动的距离，不超过 800/900/1000/1100"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": "[800, 900, 1000, 1100]",
+    "radius": 145,
+    "speed": 900,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "80"
+    },
+    "cooldown": "[22, 20, 18, 16]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "self",
+       "to": "target_location",
+       "distance": "travel_distance",
+       "speed": 900,
+       "tree_radius": 200
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "skewered"
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "enemies_hit",
+       "to": "target_location",
+       "speed": 900
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "t": "0.3 + travel_distance / 900",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[80, 160, 240, 320] + [0.06, 0.09, 0.12, 0.15] * travel_distance"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_hit",
+       "strength": "[0.20, 0.30, 0.40, 0.50]",
+       "duration": 3.25
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "skewered"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "terrain_hit_cooldown": "中文：0.5 秒的“撞地形冷却”，资料没有说明含义（大概与冲撞撞到地形/悬崖有关），无法确定，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；减速可被驱散",
+    "冲撞路径上半径 145 内的敌方英雄被挑起，随马格纳斯一起拖到终点，再受到伤害和减速",
+    "距离加成伤害 = 移动距离 × 6/9/12/15%，资料没说按马格纳斯的移动距离还是英雄被拖的距离，这里按马格纳斯的移动距离",
+    "冲撞路径上 200 半径内的树木会被摧毁（tree_radius），这是根据数值名推断的",
+    "只对英雄生效（数据目标类型为英雄），小兵不受影响"
+   ]
+  },
+  "P": {
+   "name": "Solid Core",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "slow_resistance",
+       "to": "self",
+       "amount": "0.24"
+      },
+      {
+       "type": "buff",
+       "stat": "knockback_resistance",
+       "to": "self",
+       "amount": "0.50"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "减速抗性 24%：受到的减速效果按比例减弱",
+    "击退抗性 50%：敌方技能和物品造成的击退距离减少一半"
+   ]
+  },
+  "R": {
+   "name": "Reverse Polarity",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "self_area",
+    "radius": 430,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 225, 300]"
+    },
+    "cooldown": "115"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0,
+     "do": [
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "enemies_in_area",
+       "to": "front_of_self"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[100, 200, 300]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "enemies_in_area",
+       "duration": "[2.5, 3, 3.5]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；强驱散才能驱散",
+    "资料没有说明，按游戏知识：马格纳斯把 430 半径内的敌方单位拉到自己面前，造成伤害并眩晕",
+    "资料没有说明，施法前摇数据里没有，命中时间写成 0",
+    "资料没有说明，眩晕时长数值名是 hero_stun_duration，这里对所有被拉的敌人都用这个时长；对非英雄单位的时长未建模",
+    "资料没有说明，被拉到马格纳斯面前的具体距离数据里没有，未给出"
+   ]
+  }
+ }
+}

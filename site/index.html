@@ -157,7 +157,7 @@ a.acc i{font-style:normal;display:inline-block;width:7px;height:7px;border-radiu
   </div>
   <div class="card" id="hDota" hidden>
     <h3>技能和读出的特征</h3>
-    <p class="sub">Dota 2 没有手写技能模型，特征是规则读英文说明得到的，再加上射程、冷却、伤害类型、是否被动和大招。</p>
+    <p class="sub">Dota 2 的 128 个英雄也有手写技能模型（格式和英雄联盟的一样，数值逐项和游戏数据核对过）。特征来自模型，再加上读英文说明的规则。</p>
     <div class="scroll"><table id="dtAb"></table></div>
   </div>
   <div id="modelView" hidden style="display:flex;flex-direction:column;gap:14px"></div>
@@ -226,10 +226,10 @@ a.acc i{font-style:normal;display:inline-block;width:7px;height:7px;border-radiu
 
 <section>
   <h2>两两对比：跨游戏</h2>
-  <p>两边都用同一套读说明文字的规则，所以比英雄联盟内部的对比粗。“共同特征”是两边技能组都有、而且不算太常见的特征。</p>
+  <p>两边都用手写模型加读说明的规则，比法相同。“共同特征”是两边技能组都有、而且不算太常见的特征。</p>
   <div class="card" id="m-x">
     <h3>选一个 Dota 2 英雄和一个英雄联盟英雄</h3> <span class="accslot" id="accX"></span>
-    <p class="sub">两边都用同一套读说明文字的规则；英雄特点那部分换成两款游戏都有的：近战或远程、攻击距离、Dota 定位和英雄联盟定位是否对得上。“共同特征”是两边的技能组都有、而且不算太常见的特征。</p>
+    <p class="sub">两边都用手写模型加读说明的规则；控制按“每分钟能控人几秒”算，各自和本游戏的英雄比，所以 Dota 2 冷却普遍更长不算差别；英雄特点那部分换成两款游戏都有的：近战或远程、攻击距离、Dota 定位和英雄联盟定位是否对得上。“共同特征”是两边的技能组都有、而且不算太常见的特征。</p>
     <div class="controls"><select id="xDota" aria-label="选一个 Dota 2 英雄"></select><select id="xLol" aria-label="选一个英雄联盟英雄"></select></div>
     <p class="note" id="xPair"></p>
     <div class="grid2"><div class="scroll"><table id="xFromDota"></table></div><div class="scroll"><table id="xFromLol"></table></div></div>
@@ -341,8 +341,9 @@ a.acc i{font-style:normal;display:inline-block;width:7px;height:7px;border-radiu
 
 <section>
   <h2>Dota 2 的数据怎么来的</h2>
-  <p>Dota 2 的数据来自 OpenDota 整理的游戏数据（dotaconstants），共 128 个英雄。每个英雄的技能清单包括先天被动和祈求者祈唤出的技能；天赋、“激活残焰”“释放暗影剧毒”这类只操控别的技能的子按钮不算，三个毁灭阴影这类同名按钮合成一个。Dota 2 这边没有手写技能模型，也就没有模拟器和连招结果。每个技能的特征来自三处：一套规则读技能名和英文说明；数据里成套的数值项名称（如眩晕时间、减速、幻象持续时间、充能次数）；射程、冷却、伤害类型、是否被动、是否大招、能否对队友放。大招按“有 3 个等级”认。比较两款游戏时，英雄联盟的技能也用同一套规则读技能名和官方说明。</p>
+  <p>Dota 2 的数据来自 OpenDota 整理的游戏数据（dotaconstants），共 128 个英雄。每个英雄的技能清单包括先天被动和祈求者祈唤出的技能；天赋、“激活残焰”“释放暗影剧毒”这类只操控别的技能的子按钮不算，三个毁灭阴影这类同名按钮合成一个。Dota 2 的每个英雄都有手写技能模型（models_dota/，和英雄联盟同一种格式）：资料里每一个数值（神杖、魔晶专属的除外）都写进了模型，并由程序逐项核对，128 个模型全部“错误 0、缺 0”；资料没说清的地方（共 2542 条）写在模型的“假设”里。少数技能的伤害数值数据里本来就没有（如斯温的风暴之锤、潮汐猎人的毁灭），模型里留作情境输入。相似度用的特征有两部分：从模型读出的特征（和英雄联盟内部对比用的是同一套），加上一套规则读技能名和英文说明。另外按模型算每个英雄“每分钟能硬控几秒、软控几秒”（控制时长除以冷却），以及硬控是不是在小技能上——十秒一次的禁锢和九十多秒一次的大招眩晕不再算成一样。大招按“有 3 个等级”认。比较两款游戏时，英雄联盟这边用它自己的手写模型和官方说明，控制时长各自和本游戏的英雄比。</p>
   <p class="note">倒查记录（2026-12-11）：修掉了几类数据错误。30 个没有英文说明的技能原先被整个丢掉，包括马格纳斯的大招两极反转、琼英碧灵和 Bex 的全部技能，现在改按数值项名称读。食人魔魔法师的被动大招“多重施法”原先没被认成大招。规则也有误判：“生命值”（health）被当成回复，“dragon”被当成拉拽，“减速抗性”被当成减速，顺带提到“幻象”就算会造幻象。修完以后，调参用的那套题成绩没有提高。另外两套写好后才评分、没调过的新题，成绩明显低于调参题，见下面的检验。</p>
+  <p class="note">换成手写模型（2026-12-11）：128 个 Dota 2 英雄写完模型后，相似度改用“模型特征 + 说明规则”，并加入每分钟控制时长（权重是在调参题上定的，新题只在定好后评一次）。没调过的 40 对 Dota 2 题：前 10 从 36% 升到 46%，名次中位数从 14 到 12.5。跨游戏的 30 对基本没变：Dota 2 找英雄联盟前 10 仍是 30%，反过来从 23% 到 30%，名次中位数 36.5→35.5、25→28.5。</p>
 </section>
 
 <section>
@@ -447,7 +448,7 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <li>“延迟生效”“召唤/放置物”“显形”这几个标签的判定规则是我们自己定的（例如延迟 0.5 秒以上才算），口径不同数量会差很多。</li>
     <li>空间大小只数标签组合；标签分得越细这个数越大，所以它是一个量级估计。</li>
     <li>参考属性只用于把不同公式放到同一把尺子上比较，不是实战伤害。</li>
-    <li>Dota 2 数据来自 OpenDota 的 dotaconstants（MIT 许可），英雄中文名是手写的，没有逐个核对。Dota 2 的技能特征来自读英文说明的规则和数据里的数值项名称，比英雄联盟的手写模型粗。在没调过的题上，Dota 2 内部的相似英雄只有约三分之一排进前 10，跨游戏更低，只能当粗略参考。琼英碧灵和 Bex 的技能在数据里没有说明，只能按数值项名称读，最不可靠。检验题都是凭常识写的，有几对更多是题材像（如育母蜘蛛和伊莉丝）。</li>
+    <li>Dota 2 数据来自 OpenDota 的 dotaconstants（MIT 许可），英雄中文名是手写的，没有逐个核对。Dota 2 的手写模型是按数据和说明写的，很多机制（弹射、随机、召唤物的攻击）只能近似。换成模型后，Dota 2 内部没调过的题前 10 从约三分之一升到将近一半；跨游戏前 10 仍只有约三成，只能当粗略参考。琼英碧灵和 Bex 的技能在数据里没有说明，模型按数值项名称和游戏常识写，最不可靠。检验题都是凭常识写的，有几对更多是题材像（如育母蜘蛛和伊莉丝）。</li>
   </ul>
 </section>
 </div>
@@ -477,14 +478,14 @@ document.addEventListener("DOMContentLoaded",()=>{
 function accMark(top10,href,what){ const lv=top10>=0.7?["较可靠","var(--good)"]:top10>=0.5?["一般","var(--k2)"]:["粗略","var(--s2)"];
   return `<a class="acc" href="${href}" title="${what}：对方排进前 10 的占 ${Math.round(top10*100)}%。点开看检验"><i style="background:${lv[1]}"></i>可信度：${lv[0]} · 前 10 命中 ${Math.round(top10*100)}%</a>`; }
 const RZ={Carry:"核心",Support:"辅助",Nuker:"爆发",Disabler:"控制",Initiator:"先手",Durable:"耐久",Escape:"逃生",Pusher:"推进",Jungler:"打野"}, AZ={str:"力量",agi:"敏捷",int:"智力",all:"全才"};
-const skipAtom=a=>/^(cd:|target:|range:|dtype:)/.test(a);
+const skipAtom=a=>/^(t:|cd:|target:|range:|dtype:)/.test(a);  // t: = description-rule features, used in the score but not shown (the model's are clearer)
 // Dota tests and the cross-game pair card; returns helpers the hero tab uses
 function renderDota(DO,XC){
   if(!DO) return null;
   const $=id=>document.getElementById(id), esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const H=DO.heroes, K=DO.keys, hz=k=>H[k]?H[k].zh:k, FZ=DO.features_zh||{}, fz=a=>FZ[a]||a;
   const opts=K.map(k=>[k,hz(k)]).sort((a,b)=>a[1].localeCompare(b[1],"zh")).map(([k,z])=>`<option value="${k}">${esc(z)}（${esc(H[k].name)}）</option>`).join("");
-  const dotaAb=h=>`<tr><th>技能</th><th>说明</th><th>读出的特征</th></tr>`+DO.abilities.filter(r=>r.hero===h).map(r=>`<tr><td><b>${esc(r.name)}</b>${r.ult?' <span class="sub">大招</span>':""}${r.passive?' <span class="sub">被动</span>':""}</td><td class="sub">${esc(r.desc.slice(0,180))}${r.desc.length>180?"…":""}</td><td>${r.atoms.filter(a=>!skipAtom(a)).map(fz).join("、")}</td></tr>`).join("");
+  const dotaAb=h=>`<tr><th>技能</th><th>说明</th><th>模型里的特征</th></tr>`+DO.abilities.filter(r=>r.hero===h).map(r=>`<tr><td><b>${esc(r.name)}</b>${r.ult?' <span class="sub">大招</span>':""}${r.passive?' <span class="sub">被动</span>':""}</td><td class="sub">${esc(r.desc.slice(0,180))}${r.desc.length>180?"…":""}</td><td>${[...new Set(r.atoms.filter(a=>!skipAtom(a)&&FZ[a]).map(fz))].join("、")}</td></tr>`).join("");
   const T=DO.test, pc=v=>Math.round(v*100)+"%";
   const row=(n,t)=>`<tr><td>${n}</td><td class="num">${pc(t.top5)}</td><td class="num">${pc(t.top10)}</td><td class="num">${t.median}</td><td class="num">${t.mean}</td></tr>`;
   $("dtTestNote").textContent=`三套公认相似的 Dota 2 英雄对，都是凭常识写下的，两个方向各算一次，看对方在 ${T.kit.of} 个英雄里排第几；随机排的话名次中位数约 ${T.kit.random_median}。第一套 ${T.pairs.length} 对，规则是对着它修的，成绩偏高；后两套共 ${T.fresh_pairs.length} 对，规则改完才评分，这个数才代表在没见过的英雄上有多准。`;
@@ -497,8 +498,9 @@ function renderDota(DO,XC){
   $("xDota").innerHTML=opts; $("xDota").value="pudge";
   $("xLol").innerHTML=L.map(c=>[c,lz(c)]).sort((a,b)=>a[1].localeCompare(b[1],"zh")).map(([c,z])=>`<option value="${c}">${esc(z)}</option>`).join(""); $("xLol").value="Blitzcrank";
   const dset=h=>new Set(DO.abilities.filter(r=>r.hero===h).flatMap(r=>r.atoms)), lset=c=>new Set(Object.entries(LA).filter(([k])=>k.split("/")[0]===c).flatMap(([,v])=>v));
-  const common=["damage","aoe","damage@area","damage@one","self_buff","kind:passive","slot:ultimate","heal","cc:slow","charges","ally","on_kill"];
-  const share=(A_,B_)=>[...A_].filter(a=>B_.has(a)&&!skipAtom(a)&&!common.includes(a)).map(fz).slice(0,6).join("、");
+  const common0=["damage","aoe","damage@area","damage@one","self_buff","kind:passive","slot:ultimate","heal","cc:slow","charges","ally","on_kill","cc:soft@area","cc:soft@one","on:always","on:tick","on:kill","on:expire"];
+  const common=[...common0,...common0.map(a=>"t:"+a)];
+  const share=(A_,B_)=>[...new Set([...A_].filter(a=>B_.has(a)&&!skipAtom(a)&&!common.includes(a)&&FZ[a]).map(fz))].slice(0,6).join("、");
   const showX=()=>{ const h=$("xDota").value, c=$("xLol").value, ds=dset(h), ls=lset(c), i=DI[h], j=LI[c], v=XC.sim[i][j];
     const rl=XC.sim[i].filter(x=>x>v).length+1, rd=XC.sim.filter(r=>r[j]>v).length+1;
     $("xPair").innerHTML=`<b>${esc(hz(h))}</b> 和 <b>${esc(lz(c))}</b> 的相似度 <b>${v.toFixed(2)}</b>。${esc(lz(c))} 在 ${esc(hz(h))} 的英雄联盟榜上排第 ${rl}（共 ${L.length} 个），${esc(hz(h))} 在 ${esc(lz(c))} 的 Dota 2 榜上排第 ${rd}（共 ${K.length} 个）。共同特征：${esc(share(ds,ls))||"没有不常见的共同特征"}。`;
@@ -509,7 +511,7 @@ function renderDota(DO,XC){
   out.setX=(h,c)=>{ if(h&&DI[h]!==undefined) $("xDota").value=h; if(c&&LI[c]!==undefined) $("xLol").value=c; showX(); };
   out.share=share; out.dset=dset; out.lset=lset; out.lz=lz;
   const X=XC.test, LC=XC.lol_check;
-  $("xTestNote").textContent=`玩家常拿来类比的跨游戏组合，凭常识写下。调参用的一套 ${X.pairs.length} 对；没调过的新题两套共 ${X.fresh_pairs.length} 对。Dota 2 英雄去英雄联盟 ${X.dota_to_lol.of} 个英雄里找对方，随机的名次中位数约 ${X.dota_to_lol.random_median}；反过来在 Dota 2 ${X.lol_to_dota.of} 个英雄里找，随机约 ${X.lol_to_dota.random_median}。读说明文字的规则比手写模型粗多少：同一套英雄联盟检验题（${LC.models.n} 个方向），用手写模型时名次中位数 ${LC.models.median}、前 10 占 ${pc(LC.models.top10)}；只用说明文字规则时中位数 ${LC.text_rules.median}、前 10 占 ${pc(LC.text_rules.top10)}。`;
+  $("xTestNote").textContent=`玩家常拿来类比的跨游戏组合，凭常识写下。调参用的一套 ${X.pairs.length} 对；没调过的新题两套共 ${X.fresh_pairs.length} 对。Dota 2 英雄去英雄联盟 ${X.dota_to_lol.of} 个英雄里找对方，随机的名次中位数约 ${X.dota_to_lol.random_median}；反过来在 Dota 2 ${X.lol_to_dota.of} 个英雄里找，随机约 ${X.lol_to_dota.random_median}。只读说明文字的规则比手写模型粗多少（这一行只是对照，不是现在用的方法）：同一套英雄联盟检验题（${LC.models.n} 个方向），用手写模型时名次中位数 ${LC.models.median}、前 10 占 ${pc(LC.models.top10)}；只用说明文字规则时中位数 ${LC.text_rules.median}、前 10 占 ${pc(LC.text_rules.top10)}。`;
   const row2=(n,a,b)=>`<tr><td>${n}</td><td class="num">${pc(a.top5)} / ${pc(b.top5)}</td><td class="num">${pc(a.top10)} / ${pc(b.top10)}</td><td class="num">${a.median} / ${b.median}</td></tr>`;
   $("xTest").innerHTML=`<tr><th>斜线前：Dota 找英雄联盟；斜线后：英雄联盟找 Dota</th><th class="num">排进前 5</th><th class="num">排进前 10</th><th class="num">名次中位数</th></tr>`+row2("没调过的新题：技能组（本页用的）",X.fresh.dota_to_lol,X.fresh.lol_to_dota)+row2("没调过的新题：只看近战远程、射程、定位",X.fresh_traits.dota_to_lol,X.fresh_traits.lol_to_dota)+row2("调参用的一套：技能组",X.dota_to_lol,X.lol_to_dota)+row2("调参用的一套：只看近战远程、射程、定位",X.traits_only.dota_to_lol,X.traits_only.lol_to_dota);
   const xrow=([a,b,x,y])=>`<tr><td>${esc(hz(a))} – ${esc(lz(b))}</td><td class="num${x>10?" sideB":""}">${x}</td><td class="num${y>10?" sideB":""}">${y}</td></tr>`;
@@ -671,11 +673,12 @@ async function main(){
   const numOf=v=>{if(typeof v==="number")return v;const m=/-?\d+(\.\d+)?/.exec(String(v==null?"":v));return m?+m[0]:null;};
   const AA=Object.fromEntries(A.map(a=>[a.champion,a.attack_range]));
   function geom(ch,key,ab){
-    const c=ab.cast||{}, row=A.find(a=>a.champion===ch&&a.slot===key)||{};
+    const c=ab.cast||{}, row=A.find(a=>a.champion===ch&&a.slot===key)||A.find(a=>a.champion===ch&&a.slot===key[0])||{};
+    const dash=(ab.events||[]).some(e=>(e.do||[]).some(f=>f.type==="move"&&f.who==="self"&&/dash|leap|blink|jump|charge/.test(f.kind||"")));
     const full=String(c.range==null?"":c.range).replace(/min\([^()]*,\s*([\d.]+)\)/g,"$1"), sum=/^[\d.\s+*]+$/.test(full)&&/[+*]/.test(full)?full.split("+").reduce((t,x)=>t+x.split("*").reduce((m,y)=>m*parseFloat(y),1),0):null;
     let range=/global/i.test(String(c.range))?Infinity:(sum!=null&&isFinite(sum)?sum:numOf(c.range));
     if(range==null&&["direction","location","unit","vector"].includes(c.targeting)&&row.range) range=row.range>=20000?Infinity:row.range;
-    return {t:c.targeting||"none",range,width:numOf(c.width),radius:numOf(c.radius),angle:numOf(c.angle),aa:AA[ch]||0};
+    return {t:c.targeting||"none",range,width:numOf(c.width),radius:numOf(c.radius),angle:numOf(c.angle),aa:AA[ch]||0,dash};
   }
   function shape(ch,key,ab,color){
     // top-down picture of what the ability covers, every picture at the same scale (VIEW game units across)
@@ -684,7 +687,11 @@ async function main(){
     const fill=`fill="${color}" fill-opacity=".3" stroke="${color}" stroke-width="1.5"`;
     let body="", parts=[];
     if(g.range!=null) parts.push(isFinite(g.range)?`射程 ${fmt(g.range)}`:"射程 全图");
-    if(g.t==="direction"||g.t==="vector"){
+    if(g.dash&&!g.width&&!g.angle&&(g.t==="direction"||g.t==="vector"||g.t==="location")&&R!=null){
+      // the champion itself moves: a path, not a projectile that something could block
+      body=`<line x1="${ox}" y1="${oy}" x2="${ox+R-7}" y2="${oy}" stroke="${color}" stroke-width="2.5" stroke-dasharray="6 4"/><path d="M${ox+R-9},${oy-6} L${ox+R},${oy} L${ox+R-9},${oy+6}" fill="${color}"/>${rad?`<circle cx="${ox+R}" cy="${oy}" r="${rad}" ${fill}/>`:""}`;
+      parts.push("自身冲刺路径"); if(g.radius)parts.push(`落点半径 ${fmt(g.radius)}`);
+    }else if(g.t==="direction"||g.t==="vector"){
       const len=R!=null?R:(rad||0);
       if(g.angle&&len){const h=g.angle*Math.PI/360,x=ox+len*Math.cos(h),dy=len*Math.sin(h);body=`<path d="M${ox},${oy} L${x},${oy-dy} A${len},${len} 0 0 1 ${x},${oy+dy} Z" ${fill}/>`;parts.push(`${fmt(g.angle)}° 扇形`);if(R==null&&g.radius)parts.push(`半径 ${fmt(g.radius)}`);}
       else if(len){const w=Math.max(3,(g.width||60)*k);body=`<rect x="${ox}" y="${oy-w/2}" width="${len}" height="${w}" rx="1.5" ${fill}/>`;if(g.width)parts.push(`宽 ${fmt(g.width)}`);
@@ -705,7 +712,8 @@ async function main(){
   }
   function abilityCard(ch,key,ab){
     const c=ab.cast||{}, cost=c.cost||{};
-    const meta=[c.targeting&&`施放：${esc(c.targeting)}`,c.range&&`射程 ${esc(c.range)}`,c.radius&&`半径 ${esc(c.radius)}`,c.cast_time&&`前摇 ${esc(c.cast_time)} 秒`].filter(Boolean).join(" · ");
+    const TGT={direction:"朝一个方向",location:"指定地点",unit:"指定单位",vector:"画一条线",self:"对自己",self_area:"自身周围",auto:"自动生效",none:"无需目标"};
+    const meta=[c.targeting&&`施放：${esc(TGT[c.targeting]||c.targeting)}`,c.range&&`射程 ${esc(c.range)}`,c.radius&&`半径 ${esc(c.radius)}`,c.cast_time&&`前摇 ${esc(c.cast_time)} 秒`].filter(Boolean).join(" · ");
     const zh=(A.find(a=>a.champion===ch&&a.slot===key)||{}).name_zh;
     const nn=(MS.abilities[ch+"/"+key]||{}).nn||[];
     const ins=Object.entries(ab.inputs||{});
@@ -901,7 +909,7 @@ async function main(){
        $("hSameAcc").innerHTML=fresh?accMark(fresh.top10,"#m-bench","英雄联盟 30 对新题")+" 综合技能构造、连招结果、打法":"";
        $("hOtherT").textContent="Dota 2 里最像的";
        $("hOther").innerHTML=XC&&XC.near_dota[k]?tbl("dota",XC.near_dota[k],DH&&DH.share?(d=>DH.share(DH.lset(k),DH.dset(d))):null):'<tr><td class="sub">没有数据</td></tr>';
-       $("hOtherAcc").innerHTML=XC?accMark(XC.test.fresh.lol_to_dota.top10,"#m-cross","没调过的题：英雄联盟英雄在 Dota 2 里找对方")+" 只用说明文字，比左边粗":"";
+       $("hOtherAcc").innerHTML=XC?accMark(XC.test.fresh.lol_to_dota.top10,"#m-cross","没调过的题：英雄联盟英雄在 Dota 2 里找对方")+" 两款游戏的设计不同，比左边粗":"";
        const us=((CB.champions[k]||{}).units||[]).filter(u=>u.mini), lab=u=>u.seq.map(x=>x==="A"?"普攻":x).join(" → ");
        $("hComboT").innerHTML=us.length?`<tr><th>连招</th><th class="num">伤害</th><th class="num">硬控（秒）</th><th class="num">其中范围</th><th class="num">自己冲进去</th><th class="num">起手距离</th></tr>`+us.map(u=>`<tr><td><b>${lab(u)}</b></td><td class="num">${Math.round(u.v.dmg6)}</td><td class="num">${u.v.hard_cc.toFixed(1)}</td><td class="num">${u.v.hard_cc_area.toFixed(1)}</td><td class="num">${u.v.dashes>0?"是":"否"}</td><td class="num">${Math.round(u.v.reach)}</td></tr>`).join(""):'<tr><td class="sub">没有整理出有代表性的小连招。</td></tr>';
        if(MODELS[k]){ modelCur=k; renderModel(); } else $("modelView").hidden=true;
@@ -910,11 +918,11 @@ async function main(){
        const h=DO.heroes[k], same=DO.near[k].slice(0,8);
        $("hName").innerHTML=`${gb("dota")} ${esc(h.zh)} <span class="sub">${esc(h.name)}</span>`;
        $("hMeta").textContent=`${h.attack==="Melee"?"近战":"远程"} · ${AZ[h.attr]||h.attr} · ${h.roles.map(r=>RZ[r]||r).join("、")}`;
-       $("hSameT").textContent="Dota 2 里最像的"; $("hSame").innerHTML=tbl("dota",same);
-       $("hSameAcc").innerHTML=accMark(DO.test.fresh.top10,"#m-dota","40 对没调过的 Dota 2 英雄对")+" 只用说明文字规则";
+       $("hSameT").textContent="Dota 2 里最像的"; $("hSame").innerHTML=tbl("dota",same,DH&&DH.share?(d=>DH.share(DH.dset(k),DH.dset(d))):null);
+       $("hSameAcc").innerHTML=accMark(DO.test.fresh.top10,"#m-dota","40 对没调过的 Dota 2 英雄对")+" 用手写模型";
        $("hOtherT").textContent="英雄联盟里最像的";
        $("hOther").innerHTML=XC?tbl("lol",XC.near_lol[k],DH&&DH.share?(c=>DH.share(DH.dset(k),DH.lset(c))):null):'<tr><td class="sub">没有数据</td></tr>';
-       $("hOtherAcc").innerHTML=XC?accMark(XC.test.fresh.dota_to_lol.top10,"#m-cross","没调过的题：Dota 2 英雄在英雄联盟里找对方")+" 只用说明文字，比左边粗":"";
+       $("hOtherAcc").innerHTML=XC?accMark(XC.test.fresh.dota_to_lol.top10,"#m-cross","没调过的题：Dota 2 英雄在英雄联盟里找对方")+" 两款游戏的设计不同，比左边粗":"";
        $("dtAb").innerHTML=DH?DH.dotaAb(k):"";
        $("hGo").innerHTML=XC?`<button type="button" class="plain" data-go="x" data-d="${k}" data-l="${XC.near_lol[k][0][0]}">和 ${esc(LZ(XC.near_lol[k][0][0]))} 做跨游戏对比</button>`:"";
      }

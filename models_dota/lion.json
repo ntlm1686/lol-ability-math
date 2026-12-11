@@ -1,0 +1,127 @@
+{
+ "hero": "lion",
+ "state": {
+  "draining": {"kind": "timer", "on": "target", "duration": 5, "desc": "法力吸取：正在被吸取法力的目标"},
+  "kill_window": {"kind": "flag", "on": "self", "duration": null, "desc": "莱恩参与击杀的敌方英雄仍处于死亡状态"},
+  "respawn_amp": {"kind": "buff", "on": "self", "duration": 90, "desc": "复活后获得的法术增强，直到参与击杀"},
+  "fist": {"kind": "buff", "on": "self", "duration": 20, "desc": "死亡一指之后手被强化，可进行带分裂的近战攻击"},
+  "finger_kills": {"kind": "accumulator", "on": "self", "duration": null, "desc": "死亡一指或强化拳击杀的敌方英雄数，永久加伤害"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Earth Spike", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": 650, "width": 140, "length_buffer": 275, "speed": 2800, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[90, 110, 130, 150]"}, "cooldown": "[14, 13, 12, 11]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "cc", "kind": "airborne", "to": "enemies_hit", "duration": null},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[105, 170, 235, 300]"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "[1.3, 1.6, 1.9, 2.2]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；只有强驱散才能驱散",
+    "地刺以 2800 速度沿直线前进，宽 140，长度为施法距离 650 再加 275（LENGTH BUFFER）",
+    "敌人先被击飞，落地时受到伤害并眩晕；资料没给击飞时长，记为 null；眩晕时长 1.3/1.6/1.9/2.2",
+    "命中时间只算 0.3 秒施法时间，没算地刺飞行时间"
+   ]
+  },
+  "W": {
+   "name": "Hex", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "unit", "range": "[575, 600, 625, 650]",
+            "cost": {"resource": "mana", "amount": "[110, 140, 170, 200]"}, "cooldown": "[24, 20, 16, 12]"},
+   "events": [
+    {"when": "hit", "do": [
+      {"type": "cc", "kind": "polymorph", "to": "target", "duration": "[2, 2.4, 2.8, 3.2]"},
+      {"type": "buff", "stat": "MS_to_fixed", "to": "target", "amount": "120", "duration": "[2, 2.4, 2.8, 3.2]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；只有强驱散才能驱散",
+    "变成无害的动物：不能攻击、不能施法，技能被禁用；移动速度变为 120（MS_to_fixed 是自定义属性名，表示移速被设为固定值）",
+    "数据没有施法时间，这里不写"
+   ]
+  },
+  "E": {
+   "name": "Mana Drain", "kind": "channel", "max_rank": 4,
+   "inputs": {"target_empty": "目标法力已被吸空（1 是，0 否）", "on_ally": "对友方施放（1 是，0 否）"},
+   "cast": {"targeting": "unit", "range": 850, "break_distance": 1100, "cast_time": 0.3, "channel": 5.1,
+            "cost": {"resource": "none", "amount": "0"}, "cooldown": "[15, 12, 9, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "state", "op": "set", "name": "draining"},
+      {"type": "lock", "what": ["move", "attack", "cast"], "duration": 5}
+    ]},
+    {"when": "tick", "state": "draining", "every": 0.1, "if": "not on_ally", "do": [
+      {"type": "resource", "op": "spend", "resource": "target_mana", "amount": "[20, 40, 60, 120] * 0.1"},
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "[20, 40, 60, 120] * 0.1"},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.15, 0.20, 0.25, 0.30] + 0.15 * target_empty", "duration": 0.1}
+    ]},
+    {"when": "tick", "state": "draining", "every": 0.1, "if": "on_ally", "do": [
+      {"type": "resource", "op": "restore", "resource": "ally_mana", "amount": "[20, 40, 60, 120] * 0.1 * 0.50"},
+      {"type": "buff", "stat": "MS_pct", "to": "ally", "amount": "[0.15, 0.20, 0.25, 0.30] * 0.50", "duration": 0.1}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "每秒吸取 20/40/60/120 法力，每 0.1 秒结算一次；目标距离超过 1100 时中断",
+    "持续 5 秒（DURATION），数据的 CHANNEL TIME 是 5.1 秒，两者差 0.1 秒，资料没有说明差别；锁定时长按 5 秒",
+    "减速 15/20/25/30%，目标没有法力时再多 15%；按加法理解",
+    "对友方施放时按 50% 效率给法力和移速（从莱恩身上转给友方，莱恩的法力消耗未建模）",
+    "数据没有法力消耗，cost 记为 none"
+   ]
+  },
+  "D": {
+   "name": "To Hell and Back", "kind": "passive",
+   "events": [
+    {"when": "kill", "do": [
+      {"type": "state", "op": "set", "name": "kill_window"},
+      {"type": "state", "op": "clear", "name": "respawn_amp"}
+    ]},
+    {"when": "always", "if": "kill_window", "do": [
+      {"type": "buff", "stat": "debuff_duration_pct", "to": "self", "amount": "0.20"}
+    ]},
+    {"when": "custom", "desc": "莱恩复活或被复活", "do": [
+      {"type": "state", "op": "set", "name": "respawn_amp"},
+      {"type": "buff", "stat": "spell_amp", "to": "self", "amount": "0.15", "duration": 90}
+    ]}
+   ],
+   "derived": {
+    "damage_window": "中文：资料没有说明，按名字理解为造成伤害后 3 秒内敌方英雄死亡算作助攻的时间窗口，归入击杀事件"
+   },
+   "assumptions": [
+    "不能被驱散",
+    "击杀或助攻击杀敌方英雄后，在该英雄死亡期间莱恩的减益持续时间增加 20%（debuff_duration_pct 是自定义属性名）",
+    "复活后 90 秒内获得 15% 法术增强，期间一旦参与击杀就提前结束"
+   ]
+  },
+  "R": {
+   "name": "Finger of Death", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "unit", "range": 900, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[200, 400, 600]"}, "cooldown": "[110, 70, 30]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[570, 685, 800] + 20 * finger_kills", "t": 0.25},
+      {"type": "state", "op": "set", "name": "fist"},
+      {"type": "buff", "stat": "attack_range", "to": "self", "amount": "250", "duration": 20, "set_to": true},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.30", "duration": 20}
+    ]},
+    {"when": "attack_hit", "if": "fist", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "[20, 30, 40] + 20 * finger_kills"},
+      {"type": "damage", "dtype": "physical", "to": "enemies_in_cone", "amount": "0.25 * AD", "start_width": 150, "end_width": 350, "distance": 650}
+    ]},
+    {"when": "kill", "window": [0, 3], "do": [
+      {"type": "state", "op": "add", "name": "finger_kills", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "伤害在施法后再延迟 0.25 秒结算",
+    "之后 20 秒内莱恩的攻击变成 250 射程的近战攻击，移速 +30%，每次攻击额外 20/30/40 伤害并对锥形区域（起始宽 150、末端宽 350、长 650）造成 25% 分裂伤害；交替施法可关闭近战攻击（未建模）",
+    "分裂伤害按攻击力的 25% 处理，资料没说是否包含额外伤害；拳的额外伤害按物理处理，资料没写伤害类型",
+    "死亡一指或强化拳击杀敌方英雄永久加 20 伤害（同时加给一指和拳）；GRACE PERIOD = 3 理解为命中后 3 秒内目标死亡也算",
+    "资料说“击杀”，按游戏知识只算敌方英雄"
+   ]
+  }
+ }
+}

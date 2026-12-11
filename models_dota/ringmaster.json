@@ -1,0 +1,511 @@
+{
+ "hero": "ringmaster",
+ "state": {
+  "boxed": {
+   "kind": "buff",
+   "on": "target",
+   "duration": null,
+   "desc": "被装进逃脱箱里的单位（自己或友方英雄），时长随技能等级变化"
+  },
+  "bleeding": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 4,
+   "desc": "被飞刀命中后流血"
+  },
+  "spotlights": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 8,
+   "desc": "扫过区域的三盏聚光灯"
+  },
+  "wheel": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "滚到目标点后停住的奇迹之轮，最多停 4 秒"
+  },
+  "wheel_timer": {
+   "kind": "timer",
+   "on": "self",
+   "duration": null,
+   "desc": "第一个敌人被迷住后开始的爆炸倒计时"
+  },
+  "facing_wheel": {
+   "kind": "timer",
+   "on": "target",
+   "duration": null,
+   "desc": "敌方英雄连续面向轮子的计时，满 0.5 秒被迷住"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Tame the Beasts",
+   "kind": "channel",
+   "max_rank": 4,
+   "inputs": {
+    "channel_time": "实际引导的时间（0 到 1 秒）",
+    "mult": "引导时间对应的倍率（1 到 4，随引导时间指数增长）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "channel": 1,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 105, 120, 135]"
+    },
+    "cooldown": "[16, 14, 12, 10]"
+   },
+   "events": [
+    {
+     "when": "after",
+     "t": "channel_time + 0.2",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "radius": "450 - (450 - 200) * (mult - 1) / (4 - 1)",
+       "amount": "[50, 75, 100, 125] + ([180, 280, 380, 480] - [50, 75, 100, 125]) * (mult - 1) / (4 - 1)"
+      },
+      {
+       "type": "cc",
+       "kind": "fear",
+       "to": "enemies_in_area",
+       "duration": "[0.1, 0.2, 0.3, 0.4] + ([0.6, 0.8, 1, 1.2] - [0.1, 0.2, 0.3, 0.4]) * (mult - 1) / (4 - 1)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；恐惧可被驱散",
+    "最多引导 1 秒，引导结束后再用 0.2 秒甩鞭（CRACK DURATION），之后才结算",
+    "资料只说引导时间“指数式”提高伤害和恐惧时长、缩小半径，没有给公式；这里用输入 mult 表示倍率（1 到最大倍率 4），伤害、恐惧时长、半径都按 (mult-1)/(4-1) 在最小值和最大值之间插值，这是推测",
+    "半径从 450 缩小到 200；恐惧方向为远离驯兽师"
+   ]
+  },
+  "W": {
+   "name": "Escape Act",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 600,
+    "cast_time": 0.4,
+    "leash_radius": 500,
+    "cost": {
+     "resource": "mana",
+     "amount": "120"
+    },
+    "cooldown": "[38, 32, 26, 20]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "lock",
+       "to": "ally",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": 0.5
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "boxed",
+       "duration": "[2, 2.4, 2.8, 3.2]"
+      },
+      {
+       "type": "status",
+       "kind": "untargetable",
+       "to": "ally",
+       "duration": "[2, 2.4, 2.8, 3.2]"
+      },
+      {
+       "type": "status",
+       "kind": "ghost",
+       "to": "ally",
+       "duration": "[2, 2.4, 2.8, 3.2]"
+      },
+      {
+       "type": "buff",
+       "stat": "slow_resist",
+       "to": "ally",
+       "amount": "1.0",
+       "duration": "[2, 2.4, 2.8, 3.2]"
+      },
+      {
+       "type": "buff",
+       "stat": "MR",
+       "to": "ally",
+       "amount": "[0.5, 0.6, 0.7, 0.8]",
+       "duration": "[2, 2.4, 2.8, 3.2]"
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "ally",
+       "amount": "[0, 0.08, 0.16, 0.24]",
+       "duration": "[2, 2.4, 2.8, 3.2]"
+      },
+      {
+       "type": "lock",
+       "to": "ally",
+       "what": [
+        "attack",
+        "cast",
+        "items"
+       ],
+       "duration": "[2, 2.4, 2.8, 3.2]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "箱子离开施放时位置 500 半径的区域",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "boxed"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "boxed",
+     "do": [
+      {
+       "type": "move",
+       "kind": "dash",
+       "who": "ally",
+       "distance": 250,
+       "speed": 1300,
+       "acceleration": 20000
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "model_scale_time": "中文：模型缩放动画的时间，只影响表现，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "目标是自己或友方英雄，写成 ally",
+    "被装箱的单位不可选取、相位移动、100% 减速抗性、加魔抗和移动速度，同时被锁住攻击、施法、物品（缴械、沉默、禁用物品）",
+    "资料没有说明 TRANSFORM TIME 0.5 秒的作用，这里理解为装箱变身过程中目标不能行动 0.5 秒",
+    "资料没有说明，LEAP DISTANCE/LEAP SPEED/LEAP ACCELERATION 这里理解为箱子打开时单位向前跃出 250 距离、初速 1300、加速度 20000",
+    "移动速度加成按百分比理解，1 级为 0"
+   ]
+  },
+  "E": {
+   "name": "Impalement Arts",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 2400,
+    "width": 130,
+    "speed": 1350,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "1",
+    "charges": {
+     "max": 3,
+     "recharge": 17
+    }
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "first_hit",
+       "amount": "[20, 40, 60, 80]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "first_hit",
+       "strength": "1.0",
+       "duration": "[0.5, 0.6, 0.7, 0.8]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bleeding"
+      },
+      {
+       "type": "vision",
+       "duration": null,
+       "radius": 200
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "bleeding",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[0.03, 0.04, 0.05, 0.06] * t_max_hp"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "creep_hit",
+       "amount": "[60, 75, 90, 105]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "命中时间只算 0.3 秒施法时间，没算飞刀以 1350 速度飞行的时间；命中第一个敌人",
+    "流血 4 秒，每 1 秒结算一次：英雄受到最大生命 3/4/5/6% 的伤害，小兵受到 60/75/90/105 固定伤害",
+    "100% 减速持续 0.5/0.6/0.7/0.8 秒",
+    "飞刀提供 200 范围视野，资料没有给出视野持续时间",
+    "冷却 1 秒是两次施放间隔，另有 3 次充能、每 17 秒恢复一次"
+   ]
+  },
+  "D": {
+   "name": "Spotlight",
+   "kind": "active",
+   "cast": {
+    "targeting": "location",
+    "range": 1500,
+    "radius": 275,
+    "cast_time": 0.5,
+    "cost": {
+     "resource": "mana",
+     "amount": "50"
+    },
+    "cooldown": "30"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.5,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "spotlights",
+       "at": "location",
+       "count": 3,
+       "speed": 3000,
+       "sweep_radius": 450,
+       "sweep_speed": 0.785,
+       "duration": 8
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "spotlights",
+       "amount": 8
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "spotlights",
+     "every": 0.1,
+     "do": [
+      {
+       "type": "cc",
+       "kind": "blind",
+       "to": "enemies_in_area",
+       "strength": "0.45",
+       "duration": 0.3
+      },
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "enemies_in_area",
+       "duration": 0.3
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "illusions_in_area",
+       "amount": "0.30 * t_max_hp * 0.1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "三盏灯以 3000 速度飞到目标区域，然后以 0.785 的扫动速度（按弧度/秒理解）在 450 半径内扫动，每盏灯半径 275，持续 8 秒",
+    "每 0.1 秒结算：灯下敌人 45% 攻击落空、被反隐；离开灯光后效果残留 0.3 秒",
+    "幻象每秒失去最大生命 30%，写成每 0.1 秒 3%"
+   ]
+  },
+  "R": {
+   "name": "Wheel of Wonder",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "facing": "敌方英雄是否正面向轮子（1 是，0 否）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": 1400,
+    "min_range": 700,
+    "speed": 1200,
+    "radius": 500,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 225, 300]"
+    },
+    "cooldown": "[90, 80, 70]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_hit",
+       "radius": 100,
+       "distance": 100,
+       "height": 100,
+       "duration": 0.35
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "轮子滚到目标点停下",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "wheel",
+       "amount": 4
+      },
+      {
+       "type": "vision",
+       "duration": null,
+       "radius": 400
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "wheel",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[50, 70, 90] * 0.5"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "0.50",
+       "duration": 0.5
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "wheel",
+     "every": 0.25,
+     "if": "facing",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "facing_wheel",
+       "duration": 0.5
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "facing_wheel",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "charm",
+       "to": "target",
+       "duration": null
+      },
+      {
+       "type": "move",
+       "kind": "pull",
+       "who": "target",
+       "to": "wheel"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "wheel_timer",
+       "duration": "[2.5, 2.75, 3]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "wheel_timer",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[275, 425, 575]"
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "wheel"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "wheel",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[275, 425, 575]"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "vision_cone": "中文：判断敌人是否“面向”轮子用的视线锥（0.08715，像是角度的余弦/弧度值），由输入 facing 代替，不单独建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散；只迷惑敌方英雄",
+    "最少施法距离 700；轮子以 1200 速度滚向目标点，沿途把 100 半径内的敌人击退 100 距离（高度 100，0.35 秒）",
+    "停下后 500 半径内敌人每秒受到 50/70/90 伤害（每 0.5 秒结算一次）并减速 50%",
+    "面向判定每 0.25 秒检查一次（TICK RATE）；连续面向 0.5 秒的敌方英雄被迷住并被拉向轮子，写成 charm + pull，持续到轮子爆炸",
+    "第一个被迷住的英雄开始 2.5/2.75/3 秒倒计时，到时爆炸；没人被迷住时 4 秒后自动爆炸；第二个被迷住的英雄不会重新开始倒计时（未建模这一限制）",
+    "轮子提供 400 半径视野，资料没有给出时长"
+   ]
+  }
+ }
+}

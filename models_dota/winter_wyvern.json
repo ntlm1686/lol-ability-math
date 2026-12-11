@@ -1,0 +1,328 @@
+{
+ "hero": "winter_wyvern",
+ "state": {
+  "soaring": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "极寒之触飞行中，时长随等级变化"
+  },
+  "burned": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 3,
+   "desc": "被极寒冻伤：每秒损失当前生命百分比并被减速"
+  },
+  "embraced": {
+   "kind": "buff",
+   "on": "target",
+   "duration": 4,
+   "desc": "被寒冬冰茧包住的友方"
+  },
+  "cursed": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "寒冬诅咒：被冻住的敌方英雄，持续时间随进入的单位增加"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Arctic Burn",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 105, 110, 115]"
+    },
+    "cooldown": "[29, 26, 23, 20]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "soaring",
+       "duration": "[7, 8, 9, 10]"
+      },
+      {
+       "type": "status",
+       "kind": "unobstructed",
+       "to": "self",
+       "duration": "[7, 8, 9, 10]",
+       "tree_destruction_radius": 175
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "[250, 275, 300, 325]",
+       "duration": "[7, 8, 9, 10]"
+      },
+      {
+       "type": "buff",
+       "stat": "projectile_speed",
+       "to": "self",
+       "amount": "500",
+       "duration": "[7, 8, 9, 10]"
+      },
+      {
+       "type": "buff",
+       "stat": "attack_point",
+       "to": "self",
+       "amount": "0.1",
+       "duration": "[7, 8, 9, 10]"
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "if": "soaring and not burned",
+     "max_count": 5,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "burned"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "target",
+       "strength": "[0.15, 0.20, 0.25, 0.30]",
+       "duration": 3
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "burned",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[0.04, 0.06, 0.08, 0.10] * t_cur_hp * 0.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "飞行时获得无障碍移动（自造状态名 unobstructed），并摧毁 175 半径内的树",
+    "每秒损失当前生命 4/6/8/10%，每 0.5 秒结算一次，持续 3 秒；同一目标冻伤期间再被攻击不叠加（资料没有说明，按游戏知识）",
+    "资料没有说明，MAX ATTACKS 5 理解为一次飞行最多 5 次攻击附带冻伤",
+    "资料没有说明，ATTACK POINT 0.1 理解为飞行时攻击前摇变为 0.1 秒，写成 attack_point 加成",
+    "资料里的“4%”是第 1 级数值"
+   ]
+  },
+  "W": {
+   "name": "Splinter Blast",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "dist": "冰球飞到主目标的距离"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 1150,
+    "radius": 500,
+    "speed": 1200,
+    "secondary_speed": 1000,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[105, 115, 125, 135]"
+    },
+    "cooldown": "6"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.3 + min(dist / 1200, 1)",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[80, 160, 240, 320]"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.27, 0.30, 0.33, 0.36]",
+       "duration": 4
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "主目标本身完全不受影响；碎片以 1000 速度飞向主目标 500 半径内的敌人，碎片飞行时间未计入",
+    "冰球飞行时间最多 1 秒（PROJECTILE MAX TIME），写在命中时间里",
+    "可以对友方单位施放，主目标不受影响"
+   ]
+  },
+  "E": {
+   "name": "Cold Embrace",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[850, 900, 950, 1000]",
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 60, 70, 80]"
+    },
+    "cooldown": "[24, 21, 18, 15]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "embraced"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "ally",
+       "duration": 4
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "ally",
+       "amount": "1.0",
+       "dtype": "physical",
+       "duration": 4
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "embraced",
+     "every": 0.25,
+     "do": [
+      {
+       "type": "heal",
+       "to": "ally",
+       "amount": "([32, 40, 48, 56] + [0.015, 0.025, 0.035, 0.045] * t_max_hp) * 0.25"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫；不能被驱散",
+    "被包住的友方被冻住不能行动，写成对友方的眩晕；完全免疫物理伤害",
+    "每秒治疗 32/40/48/56 + 最大生命 1.5/2.5/3.5/4.5%，每 0.25 秒结算一次，t_max_hp 指被包住的友方"
+   ]
+  },
+  "P": {
+   "name": "Eldwurm's Edda",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "custom",
+     "desc": "资料没有说明触发条件",
+     "do": [
+      {
+       "type": "special",
+       "desc": "资料没有给出效果和数值，无法建模"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "资料没有说明，这个天赋技能没有描述也没有数值，只保留占位事件"
+   ]
+  },
+  "R": {
+   "name": "Winter's Curse",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "heroes_entered": "施法后进入诅咒范围的敌方英雄数",
+    "creeps_entered": "施法后进入诅咒范围的小兵数"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "radius": 525,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[150, 200, 250]"
+    },
+    "cooldown": "[100, 90, 80]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "special",
+       "desc": "先驱散目标"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "cursed",
+       "duration": "min(6, 2 + 1.5 * heroes_entered + 0.5 * creeps_entered)"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "min(6, 2 + 1.5 * heroes_entered + 0.5 * creeps_entered)"
+      },
+      {
+       "type": "cc",
+       "kind": "taunt",
+       "to": "enemies_in_area",
+       "duration": "min(6, 2 + 1.5 * heroes_entered + 0.5 * creeps_entered)"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "[50, 65, 80]",
+       "duration": "min(6, 2 + 1.5 * heroes_entered + 0.5 * creeps_entered)"
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "target",
+       "amount": "1.00",
+       "except": "冬龙及其控制单位"
+      },
+      {
+       "type": "status",
+       "kind": "damage_reduction",
+       "to": "enemies_in_area",
+       "amount": "1.00",
+       "except": "冬龙及其控制单位"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "穿透技能免疫",
+    "目标被冻住写成眩晕；525 半径内其他敌人被迫攻击被冻住的队友，写成嘲讽（对象是被冻住的队友而不是冬龙），并获得 50/65/80 攻击速度",
+    "被冻住的单位和被诅咒的单位对敌方伤害 100% 免疫，只有冬龙和她控制的单位的伤害例外",
+    "持续时间最少 2 秒，每有一个敌方英雄进入加 1.5 秒、每个小兵加 0.5 秒，最多 6 秒"
+   ]
+  }
+ }
+}

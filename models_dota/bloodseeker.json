@@ -1,0 +1,284 @@
+{
+ "hero": "bloodseeker",
+ "state": {
+  "bloodrage": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 8,
+   "desc": "血怒：加攻速和法术增强，每秒损失生命"
+  },
+  "ruptured": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "割裂：目标移动时受到伤害，时长随技能等级变化"
+  },
+  "thirst_linger": {
+   "kind": "timer",
+   "on": "self",
+   "duration": 4,
+   "desc": "嗜血渴望：条件不再满足后加成保留的时间"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Bloodrage",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0,
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "cooldown": "[14, 12, 10, 8]"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "bloodrage"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[55, 80, 105, 130]",
+       "duration": 8
+      },
+      {
+       "type": "buff",
+       "stat": "spell_amp",
+       "to": "self",
+       "amount": "[0.12, 0.16, 0.20, 0.24]",
+       "duration": 8
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "bloodrage",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "self",
+       "amount": "0.012 * HP"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫；可被驱散",
+    "持续 8 秒：攻击速度 +55/80/105/130，法术增强 +12/16/20/24%，每秒损失 1.2% 最大生命",
+    "只能对自己施放（数据为无目标）"
+   ]
+  },
+  "W": {
+   "name": "Blood Rite",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 1500,
+    "radius": 600,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[90, 100, 110, 120]"
+    },
+    "cooldown": "[15, 14, 13, 12]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.3 + 2.6",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "enemies_in_area",
+       "amount": "[100, 155, 210, 265]"
+      },
+      {
+       "type": "cc",
+       "kind": "silence",
+       "to": "enemies_in_area",
+       "duration": "[3, 4, 5, 6]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫；沉默可被驱散",
+    "描述说 2.9 秒后生效，数据是 0.3 秒施法时间 + 2.6 秒延迟，两者一致"
+   ]
+  },
+  "E": {
+   "name": "Thirst",
+   "kind": "passive",
+   "max_rank": 4,
+   "inputs": {
+    "other_heroes_sum": "除当前目标外，其他生命低于 100% 的敌方英雄各自加成比例之和（每个 = min(1, (1 - 生命比例) / (1 - 25%))）"
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.12, 0.20, 0.28, 0.36] * (min(1, max(0, (1 - t_hp_pct) / (1 - 0.25))) + other_heroes_sum)"
+      },
+      {
+       "type": "status",
+       "kind": "uncapped_move_speed",
+       "to": "self"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "t_hp_pct < 0.25",
+     "do": [
+      {
+       "type": "status",
+       "kind": "revealed",
+       "to": "target",
+       "desc": "获得该英雄的视野和真实视域"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "敌方英雄回到 100% 生命或死亡",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "thirst_linger",
+       "amount": "4"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "min_bonus_pct": "中文：生命低于 100% 开始获得加成，即公式里的 (1 - t_hp_pct)，100% 不单独出现",
+    "abilitycastpoint": "中文：被动技能数据里的施法时间 0.3，没有作用"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "敌方英雄生命低于 100% 时获得移动速度，生命越低加成越高，到 25% 时达到最大 12/20/28/36%；资料没说是百分比还是固定值，按百分比；从 100% 到 25% 线性增长是假设",
+    "多个英雄的加成叠加：当前目标按公式计算，其他英雄写成输入 other_heroes_sum",
+    "敌方英雄生命低于 25% 时获得其视野和真实视域",
+    "LINGER DURATION 4 理解为条件不满足后加成再保留 4 秒",
+    "解除移动速度上限写成状态 uncapped_move_speed"
+   ]
+  },
+  "P": {
+   "name": "Sanguivore",
+   "kind": "passive",
+   "inputs": {
+    "kill_heal_pct": "击杀回复的最大生命百分比（资料没有给出）",
+    "t_is_creep": "被击杀的是小兵时为 1，否则为 0"
+   },
+   "cast": {
+    "radius": 300
+   },
+   "events": [
+    {
+     "when": "kill",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "30 + kill_heal_pct * (1 - 0.40 * t_is_creep) * t_max_hp"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "友方在嗜血狂魔 300 范围内击杀敌方英雄",
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "(30 + kill_heal_pct * t_max_hp) / 2"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "abilitycastpoint": "中文：被动技能数据里的施法时间 0.3，没有作用"
+   },
+   "assumptions": [
+    "穿透技能免疫",
+    "击杀单位回复 30 点加目标最大生命的一定百分比；资料没有给出百分比，用输入 kill_heal_pct",
+    "CREEP LIFESTEAL REDUCTION PCT 40 理解为击杀小兵时百分比部分减少 40%",
+    "友方在附近 300 范围内击杀敌方英雄时回复一半"
+   ]
+  },
+  "R": {
+   "name": "Rupture",
+   "kind": "active",
+   "max_rank": 3,
+   "inputs": {
+    "distance_moved": "目标在一次结算中移动的距离"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 800,
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[125, 175, 225]"
+    },
+    "cooldown": "[75, 70, 65]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "0.10 * t_cur_hp"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ruptured",
+       "duration": "[7, 9, 11]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "被割裂的目标移动",
+     "if": "ruptured",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "min([0.45, 0.50, 0.55] * distance_moved, 200)"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫；不能被驱散",
+    "初始伤害为目标当前生命的 10%；持续 7/9/11 秒，期间目标每移动 1 码受到 0.45/0.5/0.55 伤害",
+    "DAMAGE CAP AMOUNT 200 资料没有说明，这里理解为单次结算伤害上限 200（防止传送等瞬移造成大量伤害）"
+   ]
+  }
+ }
+}

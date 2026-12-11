@@ -1,0 +1,115 @@
+{
+ "hero": "shredder",
+ "state": {
+  "reactive_stacks": {"kind": "stack", "on": "self", "duration": null, "desc": "活性护甲层数，每层单独计时，上限随技能等级变化"},
+  "chakram": {"kind": "entity", "on": "self", "duration": null, "desc": "锯齿飞轮停在目标点旋转"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Whirling Death", "kind": "active", "max_rank": 4,
+   "inputs": {"trees": "被砍倒的树的数量", "t_universal": "被命中的敌方英雄是全才英雄时为 1，否则为 0"},
+   "cast": {"targeting": "self_area", "radius": 325, "cast_time": 0,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[7.5, 7.0, 6.5, 6.0]"},
+   "events": [
+    {"when": "hit", "t": 0, "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_area", "amount": "[60, 120, 180, 240] + [7, 14, 21, 28] * trees"}
+    ]},
+    {"when": "hit", "t": 0, "if": "not t_universal", "do": [
+      {"type": "buff", "stat": "primary_pct", "to": "enemies_in_area", "amount": "-0.13", "duration": "[7, 9, 11, 13]"}
+    ]},
+    {"when": "hit", "t": 0, "if": "t_universal", "do": [
+      {"type": "buff", "stat": "all_attributes_pct", "to": "enemies_in_area", "amount": "-0.05", "duration": "[7, 9, 11, 13]"}
+    ]}
+   ],
+   "derived": {
+    "whirling_tick": "中文：资料没有说明这个 0.3 的用途，推测是旋转特效的时间，伤害是一次性的，不建模"
+   },
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫；属性降低可被驱散",
+    "对 325 范围内敌人造成伤害并砍倒树，每砍倒一棵树伤害 +7/14/21/28",
+    "只有敌方英雄会损失主属性 13%，持续 7/9/11/13 秒；全才英雄改为三项属性各损失 5%（STAT LOSS (UNIVERSAL)），按名字理解",
+    "属性降低带来的生命、攻击力等连带效果未建模"
+   ]
+  },
+  "W": {
+   "name": "Timber Chain", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "direction", "range": "[750, 900, 1050, 1200]", "width": 90, "speed": "[2200, 2400, 2600, 2800]", "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[60, 70, 80, 90]"}, "cooldown": "4"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "tree", "speed": "[2200, 2400, 2600, 2800]"},
+      {"type": "damage", "dtype": "true", "to": "enemies_hit", "amount": "[45, 105, 165, 225]", "radius": 225}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫",
+    "锁链（半径 90）钉住射程内碰到的第一棵树，把伐木机拉过去；没有碰到树则无效",
+    "拉动路径上 225 半径内的敌人受到伤害",
+    "命中时间只算 0.3 秒施法时间，没算锁链飞行时间"
+   ]
+  },
+  "E": {
+   "name": "Reactive Armor", "kind": "passive", "max_rank": 4,
+   "inputs": {"attacker_is_hero": "这次攻击来自英雄时为 1，否则为 0"},
+   "events": [
+    {"when": "attacked", "if": "reactive_stacks < [10, 20, 30, 40]", "do": [
+      {"type": "state", "op": "add", "name": "reactive_stacks", "amount": "min(4 if attacker_is_hero else 1, [10, 20, 30, 40] - reactive_stacks)", "duration": "[10, 12, 14, 16]"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "armor", "to": "self", "amount": "[0.4, 0.5, 0.6, 0.7] * reactive_stacks"},
+      {"type": "buff", "stat": "hp_regen", "to": "self", "amount": "[0.5, 0.6, 0.7, 0.8] * reactive_stacks"}
+    ]}
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "每次被攻击加一层，被英雄攻击加 4 层；最多 10/20/30/40 层，每层单独持续 10/12/14/16 秒",
+    "层数上限随等级变化，写在事件条件里，状态本身不写 max"
+   ]
+  },
+  "R": {
+   "name": "Chakram", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "location", "range": 1200, "radius": 200, "speed": 900, "cast_time": 0.15,
+            "cost": {"resource": "mana", "amount": "[90, 120, 150]"}, "cooldown": "8"},
+   "events": [
+    {"when": "hit", "t": 0.15, "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_hit", "amount": "[70, 140, 210]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.05 * floor((1 - t_hp_pct) * 100 / 5)", "duration": 0.5},
+      {"type": "state", "op": "set", "name": "chakram"},
+      {"type": "lock", "what": ["attack"], "duration": null}
+    ]},
+    {"when": "tick", "state": "chakram", "every": 0.5, "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_in_area", "amount": "[50, 70, 90] * 0.5"},
+      {"type": "cc", "kind": "slow", "to": "enemies_in_area", "strength": "0.05 * floor((1 - t_hp_pct) * 100 / 5)", "duration": 0.5},
+      {"type": "resource", "op": "spend", "resource": "mana", "amount": "[10, 15, 20] * 0.5"}
+    ]},
+    {"when": "recast", "do": [
+      {"type": "damage", "dtype": "true", "to": "enemies_hit", "amount": "[70, 140, 210]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.05 * floor((1 - t_hp_pct) * 100 / 5)", "duration": 0.5},
+      {"type": "state", "op": "clear", "name": "chakram"}
+    ]},
+    {"when": "custom", "desc": "伐木机离飞轮超过 2000 距离，或魔法不足", "do": [
+      {"type": "state", "op": "clear", "name": "chakram", "break_distance": 2000}
+    ]}
+   ],
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫；不能被驱散",
+    "飞轮以 900 速度飞到目标点，去程和收回时对路过的敌人造成 70/140/210 伤害",
+    "停在目标点时对 200 半径内敌人每秒 50/70/90 伤害，每 0.5 秒结算一次；每秒消耗 10/15/20 魔法",
+    "减速：目标每损失 5% 生命，减速 5%；路过时的减速持续 0.5 秒，停留时每次结算刷新",
+    "飞轮在外时伐木机不能攻击；距离超过 2000 时飞轮自动收回",
+    "飞行时间没算进命中时间；砍树未建模"
+   ]
+  },
+  "P": {
+   "name": "Exposure Therapy", "kind": "passive",
+   "events": [
+    {"when": "custom", "desc": "伐木机摧毁一棵树", "do": [
+      {"type": "resource", "op": "restore", "resource": "mana", "amount": "4"}
+    ]}
+   ],
+   "assumptions": [
+    "每摧毁一棵树回复 4 点魔法"
+   ]
+  }
+ }
+}

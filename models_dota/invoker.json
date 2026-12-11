@@ -1,0 +1,1006 @@
+{
+ "hero": "invoker",
+ "state": {
+  "quas_inst": {
+   "kind": "stack",
+   "on": "self",
+   "max": 3,
+   "duration": null,
+   "desc": "当前环绕的冰元素（Quas）个数"
+  },
+  "wex_inst": {
+   "kind": "stack",
+   "on": "self",
+   "max": 3,
+   "duration": null,
+   "desc": "当前环绕的雷元素（Wex）个数"
+  },
+  "exort_inst": {
+   "kind": "stack",
+   "on": "self",
+   "max": 3,
+   "duration": null,
+   "desc": "当前环绕的火元素（Exort）个数"
+  },
+  "invoked_spells": {
+   "kind": "stack",
+   "on": "self",
+   "max": 2,
+   "duration": null,
+   "desc": "已祈唤出、放在技能栏里的法术个数，最多 2 个"
+  },
+  "cold_snap": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "急速冷却：目标受到伤害会再次被冻结，时长随冰等级变化"
+  },
+  "freeze_cd": {
+   "kind": "timer",
+   "on": "target",
+   "duration": null,
+   "desc": "急速冷却两次冻结之间的冷却，随冰等级变化"
+  },
+  "ghost_walk": {
+   "kind": "buff",
+   "on": "self",
+   "duration": 50,
+   "desc": "幽灵漫步：隐身"
+  },
+  "tornado_lift": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "被龙卷风卷到空中，时长随冰等级变化"
+  },
+  "meteor_rolling": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "混沌陨石落地后向前滚动，滚动距离随雷等级变化"
+  },
+  "meteor_burn": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 3,
+   "desc": "被陨石点燃，持续灼烧"
+  },
+  "forge_spirit": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "熔炉精灵，存在时间随冰等级变化"
+  },
+  "ice_wall": {
+   "kind": "entity",
+   "on": "self",
+   "duration": null,
+   "desc": "冰墙，存在时间随冰等级变化"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Quas",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "self",
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    }
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "quas_inst",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "HP_regen",
+       "to": "self",
+       "amount": "[1, 2, 3, 4, 5, 6, 7, 8, 9] * quas_inst"
+      },
+      {
+       "type": "buff",
+       "stat": "STR",
+       "to": "self",
+       "amount": "1 * rank"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "rank 是冰元素的等级（数据给了 9 级，含祈唤在 6/12/18 级送的技能点）",
+    "资料没有说明，三种元素一共最多环绕 3 个，召唤新元素会挤掉最早的一个；这里只写成冰元素个数加一",
+    "每个冰元素给生命回复，按当前冰等级计算",
+    "数据标记为可驱散，资料没有说明驱散后的效果，未建模"
+   ]
+  },
+  "W": {
+   "name": "Wex",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "self",
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    }
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "wex_inst",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": "[0.006, 0.012, 0.018, 0.024, 0.03, 0.036, 0.042, 0.048, 0.054] * wex_inst"
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "self",
+       "amount": "[1, 2, 3, 4, 5, 6, 7, 8, 9] * wex_inst"
+      },
+      {
+       "type": "buff",
+       "stat": "AGI",
+       "to": "self",
+       "amount": "1 * rank"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "rank 是雷元素的等级",
+    "每个雷元素的移动速度 0.6/1.2/…/5.4 理解为百分比，资料没有写单位",
+    "资料没有说明，三种元素一共最多环绕 3 个，新元素挤掉最早的一个；这里只写成雷元素个数加一",
+    "不能被驱散"
+   ]
+  },
+  "E": {
+   "name": "Exort",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "self",
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    }
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "exort_inst",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "[2, 4, 6, 8, 10, 12, 14, 16, 18] * exort_inst"
+      },
+      {
+       "type": "buff",
+       "stat": "INT",
+       "to": "self",
+       "amount": "1 * rank"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "rank 是火元素的等级",
+    "资料没有说明，三种元素一共最多环绕 3 个，新元素挤掉最早的一个；这里只写成火元素个数加一",
+    "不能被驱散"
+   ]
+  },
+  "R": {
+   "name": "Invoke",
+   "kind": "active",
+   "inputs": {
+    "orb_levels": "冰、雷、火三种元素的等级之和"
+   },
+   "cast": {
+    "targeting": "self",
+    "cost": {
+     "resource": "none",
+     "amount": "0"
+    },
+    "cooldown": "7"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "invoked_spells",
+       "amount": "1"
+      },
+      {
+       "type": "cooldown",
+       "op": "reduce",
+       "ability": "R",
+       "amount": "0.3 * orb_levels"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "level >= 6",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "orb_ability_points",
+       "to": "self",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "level >= 12",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "orb_ability_points",
+       "to": "self",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "level >= 18",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "orb_ability_points",
+       "to": "self",
+       "amount": "1"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "按当前环绕的三个元素组合出一个法术（D、F、G、H、X1–X6 共 10 个），放进技能栏，最多同时放 2 个；新法术挤掉最早的一个，这里只写成计数加一",
+    "冷却 7 秒，每级元素减 0.3 秒，写成施放时按元素等级之和减少冷却",
+    "6、12、18 级各多给一个元素技能点",
+    "多个阿哈利姆神杖/魔晶的选择属于升级内容，未建模"
+   ]
+  },
+  "D": {
+   "name": "Cold Snap",
+   "kind": "active",
+   "max_rank": 9,
+   "inputs": {
+    "t_dmg_taken": "目标这一次受到的伤害（任何来源）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": 1000,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "100"
+    },
+    "cooldown": "19"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.05,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "cold_snap",
+       "duration": "[3, 3.4, 3.8, 4.2, 4.6, 5, 5.4, 5.8, 6.2]"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[28, 36, 44, 52, 60, 68, 76, 84, 92]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": 0.4
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "freeze_cd",
+       "duration": "[0.8, 0.77, 0.74, 0.71, 0.68, 0.65, 0.62, 0.59, 0.56]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "急速冷却期间目标受到伤害",
+     "if": "cold_snap and not freeze_cd and t_dmg_taken >= 10",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[28, 36, 44, 52, 60, 68, 76, 84, 92]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": 0.4
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "freeze_cd",
+       "duration": "[0.8, 0.77, 0.74, 0.71, 0.68, 0.65, 0.62, 0.59, 0.56]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "rank 是冰元素的等级；持续时间、冻结冷却、冻结伤害都随冰等级变化",
+    "不穿透技能免疫；可被驱散",
+    "施放时立即冻结一次并造成冻结伤害；之后目标单次受到不少于 10 点伤害、且冻结冷却已过时，再冻结 0.4 秒并造成冻结伤害",
+    "资料没有说明施放时第一次冻结是否也进入冻结冷却，这里按进入处理"
+   ]
+  },
+  "F": {
+   "name": "Ghost Walk",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "self",
+    "radius": 450,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "175"
+    },
+    "cooldown": "40"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ghost_walk"
+      },
+      {
+       "type": "status",
+       "kind": "stealth",
+       "to": "self",
+       "duration": 50
+      },
+      {
+       "type": "buff",
+       "stat": "HP_regen",
+       "to": "self",
+       "amount": "[2, 4, 6, 8, 10, 12, 14, 16, 18]",
+       "duration": 50
+      },
+      {
+       "type": "buff",
+       "stat": "mana_regen",
+       "to": "self",
+       "amount": "[2, 4, 6, 8, 10, 12, 14, 16, 18]",
+       "duration": 50
+      },
+      {
+       "type": "buff",
+       "stat": "MS_pct",
+       "to": "self",
+       "amount": [
+        -0.2,
+        -0.15,
+        -0.1,
+        -0.05,
+        0,
+        0.05,
+        0.1,
+        0.15,
+        0.2
+       ],
+       "duration": 50
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "if": "ghost_walk",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.2, 0.25, 0.3, 0.35, 0.4, 0.45, 0.5, 0.55, 0.6]",
+       "duration": 2
+      }
+     ]
+    },
+    {
+     "when": "attack_hit",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "ghost_walk"
+      }
+     ]
+    },
+    {
+     "when": "ability_cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "ghost_walk"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "ice_wall_damage_multiplier": "中文：冰墙伤害倍数 1，描述没有提到它和幽灵漫步的关系，可能属于升级或命石内容，不建模"
+   },
+   "assumptions": [
+    "列表全部按 rank 取值，但敌人减速和生命回复实际按冰等级、自身移速和魔法回复实际按雷等级；模型只有一个等级，两者等级不同时不准确",
+    "不穿透技能免疫；不能被驱散",
+    "自身移速 -20…+20 理解为百分比，资料没有写单位；列表里有负数，写成 JSON 数组（写在表达式字符串里时检查器认不出带负号的列表）",
+    "450 范围内敌人的减速写成光环，离开范围后保留 2 秒（AURA FADE TIME）",
+    "资料没有说明，攻击或施法会打破隐身，这里写成攻击/施法时结束幽灵漫步"
+   ]
+  },
+  "G": {
+   "name": "Tornado",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "direction",
+    "range": 2000,
+    "radius": 200,
+    "speed": 1000,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "140"
+    },
+    "cooldown": "27"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.05,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "tornado",
+       "at": "self",
+       "distance": "[1500, 1800, 2100, 2400, 2700, 3000, 3300, 3600, 3900]",
+       "speed": 1000
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "tornado_lift",
+       "duration": "[1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4, 2.6, 2.8]"
+      },
+      {
+       "type": "cc",
+       "kind": "airborne",
+       "to": "enemies_hit",
+       "duration": "[1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4, 2.6, 2.8]"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "enemies_hit",
+       "duration": "[1.2, 1.4, 1.6, 1.8, 2, 2.2, 2.4, 2.6, 2.8]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "tornado_lift",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "50 + [45, 90, 135, 180, 225, 270, 315, 360, 405]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "龙卷风走完全程",
+     "do": [
+      {
+       "type": "vision",
+       "radius": 200,
+       "duration": 1.75
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "twister_radius": "中文：小旋风半径 150，描述没有提到，可能属于升级或命石内容，不建模",
+    "twister_tick_rate": "中文：小旋风结算间隔 0.25 秒，描述没有提到，同上，不建模"
+   },
+   "assumptions": [
+    "列表全部按 rank 取值，但飞行距离和附加伤害实际按雷等级、浮空时间实际按冰等级；两者等级不同时不准确",
+    "不穿透技能免疫；基础驱散可以驱散",
+    "命中时间只算 0.05 秒施法时间，没算龙卷风飞行时间；伤害在落地（浮空结束）时结算",
+    "资料没有说明，浮空期间目标无敌，按游戏知识写入",
+    "龙卷风途中提供 200 视野，结束后保留 1.75 秒"
+   ]
+  },
+  "H": {
+   "name": "E.M.P.",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "location",
+    "range": 950,
+    "radius": 675,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "125"
+    },
+    "cooldown": "27"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.05 + 2.9",
+     "do": [
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "mana",
+       "to": "enemies_in_area",
+       "amount": "min(t_mana, [100, 175, 250, 325, 400, 475, 550, 625, 700])"
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "0.6 * min(t_mana, [100, 175, 250, 325, 400, 475, 550, 625, 700])"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "to": "self",
+       "amount": "0.25 * min(t_mana, [100, 175, 250, 325, 400, 475, 550, 625, 700])"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "rank 是雷元素的等级",
+    "不穿透技能免疫",
+    "施法 0.05 秒后在目标点蓄能 2.9 秒再爆炸",
+    "每烧掉 1 点魔法造成 0.6 点伤害（BURN DAMAGE 60 理解为百分比）",
+    "只有从敌方英雄身上烧掉的魔法才按 25% 回给祈求者；对非英雄单位未区分"
+   ]
+  },
+  "X1": {
+   "name": "Alacrity",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "unit",
+    "range": 700,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "15"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.05,
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "ally",
+       "amount": "[10, 22, 34, 46, 58, 70, 82, 94, 106]",
+       "duration": 9
+      },
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "ally",
+       "amount": "[10, 22, 34, 46, 58, 70, 82, 94, 106]",
+       "duration": 9
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "列表按 rank 取值，但攻速实际按雷等级、攻击力实际按火等级；两者等级不同时不准确",
+    "只能对友方英雄（含自己）施放；穿透技能免疫；可被驱散"
+   ]
+  },
+  "X2": {
+   "name": "Chaos Meteor",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "radius": 275,
+    "speed": 300,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "200"
+    },
+    "cooldown": "50"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.05 + 1.3",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "meteor",
+       "at": "target_point",
+       "count": 1,
+       "distance": "[465, 615, 780, 930, 1095, 1245, 1410, 1575, 1725]",
+       "speed": 300
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "meteor_rolling",
+       "amount": "[465, 615, 780, 930, 1095, 1245, 1410, 1575, 1725] / 300"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "meteor_rolling",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[55, 75, 95, 115, 135, 155, 175, 195, 215]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "meteor_burn"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "meteor_burn",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "target",
+       "amount": "[12, 16, 20, 24, 28, 32, 36, 40, 44]"
+      }
+     ]
+    },
+    {
+     "when": "expire",
+     "state": "meteor_rolling",
+     "do": [
+      {
+       "type": "vision",
+       "radius": 500,
+       "duration": 3
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "列表按 rank 取值，但滚动距离实际按雷等级、接触伤害和灼烧伤害实际按火等级；两者等级不同时不准确",
+    "不穿透技能免疫；灼烧可被驱散",
+    "陨石在施法 1.3 秒后落地，以 300 速度滚动，滚动时间 = 距离 / 300；每 0.5 秒对 275 范围内敌人造成一次接触伤害",
+    "被接触的敌人灼烧 3 秒，每秒受到灼烧伤害；再次接触刷新持续时间",
+    "陨石提供 500 视野，结束后保留 3 秒"
+   ]
+  },
+  "X3": {
+   "name": "Sun Strike",
+   "kind": "active",
+   "max_rank": 9,
+   "inputs": {
+    "n_hit": "被阳光击中的敌人数（至少 1）"
+   },
+   "cast": {
+    "targeting": "location",
+    "range": "global",
+    "radius": 175,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "175"
+    },
+    "cooldown": "23"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": "0.05 + 1.7",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "enemies_in_area",
+       "amount": "[175, 215, 255, 295, 335, 375, 415, 455, 495] / max(n_hit, 1)"
+      },
+      {
+       "type": "vision",
+       "radius": 400,
+       "duration": 4
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "cataclysm_cooldown": "中文：天灾（阿哈利姆神杖升级）的冷却，升级内容不建模",
+    "cataclysm_min_range": "中文：天灾落点离敌方英雄的最小距离，升级内容不建模",
+    "cataclysm_max_range": "中文：天灾落点离敌方英雄的最大距离，升级内容不建模",
+    "cataclysm_damage_pct": "中文：天灾每道阳光的伤害百分比，升级内容不建模"
+   },
+   "assumptions": [
+    "rank 是火元素的等级",
+    "纯粹伤害；穿透技能免疫",
+    "资料没有说明施法距离，按游戏知识理解为全图",
+    "伤害由所有被击中的敌人平分",
+    "落点提供 400 视野 4 秒"
+   ]
+  },
+  "X4": {
+   "name": "Forge Spirit",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "27"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "forge_spirit",
+       "at": "self",
+       "count": "min([1, 1, 1, 2, 2, 2, 2, 3, 3], [1, 1, 1, 2, 2, 2, 2, 3, 3])",
+       "damage": "[20, 30, 40, 50, 60, 70, 80, 90, 100]",
+       "mana": "[100, 150, 200, 250, 300, 350, 400, 450, 500]",
+       "armor": "[0, 1, 2, 3, 4, 5, 6, 7, 8]",
+       "attack_range": "[305, 360, 415, 470, 525, 580, 635, 690, 745]",
+       "hp": "[300, 400, 500, 600, 700, 800, 900, 1000, 1100]"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "forge_spirit",
+       "amount": "[24, 30, 36, 42, 48, 54, 60, 66, 72]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "熔炉精灵攻击敌方英雄",
+     "if": "forge_spirit",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "armor",
+       "to": "target",
+       "amount": "-[0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "列表按 rank 取值，但伤害、护甲按火等级，攻击距离、生命、持续时间按冰等级，精灵个数取冰和火两者对应个数中较小的；模型只有一个等级，两者不同时不准确",
+    "不穿透技能免疫",
+    "精灵每次攻击敌方英雄降低其护甲（ARMOR PER ATTACK），资料没有给减甲持续时间和叠加上限，未建模",
+    "SPIRIT MANA 理解为精灵的魔法值，资料没有说明它的用途"
+   ]
+  },
+  "X5": {
+   "name": "Ice Wall",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.05,
+    "width": 105,
+    "cost": {
+     "resource": "mana",
+     "amount": "125"
+    },
+    "cooldown": "23"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.05,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "ice_wall",
+       "at": "self_front",
+       "distance": 200,
+       "length": 1200,
+       "width": 105
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "ice_wall",
+       "amount": "[3, 4, 5, 6, 7, 8, 9, 10, 11]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "ice_wall",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_in_area",
+       "amount": "[30, 36, 42, 48, 54, 60, 66, 72, 78] * 0.5"
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2, 1.35, 1.5]",
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "glacier_formation_delay": "中文：冰川成形延迟 1.3 秒，描述没有提到，可能是升级/命石或冰墙逐段成形的表现参数，不建模",
+    "glacier_formation_speed": "中文：冰川成形速度 600，同上，不建模"
+   },
+   "assumptions": [
+    "列表按 rank 取值，但持续时间和减速按冰等级、每秒伤害按火等级；两者等级不同时不准确",
+    "不穿透技能免疫；不能被驱散",
+    "冰墙放在祈求者正前方 200 处，长 1200、宽 105",
+    "每 0.5 秒结算一次，每次伤害为每秒伤害的一半；站在冰墙附近的敌人被减速，离开后减速保留 2 秒",
+    "减速超过 100% 的部分理解为数据原样，实际移动速度有下限"
+   ]
+  },
+  "X6": {
+   "name": "Deafening Blast",
+   "kind": "active",
+   "max_rank": 9,
+   "cast": {
+    "targeting": "direction",
+    "range": 1000,
+    "speed": 1100,
+    "radius": 175,
+    "cast_time": 0.05,
+    "cost": {
+     "resource": "mana",
+     "amount": "250"
+    },
+    "cooldown": "36"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.05,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "sonic_wave",
+       "at": "self",
+       "count": 1,
+       "distance": 1000,
+       "speed": 1100,
+       "radius_start": 175,
+       "radius_end": 225
+      },
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "[70, 110, 150, 190, 230, 270, 310, 350, 390]"
+      },
+      {
+       "type": "move",
+       "kind": "knockback",
+       "who": "enemies_hit",
+       "duration": "[1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9]"
+      },
+      {
+       "type": "cc",
+       "kind": "disarm",
+       "to": "enemies_hit",
+       "duration": "[1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 1.9] + [1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5]"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "音波走完全程",
+     "do": [
+      {
+       "type": "vision",
+       "duration": 1.75
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "列表按 rank 取值，但伤害按火等级、击退时间按冰等级、缴械时间按雷等级；三者等级不同时不准确",
+    "不穿透技能免疫；可被驱散",
+    "命中时间只算 0.05 秒施法时间，没算音波飞行时间；音波宽度从 175 逐渐变为 225",
+    "资料没有给击退距离；缴械在击退之后开始，所以写成击退时间 + 缴械时间",
+    "RADIAL COUNT 1 理解为只发出一道音波（写成生成个数 1）"
+   ]
+  }
+ }
+}

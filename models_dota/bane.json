@@ -1,0 +1,343 @@
+{
+ "hero": "bane",
+ "state": {
+  "enfeebled": {
+   "kind": "mark",
+   "on": "target",
+   "duration": 9,
+   "desc": "虚弱：目标持续受纯粹伤害，攻击力和施法距离降低"
+  },
+  "nightmare": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "噩梦：目标沉睡，时长随等级变化"
+  },
+  "gripped": {
+   "kind": "mark",
+   "on": "target",
+   "duration": null,
+   "desc": "魔爪：被持续施法控制的目标，时长随等级变化"
+  },
+  "terrors": {
+   "kind": "stack",
+   "on": "target",
+   "max": 6,
+   "duration": null,
+   "desc": "恐惧印记：敌方英雄死于祸乱之源或其减益时永久获得，降低对祸乱之源减益的状态抗性"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Enfeeble",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": "[700, 800, 900, 1000]",
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 110, 120, 130]"
+    },
+    "cooldown": "[22, 17, 12, 7]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "enfeebled"
+      },
+      {
+       "type": "buff",
+       "stat": "AD_pct",
+       "to": "target",
+       "amount": "[-0.55, -0.60, -0.65, -0.70]",
+       "duration": 9
+      },
+      {
+       "type": "buff",
+       "stat": "cast_range_pct",
+       "to": "target",
+       "amount": "-0.30",
+       "duration": 9
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "enfeebled",
+     "every": 1,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "[12, 18, 24, 30]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；不穿透技能免疫；可被驱散",
+    "目标总攻击力降低 55/60/65/70%，施法距离降低 30%（cast_range_pct 是自定义属性名），持续 9 秒",
+    "每 1 秒造成 12/18/24/30 纯粹伤害"
+   ]
+  },
+  "W": {
+   "name": "Brain Sap",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "unit",
+    "range": 625,
+    "cast_time": 0.2,
+    "cost": {
+     "resource": "mana",
+     "amount": "[105, 120, 135, 150]"
+    },
+    "cooldown": "[17, 15, 13, 11]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "[90, 160, 230, 300]"
+      },
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "[90, 160, 230, 300]"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫",
+    "回复量等于伤害数值 90/160/230/300（HEAL/DAMAGE 同一个数），资料没说对非英雄单位是否不同"
+   ]
+  },
+  "E": {
+   "name": "Nightmare",
+   "kind": "active",
+   "max_rank": 4,
+   "inputs": {
+    "attacked_by_other": "沉睡目标被别的单位直接攻击（1 是，0 否）"
+   },
+   "cast": {
+    "targeting": "unit",
+    "range": "[550, 600, 650, 700]",
+    "cast_time": 0.4,
+    "cost": {
+     "resource": "mana",
+     "amount": "[120, 130, 140, 150]"
+    },
+    "cooldown": "[25, 22, 19, 16]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.4,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "nightmare",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "cc",
+       "kind": "sleep",
+       "to": "target",
+       "duration": "[3, 4, 5, 6]"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "target",
+       "duration": 1
+      },
+      {
+       "type": "move",
+       "kind": "walk",
+       "who": "target",
+       "speed": 110,
+       "turn_rate": 200,
+       "duration": "[3, 4, 5, 6]"
+      }
+     ]
+    },
+    {
+     "when": "damage_dealt",
+     "if": "nightmare",
+     "do": [
+      {
+       "type": "special",
+       "desc": "祸乱之源的攻击和伤害不会叫醒噩梦中的目标"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "噩梦中的目标受到其他来源的伤害",
+     "if": "nightmare",
+     "do": [
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "nightmare"
+      }
+     ]
+    },
+    {
+     "when": "custom",
+     "desc": "噩梦中的目标被别的单位直接攻击",
+     "if": "nightmare and attacked_by_other",
+     "do": [
+      {
+       "type": "cc",
+       "kind": "sleep",
+       "to": "attacker",
+       "duration": null
+      },
+      {
+       "type": "state",
+       "op": "clear",
+       "name": "nightmare"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "animation_rate": "中文：沉睡动画播放速度，只影响表现",
+    "vector_render_radius": "中文：指定行走方向时指示器的显示半径，只是界面表现"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "可对敌方或友方英雄施放；沉睡 3/4/5/6 秒，期间以 110 速度、200 转身速率朝祸乱之源指定的方向行走（交替施法时原地不动）；walk 是自定义的移动方式",
+    "NIGHTMARE INVULN TIME = 1：资料没有说明，按名字理解为刚被噩梦时 1 秒内无敌",
+    "被直接攻击时噩梦转移给攻击者，转移后的时长资料没写，记为 null",
+    "被伤害叫醒；祸乱之源自己的攻击和伤害不叫醒目标"
+   ]
+  },
+  "R": {
+   "name": "Fiend's Grip",
+   "kind": "channel",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 625,
+    "cast_time": 0.2,
+    "channel": "[4.75, 5.25, 5.75]",
+    "cost": {
+     "resource": "mana",
+     "amount": "[200, 300, 400]"
+    },
+    "cooldown": "[125, 110, 95]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.2,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "gripped",
+       "duration": "[4.75, 5.25, 5.75]"
+      },
+      {
+       "type": "cc",
+       "kind": "stun",
+       "to": "target",
+       "duration": "[4.75, 5.25, 5.75]"
+      },
+      {
+       "type": "lock",
+       "what": [
+        "move",
+        "attack",
+        "cast"
+       ],
+       "duration": "[4.75, 5.25, 5.75]"
+      }
+     ]
+    },
+    {
+     "when": "tick",
+     "state": "gripped",
+     "every": 0.5,
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "true",
+       "to": "target",
+       "amount": "[70, 110, 150] * 0.5"
+      },
+      {
+       "type": "resource",
+       "op": "spend",
+       "resource": "target_mana",
+       "amount": "0.05 * t_max_mana * 0.5"
+      },
+      {
+       "type": "resource",
+       "op": "restore",
+       "resource": "mana",
+       "amount": "0.05 * t_max_mana * 0.5"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "纯粹伤害；穿透技能免疫；只有强驱散才能驱散",
+    "持续施法 4.75/5.25/5.75 秒，目标被控制（写成眩晕）；DAMAGE 70/110/150 按每秒伤害理解，每 0.5 秒结算一次",
+    "每秒偷取目标最大法力的 5%，每 0.5 秒结算一次，偷到的法力给祸乱之源"
+   ]
+  },
+  "P": {
+   "name": "Ichor of Nyctasha",
+   "kind": "passive",
+   "events": [
+    {
+     "when": "kill",
+     "do": [
+      {
+       "type": "state",
+       "op": "add",
+       "name": "terrors",
+       "amount": "1"
+      }
+     ]
+    },
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "status_resistance",
+       "to": "target",
+       "amount": "-0.04 * terrors",
+       "vs": "bane_debuffs"
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "damage_tick_rate": "中文：资料描述没有用到这个 1 秒的间隔（可能是复用的数据），不建模"
+   },
+   "assumptions": [
+    "被祸乱之源击杀或死于其减益的敌方英雄永久获得一层恐惧，最多 6 层，每层使其对祸乱之源之后的减益状态抗性降低 4%"
+   ]
+  }
+ }
+}

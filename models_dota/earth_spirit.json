@@ -1,0 +1,143 @@
+{
+ "hero": "earth_spirit",
+ "state": {
+  "remnant": {"kind": "entity", "on": "self", "duration": 60, "desc": "石头：无敌、没有视野，可被大地之灵的技能使用"},
+  "stone_used": {"kind": "buff", "on": "self", "duration": 10, "desc": "用技能指定石头后获得的额外攻击力加成，不叠加"},
+  "magnetized": {"kind": "mark", "on": "target", "duration": 6, "desc": "被磁化的单位：每秒受到伤害"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Boulder Smash", "kind": "active", "max_rank": 4,
+   "inputs": {"is_remnant": "被踢的是石头时为 1，是英雄/单位时为 0"},
+   "cast": {"targeting": "unit", "range": 150, "radius": 180, "search_radius": 200, "speed": 900,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[20, 17, 14, 11]"},
+   "events": [
+    {"when": "hit", "if": "not is_remnant", "do": [
+      {"type": "move", "kind": "knockback", "who": "target", "distance": "[500, 600, 700, 800]", "speed": 900},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[110, 180, 250, 320]"}
+    ]},
+    {"when": "hit", "if": "is_remnant", "do": [
+      {"type": "state", "op": "set", "name": "stone_used"},
+      {"type": "move", "kind": "knockback", "who": "remnant", "distance": 2000, "speed": 900},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[110, 180, 250, 320]"},
+      {"type": "cc", "kind": "slow", "to": "enemies_hit", "strength": "0.40", "duration": "[1.75, 2.5, 3.25, 4]"}
+    ]}
+   ],
+   "derived": {"creep_multiplier": "中文：对小兵的伤害倍数为 1，与对英雄相同，无需单独建模"},
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "指定地面时踢 200 范围内最近的单位，优先石头；被踢的单位或石头沿大地之灵面向方向飞行，速度 900，路径上 180 半径内的敌人受伤",
+    "只有石头撞到的敌人会被减速 40%；石头飞 2000 码，其他单位飞 500/600/700/800 码",
+    "被踢的敌方单位本身是否受伤资料没有说明，按“飞行的单位伤害撞到的敌人”只写了撞到的敌人"
+   ]
+  },
+  "W": {
+   "name": "Rolling Boulder", "kind": "active", "max_rank": 4,
+   "inputs": {"via_remnant": "滚动途中经过石头时为 1，否则为 0"},
+   "cast": {"targeting": "location", "range": 3000, "radius": 160, "speed": 1000,
+            "cost": {"resource": "mana", "amount": "50"}, "cooldown": "[16, 12, 8, 4]"},
+   "events": [
+    {"when": "after", "t": 0.6, "if": "not via_remnant", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "distance": 800, "speed": 1000}
+    ]},
+    {"when": "after", "t": 0.6, "if": "via_remnant", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target_location", "distance": "800 * 2", "speed": 1600},
+      {"type": "state", "op": "clear", "name": "remnant"},
+      {"type": "state", "op": "set", "name": "stone_used"}
+    ]},
+    {"when": "hit", "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[60, 70, 80, 90] + 1.0 * STR"},
+      {"type": "cc", "kind": "stun", "to": "enemies_hit", "duration": "[0.3, 0.5, 0.7, 0.9] + via_remnant * [0.3, 0.5, 0.7, 0.9]"}
+    ]},
+    {"when": "custom", "desc": "撞到敌方英雄或自己被眩晕", "do": [
+      {"type": "special", "desc": "滚动立即停止"}
+    ]}
+   ],
+   "derived": {"destroy_stone": "中文：开关值 1，表示滚过的石头会被摧毁，已用清除 remnant 状态表示"},
+   "assumptions": [
+    "不穿透技能免疫；眩晕只有强驱散才能驱散",
+    "0.6 秒延迟后开始滚动；伤害 = 60/70/80/90 + 100% 力量",
+    "经过石头时距离翻倍（800 × 2）、速度变为 1600，眩晕时间加 0.3/0.5/0.7/0.9 秒",
+    "撞到敌方英雄即停下并对路径上 160 半径内的敌人造成伤害和眩晕；用 hit 表示命中时刻，没有算滚动时间",
+    "经过石头也算用技能指定石头，触发石头的攻击力加成，这是按 D 技能描述的推断"
+   ]
+  },
+  "E": {
+   "name": "Geomagnetic Grip", "kind": "active", "max_rank": 4,
+   "inputs": {"is_remnant": "拉的是石头时为 1，是友方单位时为 0"},
+   "cast": {"targeting": "unit", "range": "[1000, 1100, 1200, 1300]", "range_ally": "[550, 600, 650, 700]", "radius": 180, "cast_time": 0.1,
+            "cost": {"resource": "mana", "amount": "75"}, "cooldown": "13"},
+   "events": [
+    {"when": "hit", "t": 0.1, "if": "is_remnant", "do": [
+      {"type": "state", "op": "set", "name": "stone_used"},
+      {"type": "move", "kind": "pull", "who": "remnant", "to": "self", "speed": 900, "distance": 1400},
+      {"type": "damage", "dtype": "magic", "to": "enemies_hit", "amount": "[75, 150, 225, 300]"},
+      {"type": "cc", "kind": "silence", "to": "enemies_hit", "duration": "[2.3, 2.7, 3.1, 3.5]"}
+    ]},
+    {"when": "hit", "t": 0.1, "if": "not is_remnant", "do": [
+      {"type": "move", "kind": "pull", "who": "ally", "to": "self", "speed": 600, "distance": 1400},
+      {"type": "cc", "kind": "silence", "to": "enemies_hit", "duration": "[2.3, 2.7, 3.1, 3.5]"}
+    ]}
+   ],
+   "derived": {"speed": "中文：数据里另有一个速度 800，资料没有说明它用在哪里（石头 900、友方 600 已分别建模），不单独建模"},
+   "assumptions": [
+    "不穿透技能免疫；沉默可被驱散",
+    "被拉的石头或友方单位路径上 180 半径内的敌人被沉默；只有石头造成伤害",
+    "对友方单位施法距离为 550/600/650/700，对石头为 1000/1100/1200/1300",
+    "最多拉动 1400 码（TOTAL PULL DISTANCE）"
+   ]
+  },
+  "D": {
+   "name": "Stone Remnant", "kind": "active",
+   "inputs": {"unused_charges": "没有用掉的石头充能数（0–7）"},
+   "cast": {"targeting": "location", "range": 1100, "charges": {"max": 7, "recharge": 18}},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "spawn", "entity": "石头", "at": "target_location"},
+      {"type": "state", "op": "set", "name": "remnant"}
+    ]},
+    {"when": "always", "do": [
+      {"type": "buff", "stat": "AD_pct", "to": "self", "amount": "0.03 * unused_charges"}
+    ]},
+    {"when": "always", "if": "stone_used", "do": [
+      {"type": "buff", "stat": "AD_pct", "to": "self", "amount": "0.075"}
+    ]}
+   ],
+   "derived": {"rolling_offset_distance": "中文：资料没有说明 150 码偏移的用途（推测与巨石翻滚时石头放置位置有关），不建模"},
+   "assumptions": [
+    "石头持续 60 秒，最多 7 次充能，每 18 秒恢复一次",
+    "每个未用的充能加 3% 攻击力；用技能指定石头后额外加 7.5% 攻击力 10 秒，不叠加（state stone_used）",
+    "资料说的是“bonus damage”，按数据键名 attack_damage 理解为攻击力百分比加成"
+   ]
+  },
+  "R": {
+   "name": "Magnetize", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self_area", "range": 350, "radius": 350, "cast_time": 0.2,
+            "cost": {"resource": "mana", "amount": "100"}, "cooldown": "[100, 90, 80]"},
+   "events": [
+    {"when": "hit", "t": 0.2, "do": [{"type": "state", "op": "set", "name": "magnetized"}]},
+    {"when": "tick", "state": "magnetized", "every": 1, "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[40, 80, 120]"}
+    ]},
+    {"when": "custom", "desc": "被磁化的英雄 600 范围内有石头", "do": [
+      {"type": "state", "op": "clear", "name": "remnant"},
+      {"type": "state", "op": "set", "name": "magnetized", "radius": 600, "to": "enemies_in_area"}
+    ]},
+    {"when": "custom", "desc": "一个被磁化的敌方英雄受到巨石冲击或地磁之握的效果", "do": [
+      {"type": "special", "desc": "所有被磁化的英雄共享这个效果"}
+    ]}
+   ],
+   "derived": {
+    "rock_explosion_delay": "中文：8 秒的石头爆炸延迟资料描述没有提到，不清楚何时生效，不建模",
+    "silence_duration": "中文：5 秒沉默资料描述没有提到（可能属于升级效果），不知道作用对象，不建模",
+    "slow_duration": "中文：2 秒减速资料描述没有提到（可能属于升级效果），不知道作用对象和强度，不建模"
+   },
+   "assumptions": [
+    "穿透技能免疫；可被驱散",
+    "磁化 350 半径内的单位 6 秒，每 1 秒造成 40/80/120 魔法伤害",
+    "被磁化英雄 600 范围内的石头爆炸并被摧毁，刷新 600 范围内所有敌人的磁化时间，可以反复发生",
+    "共享巨石冲击/地磁之握效果的机制无法用现有效果表达，写成 special"
+   ]
+  }
+ }
+}

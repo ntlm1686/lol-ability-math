@@ -1,0 +1,319 @@
+{
+ "hero": "terrorblade",
+ "state": {
+  "reflection": {
+   "kind": "entity",
+   "on": "target",
+   "duration": 5,
+   "desc": "倒影：每个受影响敌方英雄对应一个无敌幻象，攻击本体"
+  },
+  "image": {
+   "kind": "entity",
+   "on": "self",
+   "duration": 34,
+   "desc": "魔法镜像幻象"
+  },
+  "meta": {
+   "kind": "buff",
+   "on": "self",
+   "duration": null,
+   "desc": "魔化：变身恶魔，远程攻击"
+  }
+ },
+ "abilities": {
+  "Q": {
+   "name": "Reflection",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "location",
+    "range": 700,
+    "radius": 400,
+    "cast_time": 0.3,
+    "cost": {
+     "resource": "mana",
+     "amount": "[60, 65, 70, 75]"
+    },
+    "cooldown": "[23, 20, 17, 14]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.3,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "每个敌方英雄的倒影幻象",
+       "at": "enemies_in_area"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "reflection"
+      },
+      {
+       "type": "status",
+       "kind": "invulnerable",
+       "to": "reflection",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "damage_out_pct",
+       "to": "reflection",
+       "amount": "[-0.70, -0.55, -0.40, -0.25]",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "item_potency",
+       "to": "reflection",
+       "amount": "0.25",
+       "duration": 5
+      },
+      {
+       "type": "cc",
+       "kind": "slow",
+       "to": "enemies_in_area",
+       "strength": "[0.15, 0.20, 0.25, 0.30]",
+       "duration": 5
+      },
+      {
+       "type": "buff",
+       "stat": "AS",
+       "to": "enemies_in_area",
+       "amount": "[-15, -20, -25, -30]",
+       "duration": 5
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "倒影是目标英雄的幻象，造成 30/45/60/75% 伤害（输出 -70/-55/-40/-25%），物品效能 25%，持续 5 秒，攻击自己的本体",
+    "减速和攻速减缓持续时间资料没有单独给出，按倒影持续 5 秒写；攻速减缓写成同数值的 AS 减少"
+   ]
+  },
+  "W": {
+   "name": "Conjure Image",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cast_time": 0.15,
+    "cost": {
+     "resource": "mana",
+     "amount": "[50, 60, 70, 80]"
+    },
+    "cooldown": "16"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.15,
+     "do": [
+      {
+       "type": "spawn",
+       "entity": "恐怖利刃的幻象",
+       "at": "self"
+      },
+      {
+       "type": "state",
+       "op": "set",
+       "name": "image"
+      },
+      {
+       "type": "buff",
+       "stat": "damage_out_pct",
+       "to": "image",
+       "amount": "[-0.75, -0.70, -0.65, -0.60]",
+       "duration": 34
+      },
+      {
+       "type": "buff",
+       "stat": "damage_taken_pct",
+       "to": "image",
+       "amount": "1.50",
+       "duration": 34
+      }
+     ]
+    }
+   ],
+   "derived": {
+    "show_particle_effect": "中文：开关值 1，只控制特效显示，不建模",
+    "appear_as_illusion": "中文：开关值 1，表示镜像对敌人显示为幻象，属于显示设定，不建模"
+   },
+   "assumptions": [
+    "幻象造成 25/30/35/40% 伤害（输出 -75/-70/-65/-60%），受到 150% 伤害，持续 34 秒",
+    "资料的 ILLUSION INCOMING DAMAGE 150 理解为受到伤害的总百分比 150%"
+   ]
+  },
+  "E": {
+   "name": "Metamorphosis",
+   "kind": "active",
+   "max_rank": 4,
+   "cast": {
+    "targeting": "self",
+    "cost": {
+     "resource": "mana",
+     "amount": "100"
+    },
+    "cooldown": "[145, 140, 135, 130]",
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "after",
+     "t": 0.35,
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "meta",
+       "duration": "[35, 40, 45, 50]"
+      },
+      {
+       "type": "buff",
+       "stat": "attack_range",
+       "to": "self",
+       "amount": "[300, 350, 400, 450]",
+       "duration": "[35, 40, 45, 50]"
+      },
+      {
+       "type": "buff",
+       "stat": "AD",
+       "to": "self",
+       "amount": "[20, 40, 60, 80]",
+       "duration": "[35, 40, 45, 50]"
+      },
+      {
+       "type": "buff",
+       "stat": "BAT",
+       "to": "self",
+       "amount": "1.5",
+       "duration": "[35, 40, 45, 50]"
+      },
+      {
+       "type": "special",
+       "desc": "1200 范围内恐怖利刃的幻象同样变身"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不能被驱散",
+    "变身需要 0.35 秒；变身后攻击变为远程，攻击距离 +300/350/400/450，攻击力 +20/40/60/80",
+    "BASE ATTACK TIME 1.5 是变身后的基础攻击间隔（替换原值），写成 BAT 1.5",
+    "魔化期间的攻击伤害是物理伤害"
+   ]
+  },
+  "D": {
+   "name": "Terror Wave",
+   "kind": "active",
+   "cast": {
+    "targeting": "self",
+    "cost": {
+     "resource": "mana",
+     "amount": "75"
+    },
+    "cooldown": "85"
+   },
+   "events": [
+    {
+     "when": "cast",
+     "do": [
+      {
+       "type": "state",
+       "op": "set",
+       "name": "meta"
+      }
+     ]
+    },
+    {
+     "when": "hit",
+     "do": [
+      {
+       "type": "damage",
+       "dtype": "magic",
+       "to": "enemies_hit",
+       "amount": "250"
+      },
+      {
+       "type": "cc",
+       "kind": "fear",
+       "to": "enemy_heroes_hit",
+       "duration": 2
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "可被驱散；穿透技能免疫情况数据没有给出",
+    "波从恐怖利刃向四周扩散，波的速度和最大半径数据没有给出；命中时刻用 hit 表示",
+    "只有敌方英雄被恐惧 2 秒；伤害对所有被波碰到的敌方单位",
+    "给恐怖利刃的“短时间”魔化时长数据没有给出，meta 状态不写时长"
+   ]
+  },
+  "R": {
+   "name": "Sunder",
+   "kind": "active",
+   "max_rank": 3,
+   "cast": {
+    "targeting": "unit",
+    "range": 475,
+    "cast_time": 0.35,
+    "cost": {
+     "resource": "mana",
+     "amount": "[100, 75, 50]"
+    },
+    "cooldown": "[110, 75, 40]"
+   },
+   "events": [
+    {
+     "when": "hit",
+     "t": 0.35,
+     "do": [
+      {
+       "type": "heal",
+       "to": "self",
+       "amount": "max(t_hp_pct, [0.35, 0.30, 0.25]) * HP - cur_hp"
+      },
+      {
+       "type": "heal",
+       "to": "target",
+       "amount": "max(hp_pct, [0.35, 0.30, 0.25]) * t_max_hp - t_cur_hp"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "不穿透技能免疫；可以对友方或敌方英雄施放",
+    "交换双方当前生命百分比，交换后的百分比至少为 35/30/25%；写成两个 heal 效果，结果为负数时表示扣除生命（不算伤害，不受减伤影响）",
+    "hp_pct 和 t_hp_pct 按 0–1 的比例理解"
+   ]
+  },
+  "F": {
+   "name": "Dark Unity",
+   "kind": "passive",
+   "cast": {
+    "radius": 1200
+   },
+   "events": [
+    {
+     "when": "always",
+     "do": [
+      {
+       "type": "buff",
+       "stat": "AD_pct",
+       "to": "illusions_in_area",
+       "amount": "0.60"
+      }
+     ]
+    }
+   ],
+   "assumptions": [
+    "1200 范围内恐怖利刃制造的幻象攻击力 +60%；资料没有说明是基础攻击力还是总攻击力，按百分比加成写"
+   ]
+  }
+ }
+}

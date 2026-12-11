@@ -1,0 +1,163 @@
+{
+ "hero": "undying",
+ "state": {
+  "decay_stacks": {"kind": "accumulator", "on": "self", "duration": null, "desc": "腐朽偷到的力量层数，每层持续时间随技能等级变化"},
+  "tombstone": {"kind": "entity", "on": "self", "duration": 30, "desc": "墓碑，存在期间不断在周围敌人身边召唤僵尸"},
+  "zombie": {"kind": "entity", "on": "self", "duration": null, "desc": "僵尸（墓碑或血肉傀儡召唤），攻击敌人"},
+  "bitten": {"kind": "mark", "on": "target", "duration": 3, "desc": "被僵尸之咬变成僵尸的英雄"},
+  "flesh_golem": {"kind": "buff", "on": "self", "duration": 40, "desc": "血肉傀儡变身中"}
+ },
+ "abilities": {
+  "Q": {
+   "name": "Decay", "kind": "active", "max_rank": 4,
+   "inputs": {"heroes_hit": "范围内被命中的敌方英雄数"},
+   "cast": {"targeting": "location", "range": 650, "radius": 325, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "110"}, "cooldown": "[13, 10, 7, 4]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "enemies_in_area", "amount": "[20, 60, 100, 140]"},
+      {"type": "damage", "dtype": "magic", "to": "creeps_in_area", "amount": "2 * [20, 60, 100, 140]"},
+      {"type": "buff", "stat": "STR", "to": "enemies_in_area", "amount": "-4", "duration": "[21, 24, 27, 30]"},
+      {"type": "buff", "stat": "STR", "to": "self", "amount": "4 * heroes_hit", "duration": "[21, 24, 27, 30]"},
+      {"type": "state", "op": "add", "name": "decay_stacks", "amount": "heroes_hit"}
+    ]}
+   ],
+   "derived": {
+    "decay_duration": "中文：STEAL DURATION 35 秒，与 DURATION 21/24/27/30 冲突，资料没有说明哪个用于力量偷取；模型用随等级变化的那个",
+    "str_scale_up": "中文：数值 2，描述没有提到，含义不明（可能与升级效果有关），不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "每个被命中的敌方英雄失去 4 点力量，不朽尸王每命中一个英雄获得 4 点力量，持续 21/24/27/30 秒",
+    "对小兵造成 2 倍伤害，单独写成对 creeps_in_area 的伤害"
+   ]
+  },
+  "W": {
+   "name": "Soul Rip", "kind": "active", "max_rank": 4,
+   "inputs": {"units_nearby": "不朽尸王周围 1300 范围内的单位数（最多计 10 个）", "on_ally": "目标是友方时为 1，敌方时为 0", "on_tombstone": "目标是墓碑时为 1"},
+   "cast": {"targeting": "unit", "range": 750, "radius": 1300, "cast_time": 0.3,
+            "cost": {"resource": "mana", "amount": "[80, 90, 100, 110]"}, "cooldown": "[15, 12, 9, 6]"},
+   "events": [
+    {"when": "hit", "t": 0.3, "if": "not on_ally and not on_tombstone", "do": [
+      {"type": "damage", "dtype": "magic", "to": "target", "amount": "[14, 26, 38, 50] * min(units_nearby, 10)"}
+    ]},
+    {"when": "hit", "t": 0.3, "if": "on_ally", "do": [
+      {"type": "heal", "to": "ally", "amount": "[14, 26, 38, 50] * min(units_nearby, 10)"}
+    ]},
+    {"when": "hit", "t": 0.3, "if": "on_tombstone", "do": [
+      {"type": "heal", "to": "tombstone", "amount": "[1, 2, 3, 4]"}
+    ]},
+    {"when": "hit", "t": 0.3, "do": [
+      {"type": "damage", "dtype": "magic", "to": "units_in_rip_radius_each", "amount": "[14, 26, 38, 50]"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫",
+    "周围 1300 范围内每个单位（最多 10 个）贡献 14/26/38/50 的伤害或治疗",
+    "被抽取生命的周围单位各受到每单位数值的伤害；资料没说是否包括友方单位和不朽尸王自己、是否致死，这里写成魔法伤害",
+    "治疗墓碑时回复 1/2/3/4 点（墓碑生命按攻击次数计）"
+   ]
+  },
+  "E": {
+   "name": "Tombstone", "kind": "active", "max_rank": 4,
+   "cast": {"targeting": "location", "range": 500, "radius": 1200, "cast_time": 0.6,
+            "cost": {"resource": "mana", "amount": "[125, 150, 175, 200]"}, "cooldown": "80"},
+   "events": [
+    {"when": "hit", "t": 0.6, "do": [
+      {"type": "spawn", "entity": "tombstone", "at": "location", "duration": 30, "hp": "[5, 6, 7, 8]"},
+      {"type": "state", "op": "set", "name": "tombstone", "amount": "30"}
+    ]},
+    {"when": "tick", "state": "tombstone", "every": "[4, 3.6, 3.2, 2.8]", "do": [
+      {"type": "spawn", "entity": "zombie", "at": "enemies_in_area", "hp": 1},
+      {"type": "state", "op": "add", "name": "zombie", "amount": "1"}
+    ]}
+   ],
+   "derived": {
+    "bunker_units": "中文：数值 1，描述没有提到墓碑的“掩体”机制，含义不明，不建模",
+    "tombstone_grab_radius": "中文：数值 350，与掩体机制有关，描述没有说明，不建模",
+    "tombstone_bunker_cd": "中文：数值 2，与掩体机制有关，描述没有说明，不建模",
+    "tombstone_stun_penalty": "中文：数值 2，描述没有提到，含义不明，不建模"
+   },
+   "assumptions": [
+    "不穿透技能免疫",
+    "墓碑存在 30 秒，生命 5/6/7/8（按攻击次数计）",
+    "每 4/3.6/3.2/2.8 秒在墓碑 1200 范围内每个敌方单位旁召唤一个生命为 1 的僵尸",
+    "僵尸的攻击伤害和死亡之欲的减速、加速数值资料里没有，未建模"
+   ]
+  },
+  "D": {
+   "name": "Zombie Bite", "kind": "active", "max_rank": 1,
+   "inputs": {"target_moved": "扑咬期间目标移动的距离", "is_creep": "目标是小兵时为 1"},
+   "cast": {"targeting": "unit", "range": 400, "cost": {"resource": "mana", "amount": "70"}, "cooldown": "18"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "move", "kind": "dash", "who": "self", "to": "target", "distance": 250, "duration": 0.2}
+    ]},
+    {"when": "hit", "t": 0.2, "if": "target_moved <= 150", "do": [
+      {"type": "damage", "dtype": "physical", "to": "target", "amount": "AD + 250"},
+      {"type": "heal", "to": "self", "amount": "AD + 250"}
+    ]},
+    {"when": "hit", "t": 0.2, "if": "target_moved <= 150 and not is_creep", "do": [
+      {"type": "state", "op": "set", "name": "bitten", "amount": "3"},
+      {"type": "cc", "kind": "silence", "to": "target", "duration": 3},
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "0.25", "duration": 3},
+      {"type": "buff", "stat": "damage_out_pct", "to": "target", "amount": "-0.40", "duration": 3},
+      {"type": "status", "kind": "melee_attack", "to": "target", "duration": 3}
+    ]},
+    {"when": "kill", "if": "is_creep", "do": [
+      {"type": "spawn", "entity": "zombie", "at": "target", "duration": 20, "hp": 3}
+    ]}
+   ],
+   "derived": {
+    "bonus_attack_range": "中文：施法距离 400 = 近战攻击距离 150 + 加成 250，已写在 cast.range 里"
+   },
+   "assumptions": [
+    "不穿透技能免疫；可被驱散",
+    "max_rank 写 1：数据只有一个等级",
+    "不朽尸王先向目标扑出 250 距离（0.2 秒）再咬；目标在此期间离开 150 以上就咬空（按 miss_distance 的名字理解）",
+    "伤害 = 攻击力 + 250 物理伤害，并回复等量生命（未计护甲减免）",
+    "被咬的英雄 3 秒内变为近战、被沉默、减速 25%、造成的伤害降低 40%；“变为近战”写成自造状态 melee_attack",
+    "被咬的小兵直接死亡，变成可控制的僵尸 20 秒，生命 3；写在击杀事件里"
+   ]
+  },
+  "F": {
+   "name": "Ceaseless Dirge", "kind": "passive",
+   "cast": {"cooldown": "480"},
+   "events": [
+    {"when": "custom", "desc": "不朽尸王死亡", "do": [
+      {"type": "heal", "to": "self", "amount": "HP", "t": 2},
+      {"type": "special", "desc": "死亡 2 秒后复活"}
+    ]}
+   ],
+   "assumptions": [
+    "资料没有说明，按名字和数据 respawn_delay 理解为：不朽尸王死亡后 2 秒复活，冷却 480 秒",
+    "资料没有说明，复活后的生命按满血写",
+    "不能被驱散"
+   ]
+  },
+  "R": {
+   "name": "Flesh Golem", "kind": "active", "max_rank": 3,
+   "cast": {"targeting": "self", "cast_time": 0, "cost": {"resource": "mana", "amount": "[100, 125, 150]"}, "cooldown": "140"},
+   "events": [
+    {"when": "cast", "do": [
+      {"type": "state", "op": "set", "name": "flesh_golem", "amount": "40"},
+      {"type": "buff", "stat": "STR", "to": "self", "amount": "[0.40, 0.50, 0.60] * STR", "duration": 40},
+      {"type": "buff", "stat": "MS_pct", "to": "self", "amount": "0.25", "duration": 40}
+    ]},
+    {"when": "attack_hit", "if": "flesh_golem", "do": [
+      {"type": "cc", "kind": "slow", "to": "target", "strength": "[0.30, 0.35, 0.40]", "duration": 3},
+      {"type": "buff", "stat": "damage_taken_pct", "to": "target", "amount": "[0.20, 0.25, 0.30]", "duration": 3},
+      {"type": "spawn", "entity": "zombie", "at": "target", "count": 1, "duration": 15, "padding": 36},
+      {"type": "state", "op": "add", "name": "zombie", "amount": "1"}
+    ]}
+   ],
+   "assumptions": [
+    "不穿透技能免疫；不能被驱散",
+    "力量增加 40/50/60%，按变身时的力量计算，不迭代",
+    "移动速度加成 25 理解为百分比",
+    "攻击命中时目标减速 30/35/40%，受到的伤害增加 20/25/30%，数据把 3 秒写作伤害增强持续时间，这里减速也用 3 秒",
+    "每次攻击在目标旁召唤 1 个墓碑僵尸，存在 15 秒；spawn padding 36 是召唤位置间距"
+   ]
+  }
+ }
+}
