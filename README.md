@@ -12,3 +12,16 @@
 原始数据不在仓库里：需要 Riot Data Dragon（16.24.1，`championFull` 的 en_US 和 zh_CN）和 Meraki Analytics 的 `champions.json`，放到 `data/raw/` 下，分别命名为 `ddragon_en.json`、`ddragon_zh.json`、`meraki_champions.json`。
 
 模型由 AI 依据社区资料逐个编写，数字经程序核对，机制未在游戏内逐一验证。本项目与 Riot Games 无关。
+
+## 重新生成
+
+```
+python src/build_features.py data/raw out     # 关键词标签、冷却、伤害公式
+python src/model_tags.py models out           # 用技能模型推出的标签和类别替换关键词版本
+python src/analyze.py out                     # 统计和预测
+python src/similarity.py out                  # 标签空间大小
+python src/check_models.py data/raw models    # 校验模型
+python src/model_similarity.py models out     # 相似度
+python src/benchmark.py out                   # 和玩家共识对照（之后再跑一次 model_similarity.py 把结果写进页面数据）
+python src/make_site.py out site
+```
