@@ -2,247 +2,419 @@
 
 Usage: python model_similarity.py <models_dir> <out_dir>
 
-Each ability becomes a bag of structural features read off its events:
-  effect atoms   "cc:stun", "move:pull", "status:untargetable", "damage:magic", "buff:AS", ...
-  who it hits    "cc:stun@single" vs "cc:stun@area" vs "@self"
-  triggers       "on:recast", "on:attack_hit", "on:tick", ...
-  state kinds    "state:stack", "state:mark", ...
-  cast shape     "cast:direction", "kind:toggle", "charges"
-plus a small numeric part (cooldown, range, cast time, cc duration).
-Ability similarity = IDF-weighted cosine on the atoms (80%) + numeric closeness (20%).
-Champion similarity = passive vs passive + best one-to-one matching of the remaining abilities (Hungarian).
+Each ability becomes a bag of structural features ("atoms") read off its model, written the way players
+describe abilities rather than the way the model stores them:
+  what it does     "cc:hard@area", "displace:pull", "move:dash@self", "status:immune@self", "heal@ally", ...
+  families         stun / root / knock-up / charm ... all count as hard crowd control; untargetable / invulnerable /
+                   stasis all count as "immune"; AS, AS_pct, bonus_AS_pct are all "AS"
+  side and scope   self / ally / enemy, single target / area
+  where and when   range bucket (melee ... global), ultimate or passive, triggers (on attack, on kill, ...)
+  keywords         terrain, death / revive, clone, trap -- picked up from the model's free-text parts
+plus a small numeric part (cooldown, range, cast time, cc duration, damage at the reference stats)
+and the similarity of the official tooltip text, which covers what the structure does not express.
+
+Ability similarity  = w_atom * cosine(atoms, IDF-weighted) + w_num * numeric closeness + w_text * cosine(tooltip TF-IDF)
+Champion similarity = (1 - w_champ) * kit + w_champ * champion traits
+                kit = mix of  (a) passive vs passive + best one-to-one matching of the other abilities (Hungarian)
+                              (b) cosine of the two champions' whole-kit atom bags ("has a stealth somewhere")
+benchmark.py measures how well the result agrees with how players group abilities and champions.
 """
 import collections
 import json
 import math
+import re
 import sys
 from pathlib import Path
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-MODELS, OUT = Path(sys.argv[1]), Path(sys.argv[2])
-DD = json.load(open(MODELS.parent / "data" / "raw" / "ddragon_en.json", encoding="utf-8"))["data"]
-ZH = {r["champion"]: r["champion_zh"] for r in json.load(open(OUT / "abilities.json", encoding="utf-8"))["abilities"]}
-NAMEZH = {(r["champion"], r["slot"]): r["name_zh"] for r in
-          json.load(open(OUT / "abilities.json", encoding="utf-8"))["abilities"]}
+sys.path.insert(0, str(Path(__file__).parent))
+from model_lib import evaluate
 
-SINGLE = {"target", "first_hit", "ally", "first_enemy", "first_champion"}
-SELF = {"self"}
+CFG = {"w_atom": 0.9, "w_num": 0.1, "w_text": 0.0, "w_champ": 0.25, "w_bag": 0.3, "w_prof": 0.4, "families": True}
+
+HARD = {"stun", "root", "airborne", "suppress", "charm", "fear", "taunt", "sleep", "knockdown", "polymorph"}
+IMMUNE = {"untargetable", "invulnerable", "stasis"}
+STEALTH = {"stealth", "camouflage", "invisible"}
+CC_IMMUNE = {"cc_immune", "unstoppable", "displacement_immune", "slow_immune", "debuff_immune"}
+TOUGH = {"damage_reduction", "magic_damage_reduction", "physical_damage_reduction", "dodge", "dodge_basic_attacks",
+         "block_basic_attacks", "min_health_threshold"}
+CLEANSE = {"cc_cleanse", "cleanse_cc", "cleanse_slows", "cleanse"}
+KEYWORDS = {  # player concepts that the format has no field for: looked up in the model's free-text parts
+    "terrain": r"terrain|wall|pillar|地形|墙",
+    "death": r"\bfatal|revive|rebirth|zombie|复活|死亡后|阵亡后|致命伤害",
+    "clone": r"clone|decoy|分身|幻象",
+    "trap": r"\btrap|mine\b|shroom|陷阱|蘑菇|地雷",
+    "pet": r"turret|\bpet\b|tibbers|voidling|炮台|宠物|召唤物",
+    "global": r"global|全图|全地图",
+    "stealth": r"stealth|camouflage|invisible|隐身|伪装|隐形",
+    "execute": r"execut|斩杀|处决",
+}
+REF = dict(AD=150, bAD=80, AP=100, HP=2500, bHP=1000, cur_hp=2500, missing_hp=0, hp_pct=1, armor=90, b_armor=50, MR=60,
+           b_MR=20, mana=1000, max_mana=1000, b_mana=500, AS=1.0, b_AS=0.4, MS=380, b_MS=45, level=13, t_max_hp=2000,
+           t_cur_hp=2000, t_missing_hp=0, t_hp_pct=1, t_bHP=1000, t_armor=80, t_MR=50, t_AP=100, t_AD=150, t_MS=345, dmg=100)
+
+
+def side(sel, strict=False):
+    """self / ally / enemy; with strict, anything that is not clearly an enemy (the ball, a clone, a pet) is "other" """
+    s = str(sel or "").lower()
+    if s.startswith("self") and "all" not in s:
+        return "self"
+    if "ally" in s or "allie" in s or "友" in s:
+        return "ally"
+    if strict and not re.search(r"enem|target|first|hit|敌|attacker|unit|monster|minion|champion|目标", s):
+        return "other"
+    return "enemy"
+
+
+class Atoms(dict):
+    """feature -> weight; a feature counts once per ability however often the model repeats it"""
+
+    def add(self, name, weight=1.0):
+        self[name] = max(self.get(name, 0), weight)
+
+    def get0(self, name):
+        return self.get(name, 0)
+
+
+ROLE_ATOMS = ("cc:hard@area", "cc:hard@one", "execute", "move@self", "move:far", "displace@enemy", "helps_ally",
+              "status:immune@self", "status:stealth@self", "range:global", "kw:terrain", "damage@area")
 
 
 def scope(sel):
     s = str(sel or "").lower()
-    if s in SELF or s.startswith("self"):
-        return "self"
-    if s in SINGLE or "first" in s or s.startswith("target"):
-        return "single"
-    if "all" in s and "champion" in s:
-        return "global"
+    if s in ("target", "ally", "self") or "first" in s or s.startswith("target"):
+        return "one"
     return "area"
 
 
 def first_number(v):
     if isinstance(v, (int, float)):
         return float(v)
-    try:
-        import re
-        m = re.search(r"-?\d+(\.\d+)?", str(v))
-        return float(m.group()) if m else None
-    except Exception:
+    m = re.search(r"-?\d+(\.\d+)?", str(v))
+    return float(m.group()) if m else None
+
+
+def stat_family(stat):
+    s = re.sub(r"(_pct|_flat|_total|^bonus_|^total_|_cap.*)", "", str(stat))
+    return {"armor": "resist", "MR": "resist", "attack_range": "range"}.get(s, s)
+
+
+def range_bucket(cast):
+    r = cast.get("range")
+    if r is None:
         return None
+    if "global" in str(r).lower():
+        return "global"
+    n = first_number(r)
+    if n is None:
+        return None
+    return "melee" if n < 350 else "short" if n < 750 else "mid" if n < 1300 else "long" if n < 3000 else "global"
 
 
-def atoms_and_numbers(ab):
-    A = collections.Counter()
+def atoms_and_numbers(key, ab, states, families=True, forms=0):
+    A = Atoms()
     c = ab.get("cast", {})
-    A[f"kind:{ab.get('kind', 'active')}"] += 1
+    slot = key[0]
+    if slot == "R":
+        A.add("slot:ultimate", 1.5)
+    elif slot == "P":
+        A.add("slot:passive", 1)
+    if ab.get("kind") and ab["kind"] != "active":
+        A.add(f"kind:{ab['kind']}", 1)
     if c:
-        A[f"cast:{c.get('targeting', 'none')}"] += 1
+        A.add(f"cast:{c.get('targeting', 'none')}", 0.7)
         if c.get("charges"):
-            A["charges"] += 1
-    if ab.get("mimicked_by"):
-        A["mimicked"] += 1
-    cc_dur, dmg_n = 0.0, 0
+            A.add("charges", 1)
+        rb = range_bucket(c)
+        if rb:
+            A.add(f"range:{rb}", 3 if rb == "global" else 1)
+    cc_dur, dmg_max, used = 0.0, 0.0, set()
     for ev in ab.get("events", []):
         w = ev.get("when")
-        if w not in ("cast", "hit", "after"):
-            A[f"on:{w}"] += 1
-        if ev.get("if"):
-            A["conditional"] += 0.5
+        if w not in ("cast", "hit", "after", "custom"):
+            A.add(f"on:{w}", 1.5 if w == "kill" else 1)
+        if re.search(r"t_hp_pct|t_cur_hp|execut", str(ev.get("if") or "")):
+            A.add("execute", 2)  # "if the target is below x% health"
+        if ev.get("state"):
+            used.add(ev["state"])
         for ef in ev.get("do", []):
             t = ef.get("type")
             if t == "damage":
-                A[f"damage:{ef.get('dtype')}"] += 1
-                A[f"damage@{scope(ef.get('to'))}"] += 1
+                A.add(f"damage:{ef.get('dtype')}", 0.7)
+                A.add(f"damage@{scope(ef.get('to'))}", 1)
                 amt = str(ef.get("amount", ""))
                 if "t_max_hp" in amt or "t_cur_hp" in amt:
-                    A["damage:pct_hp"] += 1
-                if "t_missing_hp" in amt:
-                    A["damage:execute"] += 1
-                if "AP" in amt.replace("t_AP", ""):
-                    A["scale:AP"] += 1
-                if "AD" in amt.replace("t_AD", ""):
-                    A["scale:AD"] += 1
-                if any(k in amt for k in ("HP", "hp", "armor", "MR")) and "t_" not in amt:
-                    A["scale:tank"] += 1
-                dmg_n += 1
+                    A.add("damage:pct_hp", 1)
+                if "t_missing_hp" in amt or "t_hp_pct" in amt:
+                    A.add("execute", 2)
+                for st, pat in (("AP", r"(?<!t_)\bAP\b"), ("AD", r"(?<!t_)\bb?AD\b"), ("tank", r"\b(b?HP|b_armor|b_MR|armor|MR)\b")):
+                    if re.search(pat, amt):
+                        A.add(f"scale:{st}", 0.5)
+                try:
+                    dmg_max = max(dmg_max, float(evaluate(ef.get("amount"), {**REF, "rank": ab.get("max_rank") or 1})))
+                except Exception:
+                    pass
             elif t == "cc":
-                k = ef.get("kind")
-                A[f"cc:{k}"] += 2  # crowd control defines an ability more than most things
-                A[f"cc:{k}@{scope(ef.get('to'))}"] += 1
+                k, sd = ef.get("kind"), side(ef.get("to"))
+                if sd == "self":
+                    A.add("self_cc", 1)
+                    continue
+                fam = ("hard" if k in HARD else "soft") if families else k
+                A.add(f"cc:{fam}@{scope(ef.get('to'))}", 2)
+                A.add(f"cc:{k}", 1)
                 d = first_number(ef.get("duration"))
-                if d and k != "slow":
+                if d and k in HARD:
                     cc_dur = max(cc_dur, d)
             elif t == "move":
-                k = ef.get("kind")
-                who = scope(ef.get("who"))
-                A[f"move:{k}@{'self' if who == 'self' else 'other'}"] += 2
-            elif t in ("status", "buff"):
-                k = ef.get("kind") if t == "status" else ef.get("stat")
-                A[f"{t}:{k}"] += 1
-                A[f"{t}@{scope(ef.get('to'))}"] += 0.5
+                k, sd = ef.get("kind"), side(ef.get("who"), strict=True)
+                if sd == "self":
+                    A.add("move@self", 1.5)
+                    A.add(f"move:{k}@self", 1)
+                    to = str(ef.get("to") or "")
+                    if c.get("targeting") == "unit" or to in ("target", "first_hit"):
+                        A.add("move:to_unit", 1)
+                    if range_bucket(c) in ("long", "global"):
+                        A.add("move:far", 2)
+                elif sd == "ally":
+                    A.add("move@ally", 2)
+                elif sd == "enemy" and k != "knockup":  # a knock-up is already a hard cc
+                    A.add("displace@enemy", 1.5)
+                    A.add(f"displace:{k}", 1.5)
+            elif t == "status":
+                k, sd = ef.get("kind"), side(ef.get("to"))
+                fam = k
+                if families:
+                    fam = ("immune" if k in IMMUNE else "stealth" if k in STEALTH else "cc_immune" if k in CC_IMMUNE
+                           else "tough" if k in TOUGH else "cleanse" if k in CLEANSE else k)
+                A.add(f"status:{fam}@{sd}", 0.4 if k in ("revealed", "ghost") else 2)
+            elif t == "buff":
+                sd, st = side(ef.get("to")), stat_family(ef.get("stat")) if families else ef.get("stat")
+                neg = str(ef.get("amount", "")).lstrip().startswith("-")
+                A.add(f"{'debuff' if sd == 'enemy' or neg else 'buff'}:{st}@{sd}", 1.5)
             elif t in ("heal", "shield"):
-                A[f"{t}@{scope(ef.get('to'))}"] += 1.5
+                sd = side(ef.get("to"))
+                A.add(f"{t}@{sd}", 2 if sd == "ally" else 1.5)
+                if sd == "ally":
+                    A.add("helps_ally", 1)
             elif t == "state":
-                st = ef.get("name")
-                A[f"stateop:{ef.get('op')}"] += 0.5
-            elif t in ("spawn", "vision", "attack_reset", "lock", "special"):
-                A[t] += 1
-            elif t in ("cooldown", "resource"):
-                A[f"{t}:{ef.get('op')}"] += 1
+                used.add(ef.get("name"))
+            elif t == "cooldown":
+                A.add("cooldown:refund", 1.5)
+            elif t in ("spawn", "attack_reset", "resource"):
+                A.add(t, 1)
+            elif t in ("vision", "special"):
+                A.add(t, 0.3)
+    for s in used:
+        if s in states:
+            A.add(f"state:{states[s].get('kind')}", 0.5)
+    text = json.dumps({k: v for k, v in ab.items() if k not in ("assumptions", "derived", "mimicked_by")}, ensure_ascii=False).lower()
+    for kw, pat in KEYWORDS.items():
+        if re.search(pat, text):
+            A.add(f"kw:{kw}", 2)
+    if forms >= 3:  # a champion that switches between two sets of abilities (Jayce, Nidalee, Elise, Gnar ...)
+        A.add("form_switcher", 2)
+        if slot == "R":
+            A.add("form_switch", 3)
+    if slot == "R":  # players think of ultimates by their role: "a team-fight cc ult", "an execute ult"
+        for a in ROLE_ATOMS:
+            if a in A:
+                A.add("ult&" + a, 1.5)
+    rng = first_number(c.get("range")) or (3000 if "global" in str(c.get("range")).lower() else 0)
     nums = [
         math.log1p(first_number(c.get("cooldown")) or 0) / math.log1p(200) if c else 0,
-        min(first_number(c.get("range")) or 0, 2500) / 2500 if c else 0,
+        min(rng, 3000) / 3000 if c else 0,
         min(first_number(c.get("cast_time")) or 0, 2) / 2 if c else 0,
         min(cc_dur, 3) / 3,
-        min(dmg_n, 4) / 4,
+        math.log1p(min(max(dmg_max, 0), 1500)) / math.log1p(1500),
     ]
     return A, nums
 
 
-rows, feats = [], collections.Counter()
-for f in sorted(MODELS.glob("*.json")):
-    m = json.load(open(f, encoding="utf-8"))
-    states = m.get("state", {})
-    for key, ab in m["abilities"].items():
-        A, nums = atoms_and_numbers(ab)
-        used = {e.get("name") for ev in ab.get("events", []) for e in ev.get("do", []) if e.get("type") == "state"}
-        used |= {ev.get("state") for ev in ab.get("events", []) if ev.get("state")}
-        for s in used:
-            if s in states:
-                A[f"state:{states[s].get('kind')}"] += 1
-        rows.append({"champion": m["champion"], "key": key, "slot": key[0], "name": ab.get("name"), "atoms": A, "nums": nums})
-        feats.update(A.keys())
-
-F = sorted(feats)
-fi = {f: i for i, f in enumerate(F)}
-X = np.zeros((len(rows), len(F)))
-for i, r in enumerate(rows):
-    for a, v in r["atoms"].items():
-        X[i, fi[a]] = v
-df = (X > 0).sum(0)
-idf = np.log(len(rows) / (df + 1)) + 0.5
-W = np.log1p(X) * idf
-W /= np.linalg.norm(W, axis=1, keepdims=True) + 1e-12
-NUM = np.array([r["nums"] for r in rows])
-NS = 1 - np.abs(NUM[:, None, :] - NUM[None, :, :]).mean(2)
-SIM = 0.8 * (W @ W.T) + 0.2 * NS
+def cosine_rows(X):
+    df = (X > 0).sum(0)
+    W = np.log1p(X) * (np.log(len(X) / (df + 1)) + 0.5)
+    return W / (np.linalg.norm(W, axis=1, keepdims=True) + 1e-12)
 
 
-def label(r):
-    zh = ZH.get(r["champion"], r["champion"])
-    nm = NAMEZH.get((r["champion"], r["slot"])) if r["key"] == r["slot"] else r["name"]
-    return f'{zh} {r["key"]} {nm or r["name"]}'
-
-
-ab_nn = {}
-for i, r in enumerate(rows):
-    s = SIM[i].copy()
-    s[[j for j, o in enumerate(rows) if o["champion"] == r["champion"]]] = -1
-    ab_nn[f'{r["champion"]}/{r["key"]}'] = {"zh": label(r), "atoms": sorted(r["atoms"], key=lambda a: -r["atoms"][a])[:10],
-                                            "nn": [[label(rows[j]), round(float(s[j]), 2)] for j in np.argsort(-s)[:6]]}
-
-# champion similarity: main forms only (P Q W E R), extra forms join the pool of their slot
-champs = sorted({r["champion"] for r in rows})
-idx = {c: [i for i, r in enumerate(rows) if r["champion"] == c] for c in champs}
-
-
-def champ_sim(a, b):
-    pa = [i for i in idx[a] if rows[i]["slot"] == "P"]
-    pb = [i for i in idx[b] if rows[i]["slot"] == "P"]
-    qa = [i for i in idx[a] if rows[i]["slot"] != "P"]
-    qb = [i for i in idx[b] if rows[i]["slot"] != "P"]
-    M = SIM[np.ix_(qa, qb)]
-    r_, c_ = linear_sum_assignment(-M)
-    n = min(len(qa), len(qb))
-    p = SIM[np.ix_(pa, pb)].max() if pa and pb else 0
-    kit = (p + M[r_, c_].sum()) / (1 + n)
-    return (1 - W_CHAMP) * kit + W_CHAMP * traits(a, b), [(qa[i], qb[j], float(M[i, j])) for i, j in zip(r_, c_)]
-
-
-W_CHAMP = 0.25
-
-
-def kit_profile(c):
-    """share of AP / AD / tank scaling over all of the champion's damage effects"""
-    v = np.zeros(3)
-    for i in idx[c]:
-        a = rows[i]["atoms"]
-        v += [a.get("scale:AP", 0), a.get("scale:AD", 0), a.get("scale:tank", 0)]
-    return v / (v.sum() or 1)
-
-
-PROFILE = {c: kit_profile(c) for c in champs}
-
-
-def traits(a, b):
-    """champion-level traits: melee vs ranged, attack range, class, damage profile (same recipe as similarity.py)"""
-    ra, rb = DD[a]["stats"]["attackrange"], DD[b]["stats"]["attackrange"]
-    melee = float((ra < 300) == (rb < 300))
-    rng = 1 - min(abs(ra - rb), 400) / 400
-    ca, cb = set(DD[a]["tags"]), set(DD[b]["tags"])
-    cls = len(ca & cb) / len(ca | cb)
-    dmg = 1 - float(np.abs(PROFILE[a] - PROFILE[b]).sum()) / 2
-    return 0.3 * melee + 0.15 * rng + 0.3 * cls + 0.25 * dmg
-
-
-n = len(champs)
-K = np.eye(n)
-for i in range(n):
-    for j in range(i + 1, n):
-        K[i, j] = K[j, i] = champ_sim(champs[i], champs[j])[0]
-off = K - np.eye(n)
-champ_nn = {}
-for i, c in enumerate(champs):
-    nb = []
-    for j in np.argsort(-off[i])[:8]:
-        o = champs[int(j)]
-        _, m = champ_sim(c, o)
-        nb.append({"id": o, "zh": ZH.get(o, o), "sim": round(float(off[i, j]), 2),
-                   "match": [[rows[a]["key"], label(rows[a]).split(" ", 2)[-1], rows[b]["key"], label(rows[b]).split(" ", 2)[-1],
-                              round(v, 2)] for a, b, v in m]})
-    champ_nn[c] = {"zh": ZH.get(c, c), "nn": nb}
-pairs = sorted(((K[i, j], champs[i], champs[j]) for i in range(n) for j in range(i + 1, n)), reverse=True)
-nnmax = off.max(1)
-summary = {
-    "abilities": len(rows), "champions": n, "features": len(F),
-    "mean_sim": round(float(off.sum() / (n * (n - 1))), 3),
-    "top_pairs": [[ZH.get(a, a), ZH.get(b, b), round(float(s), 2)] for s, a, b in pairs[:15]],
-    "most_unique": [[ZH.get(champs[i], champs[i]), ZH.get(champs[int(off[i].argmax())]), round(float(nnmax[i]), 2)]
-                    for i in np.argsort(nnmax)[:10]],
+PROFILE = {  # what a champion's kit can do, counted over its abilities: name -> regex over atom names
+    "mobility": r"^move@self$", "long_move": r"^move:far$", "hard_cc": r"^cc:hard@", "soft_cc": r"^cc:soft@",
+    "displace": r"^displace@enemy$", "helps_ally": r"^helps_ally$|^buff:.*@ally$|^status:.*@ally$|^move@ally$",
+    "self_sustain": r"^(heal|shield)@self$", "steroid": r"^buff:(AS|AD|MS|range|AP|lifesteal)@self$",
+    "tough": r"^status:(tough|immune|cc_immune)@self$|^buff:resist@self$", "stealth": r"^status:stealth@self$|^kw:stealth$",
+    "on_attack": r"^on:attack_hit$", "aoe_damage": r"^damage@area$", "single_damage": r"^damage@one$",
+    "summons": r"^spawn$|^kw:pet$|^kw:trap$", "execute": r"^execute$", "pct_hp": r"^damage:pct_hp$",
+    "debuff": r"^debuff:", "global": r"^range:global$", "resets": r"^cooldown:refund$|^on:kill$|^attack_reset$",
+    "form_switcher": r"^form_switcher$",
 }
-# 2-D map of the champion space: t-SNE on distance = 1 - similarity
-from sklearn.manifold import TSNE
-xy = TSNE(n_components=2, metric="precomputed", init="random", perplexity=12, random_state=3).fit_transform(np.clip(1 - K, 0, None))
-xy = (xy - xy.min(0)) / (xy.max(0) - xy.min(0))
-cmap = {c: [round(float(xy[i, 0]), 4), round(float(xy[i, 1]), 4), DD[c]["tags"][0]] for i, c in enumerate(champs)}
-json.dump({"abilities": ab_nn, "champions": champ_nn, "summary": summary, "map": cmap},
-          open(OUT / "model_similarity.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-print(json.dumps(summary, ensure_ascii=False))
-for k in ("Blitzcrank/Q", "Zed/R", "Yasuo/W", "Darius/E", "Ahri/E", "Zed/W", "Nidalee/Q"):
-    if k in ab_nn:
-        print(ab_nn[k]["zh"], "->", "; ".join(f"{a} {b}" for a, b in ab_nn[k]["nn"][:5]))
-for c in ("Zed", "Ziggs", "Darius", "Yasuo", "LeeSin", "Garen", "Thresh"):
-    if c in champ_nn:
-        print(champ_nn[c]["zh"], "->", "; ".join(f'{x["zh"]} {x["sim"]}' for x in champ_nn[c]["nn"][:5]))
+
+
+def profile_matrix(champs, idx, rows, DD):
+    """-> one row per champion: capability counts, ability ranges, damage scaling shares and base stats, z-scored and normalised"""
+    out = []
+    for c in champs:
+        ab = [rows[i] for i in idx[c]]
+        v = [sum(any(re.search(pat, a) for a in r["atoms"]) for r in ab) for pat in PROFILE.values()]
+        ranges = [r["nums"][1] for r in ab if r["nums"][1] > 0]
+        sc = np.array([sum(r["atoms"].get(f"scale:{k}", 0) for r in ab) for k in ("AP", "AD", "tank")])
+        st = DD[c]["stats"]
+        v += [np.mean(ranges) if ranges else 0, max(ranges) if ranges else 0, *(sc / (sc.sum() or 1)),
+              min(st["attackrange"], 650), float(st["attackrange"] < 300), st["hp"] + 17 * st["hpperlevel"],
+              st["armor"] + 17 * st["armorperlevel"], st["movespeed"], st["attackspeedperlevel"],
+              st["attackdamage"] + 17 * st["attackdamageperlevel"], float(DD[c]["partype"] in ("Mana",))]
+        out.append(v)
+    Z = np.array(out, float)
+    Z = (Z - Z.mean(0)) / (Z.std(0) + 1e-9)
+    Z[:, list(PROFILE).index("form_switcher")] *= 3  # rare and defining
+    return Z / (np.linalg.norm(Z, axis=1, keepdims=True) + 1e-12)
+
+
+def compute(models_dir, out_dir, cfg=CFG):
+    """-> dict with the ability rows, the ability similarity matrix and the champion matrices"""
+    models_dir, out_dir = Path(models_dir), Path(out_dir)
+    DD = json.load(open(models_dir.parent / "data" / "raw" / "ddragon_en.json", encoding="utf-8"))["data"]
+    AB = json.load(open(out_dir / "abilities.json", encoding="utf-8"))["abilities"]
+    TEXT = {(r["champion"], r["slot"]): r.get("text") or "" for r in AB}
+    rows, feats = [], collections.Counter()
+    for f in sorted(models_dir.glob("*.json")):
+        m = json.load(open(f, encoding="utf-8"))
+        for key, ab in m["abilities"].items():
+            # a stance switcher has second forms of its abilities and a model that talks about "forms" (Jayce, Nidalee, Elise, Gnar)
+            talk = json.dumps([{a: b for a, b in ab.items() if a not in ("assumptions", "derived")} for ab in m["abilities"].values()],
+                              ensure_ascii=False).lower()
+            forms = sum(len(k) > 1 for k in m["abilities"]) if re.search(r"\bforms?\b|形态|transform|变身|变形", talk) and not re.search(r"evol|进化", talk) and not re.search(r"evol|进化", talk) else 0
+            A, nums = atoms_and_numbers(key, ab, m.get("state", {}), cfg["families"], forms)
+            rows.append({"champion": m["champion"], "key": key, "slot": key[0], "name": ab.get("name"), "atoms": A, "nums": nums,
+                         "text": TEXT.get((m["champion"], key), "") if len(key) == 1 else ""})
+            feats.update(A.keys())
+    F = sorted(feats)
+    fi = {f: i for i, f in enumerate(F)}
+    X = np.zeros((len(rows), len(F)))
+    for i, r in enumerate(rows):
+        for a, v in r["atoms"].items():
+            X[i, fi[a]] = v
+    W = cosine_rows(X)
+    S_atom = W @ W.T
+    NUM = np.array([r["nums"] for r in rows])
+    S_num = 1 - np.abs(NUM[:, None, :] - NUM[None, :, :]).mean(2)
+    # tooltip text: only main forms have one; where either side has none, the other two parts carry the weight
+    from sklearn.feature_extraction.text import TfidfVectorizer
+    has = np.array([bool(r["text"]) for r in rows])
+    T = TfidfVectorizer(stop_words="english", ngram_range=(1, 2), min_df=3, sublinear_tf=True).fit_transform([r["text"] for r in rows])
+    S_text = (T @ T.T).toarray()
+    both = np.outer(has, has)
+    wa, wn, wt = cfg["w_atom"], cfg["w_num"], cfg["w_text"]
+    SIM = np.where(both, wa * S_atom + wn * S_num + wt * S_text, (wa * S_atom + wn * S_num) / max(wa + wn, 1e-9))
+
+    champs = sorted({r["champion"] for r in rows})
+    idx = {c: [i for i, r in enumerate(rows) if r["champion"] == c] for c in champs}
+    BAG = cosine_rows(np.array([X[idx[c]].sum(0) for c in champs]))
+    S_bag = BAG @ BAG.T
+    P = profile_matrix(champs, idx, rows, DD)
+    S_prof = (1 + P @ P.T) / 2
+    prof = {}
+    for c in champs:
+        v = np.array([sum(rows[i]["atoms"].get(f"scale:{k}", 0) for i in idx[c]) for k in ("AP", "AD", "tank")])
+        prof[c] = v / (v.sum() or 1)
+
+    def traits(a, b):
+        """champion-level traits: melee vs ranged, attack range, class, damage profile"""
+        ra, rb = DD[a]["stats"]["attackrange"], DD[b]["stats"]["attackrange"]
+        ca, cb = set(DD[a]["tags"]), set(DD[b]["tags"])
+        return (0.3 * float((ra < 300) == (rb < 300)) + 0.15 * (1 - min(abs(ra - rb), 400) / 400)
+                + 0.3 * len(ca & cb) / len(ca | cb) + 0.25 * (1 - float(np.abs(prof[a] - prof[b]).sum()) / 2))
+
+    def match(a, b):
+        pa = [i for i in idx[a] if rows[i]["slot"] == "P"]
+        pb = [i for i in idx[b] if rows[i]["slot"] == "P"]
+        qa = [i for i in idx[a] if rows[i]["slot"] != "P"]
+        qb = [i for i in idx[b] if rows[i]["slot"] != "P"]
+        M = SIM[np.ix_(qa, qb)]
+        r_, c_ = linear_sum_assignment(-M)
+        p = SIM[np.ix_(pa, pb)].max() if pa and pb else 0
+        return (p + M[r_, c_].sum()) / (1 + min(len(qa), len(qb))), [(qa[i], qb[j], float(M[i, j])) for i, j in zip(r_, c_)]
+
+    n = len(champs)
+    K, KK, MATCH = np.eye(n), np.eye(n), {}
+    for i in range(n):
+        for j in range(i + 1, n):
+            hung, pairs = match(champs[i], champs[j])
+            kit = (1 - cfg["w_bag"] - cfg["w_prof"]) * hung + cfg["w_bag"] * S_bag[i, j] + cfg["w_prof"] * S_prof[i, j]
+            KK[i, j] = KK[j, i] = kit
+            K[i, j] = K[j, i] = (1 - cfg["w_champ"]) * kit + cfg["w_champ"] * traits(champs[i], champs[j])
+            MATCH[(i, j)] = pairs
+            MATCH[(j, i)] = [(b, a, v) for a, b, v in pairs]
+    return {"rows": rows, "features": F, "ability": SIM, "ability_keys": [f'{r["champion"]}/{r["key"]}' for r in rows],
+            "champs": champs, "champ": K, "champ_kit": KK, "match": MATCH, "DD": DD, "AB": AB}
+
+
+def main():
+    MODELS, OUT = Path(sys.argv[1]), Path(sys.argv[2])
+    D = compute(MODELS, OUT)
+    rows, SIM, champs, K, DD = D["rows"], D["ability"], D["champs"], D["champ"], D["DD"]
+    ZH = {r["champion"]: r["champion_zh"] for r in D["AB"]}
+    NAMEZH = {(r["champion"], r["slot"]): r["name_zh"] for r in D["AB"]}
+
+    def label(r):
+        nm = NAMEZH.get((r["champion"], r["slot"])) if r["key"] == r["slot"] else r["name"]
+        return f'{ZH.get(r["champion"], r["champion"])} {r["key"]} {nm or r["name"]}'
+
+    ab_nn = {}
+    for i, r in enumerate(rows):
+        s = SIM[i].copy()
+        s[[j for j, o in enumerate(rows) if o["champion"] == r["champion"]]] = -1
+        ab_nn[f'{r["champion"]}/{r["key"]}'] = {"zh": label(r), "atoms": sorted(r["atoms"], key=lambda a: -r["atoms"][a])[:10],
+                                                "nn": [[label(rows[j]), round(float(s[j]), 2)] for j in np.argsort(-s)[:6]]}
+    n = len(champs)
+    off = K - np.eye(n)
+    champ_nn = {}
+    for i, c in enumerate(champs):
+        nb = []
+        for j in np.argsort(-off[i])[:8]:
+            j = int(j)
+            nb.append({"id": champs[j], "zh": ZH.get(champs[j], champs[j]), "sim": round(float(off[i, j]), 2),
+                       "match": [[rows[a]["key"], label(rows[a]).split(" ", 2)[-1], rows[b]["key"], label(rows[b]).split(" ", 2)[-1],
+                                  round(v, 2)] for a, b, v in D["match"][(i, j)]]})
+        champ_nn[c] = {"zh": ZH.get(c, c), "nn": nb}
+    pairs = sorted(((K[i, j], champs[i], champs[j]) for i in range(n) for j in range(i + 1, n)), reverse=True)
+    nnmax = off.max(1)
+    summary = {
+        "abilities": len(rows), "champions": n, "features": len(D["features"]), "weights": CFG,
+        "mean_sim": round(float(off.sum() / (n * (n - 1))), 3),
+        "top_pairs": [[ZH.get(a, a), ZH.get(b, b), round(float(s), 2)] for s, a, b in pairs[:15]],
+        "most_unique": [[ZH.get(champs[i], champs[i]), ZH.get(champs[int(off[i].argmax())]), round(float(nnmax[i]), 2)]
+                        for i in np.argsort(nnmax)[:10]],
+    }
+    np.savez(OUT / "model_sim.npz", ability=SIM, ability_keys=np.array(D["ability_keys"]), champ=K, champ_kit=D["champ_kit"],
+             champs=np.array(champs))
+    # 2-D map of the champion space: t-SNE on distance = 1 - similarity
+    from sklearn.manifold import TSNE
+    xy = TSNE(n_components=2, metric="precomputed", init="random", perplexity=12, random_state=3).fit_transform(np.clip(1 - K, 0, None))
+    xy = (xy - xy.min(0)) / (xy.max(0) - xy.min(0))
+    cmap = {c: [round(float(xy[i, 0]), 4), round(float(xy[i, 1]), 4), DD[c]["tags"][0]] for i, c in enumerate(champs)}
+    # what each slot is used for, read off the models (main forms only): share of abilities in the slot, in percent
+    CAPS = {"伤害": r"^damage@", "范围伤害": r"^damage@area$", "硬控": r"^cc:hard@", "减速": r"^cc:slow$", "自身位移": r"^move@self$",
+            "拉人/击退": r"^displace@enemy$", "回复自己": r"^heal@self$", "护盾自己": r"^shield@self$", "帮助队友": PROFILE["helps_ally"],
+            "强化自身属性": PROFILE["steroid"], "减伤/免疫": PROFILE["tough"], "隐身": r"^status:stealth@self$",
+            "召唤/放置物": r"^spawn$", "普攻触发": r"^on:attack_hit$"}
+    main_rows = [r for r in rows if len(r["key"]) == 1]
+    slot_caps = {cap: [round(100 * np.mean([any(re.search(pat, a) for a in r["atoms"]) for r in main_rows if r["slot"] == sl]))
+                       for sl in "PQWER"] for cap, pat in CAPS.items()}
+    extra = {}
+    for name in ("tag_agreement.json", "benchmark.json"):
+        if (OUT / name).exists():
+            extra[name.split(".")[0]] = json.load(open(OUT / name, encoding="utf-8"))
+    json.dump({"abilities": ab_nn, "champions": champ_nn, "summary": summary, "map": cmap, "slot_caps": slot_caps, **extra},
+              open(OUT / "model_similarity.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
+    print(json.dumps(summary, ensure_ascii=False))
+    for k in ("Blitzcrank/Q", "Zed/R", "Shen/R", "Malphite/R", "Soraka/W", "Anivia/W", "Garen/R"):
+        if k in ab_nn:
+            print(ab_nn[k]["zh"], "->", "; ".join(f"{a} {b}" for a, b in ab_nn[k]["nn"][:5]))
+    for c in ("Zed", "Thresh", "Soraka", "Xerath", "Yasuo", "Malphite", "Garen", "Ashe"):
+        if c in champ_nn:
+            print(champ_nn[c]["zh"], "->", "; ".join(f'{x["zh"]} {x["sim"]}' for x in champ_nn[c]["nn"][:5]))
+
+
+if __name__ == "__main__":
+    main()
