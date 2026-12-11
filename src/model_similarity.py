@@ -42,7 +42,7 @@ TOUGH = {"damage_reduction", "magic_damage_reduction", "physical_damage_reductio
          "block_basic_attacks", "min_health_threshold"}
 CLEANSE = {"cc_cleanse", "cleanse_cc", "cleanse_slows", "cleanse"}
 KEYWORDS = {  # player concepts that the format has no field for: looked up in the model's free-text parts
-    "terrain": r"terrain|wall|pillar|地形|墙",
+    "terrain": r"terrain|wall|pillar|arena|地形|墙",
     "death": r"\bfatal|revive|rebirth|zombie|复活|死亡后|阵亡后|致命伤害",
     "clone": r"clone|decoy|分身|幻象",
     "trap": r"\btrap|mine\b|shroom|陷阱|蘑菇|地雷",
@@ -78,7 +78,7 @@ class Atoms(dict):
         return self.get(name, 0)
 
 
-ROLE_ATOMS = ("cc:hard@area", "cc:hard@one", "execute", "move@self", "move:far", "displace@enemy", "helps_ally",
+ROLE_ATOMS = ("use:engage", "cc:hard@area", "cc:hard@one", "execute", "move@self", "move:far", "displace@enemy", "helps_ally",
               "status:immune@self", "status:stealth@self", "range:global", "kw:terrain", "damage@area")
 
 
@@ -101,13 +101,25 @@ def stat_family(stat):
     return {"armor": "resist", "MR": "resist", "attack_range": "range"}.get(s, s)
 
 
+def reach(v):
+    """the furthest an ability reaches: a charged range such as "825 + 700 * min(charge_time / 1.25, 1)" counts fully charged"""
+    if isinstance(v, str):
+        full = re.sub(r"min\(([^()]|\([^()]*\))*,\s*([\d.]+)\)", r"\2", v)
+        if re.fullmatch(r"[\d.\s+*]+", full):
+            try:
+                return float(eval(full, {"__builtins__": {}}))
+            except Exception:
+                pass
+    return first_number(v)
+
+
 def range_bucket(cast):
     r = cast.get("range")
     if r is None:
         return None
     if "global" in str(r).lower():
         return "global"
-    n = first_number(r)
+    n = reach(r)
     if n is None:
         return None
     return "melee" if n < 350 else "short" if n < 750 else "mid" if n < 1300 else "long" if n < 3000 else "global"
@@ -117,7 +129,7 @@ def atoms_and_numbers(key, ab, states, families=True, forms=0, patch_range=None)
     A = Atoms()
     c = dict(ab.get("cast", {}))
     # 147 aimed abilities have no range in the model (the wiki leaves it out for most skillshots): use the game data's
-    if c.get("range") is None and patch_range and c.get("targeting") in ("direction", "location", "unit", "vector"):
+    if c.get("range") is None and patch_range and c.get("targeting") in ("direction", "location", "unit", "vector", "auto"):
         c["range"] = "global" if patch_range >= 20000 else patch_range
     slot = key[0]
     if slot == "R":
@@ -214,19 +226,29 @@ def atoms_and_numbers(key, ab, states, families=True, forms=0, patch_range=None)
             A.add(f"state:{states[s].get('kind')}", 0.5)
     text = json.dumps({k: v for k, v in ab.items() if k not in ("assumptions", "derived", "mimicked_by")}, ensure_ascii=False).lower()
     for kw, pat in KEYWORDS.items():
-        if kw in ("trap", "pet", "clone") and "spawn" not in A:
+        if kw in ("trap", "pet", "clone", "terrain") and "spawn" not in A:
             continue  # only the ability that places the thing, not every ability whose notes mention it
+            # (terrain: abilities that make a wall, not ones that merely bounce off or slam targets into one)
         if re.search(pat, text):
             A.add(f"kw:{kw}", 2)
+    if slot == "R" and "damage:true" in A and "on:kill" in A and c.get("targeting") == "unit":
+        A.add("execute", 2)  # a single-target true-damage ultimate that rewards the kill (Darius, Cho'Gath): players call it an execute
     if forms >= 3:  # a champion that switches between two sets of abilities (Jayce, Nidalee, Elise, Gnar ...)
         A.add("form_switcher", 2)
         if slot == "R":
             A.add("form_switch", 3)
+    # what players use an ability FOR, which needs two things at once in the same ability
+    hard = any(a.startswith("cc:hard@") for a in A)
+    far = any(a in A for a in ("range:mid", "range:long", "range:global"))
+    if hard and "move@self" in A:
+        A.add("use:engage", 2)  # goes in and locks someone down (Leona E, Amumu Q, Malphite R)
+    if (hard or "displace:pull" in A) and far and c.get("targeting") in ("direction", "vector") and slot != "R":
+        A.add("use:catch", 2)  # a long skillshot that pins or drags one target (Blitzcrank Q, Morgana Q, Thresh Q)
     if slot == "R":  # players think of ultimates by their role: "a team-fight cc ult", "an execute ult"
         for a in ROLE_ATOMS:
             if a in A:
                 A.add("ult&" + a, 1.5)
-    rng = first_number(c.get("range")) or (3000 if "global" in str(c.get("range")).lower() else 0)
+    rng = reach(c.get("range")) or (3000 if "global" in str(c.get("range")).lower() else 0)
     nums = [
         math.log1p(first_number(c.get("cooldown")) or 0) / math.log1p(200) if c else 0,
         min(rng, 3000) / 3000 if c else 0,
@@ -252,6 +274,7 @@ PROFILE = {  # what a champion's kit can do, counted over its abilities: name ->
     "summons": r"^spawn$|^kw:pet$|^kw:trap$", "execute": r"^execute$", "pct_hp": r"^damage:pct_hp$",
     "debuff": r"^debuff:", "global": r"^range:global$", "resets": r"^cooldown:refund$|^on:kill$|^attack_reset$",
     "form_switcher": r"^form_switcher$",
+    "engage": r"^use:engage$", "catch": r"^use:catch$", "aoe_cc_ult": r"^ult&cc:hard@area$",
 }
 
 
@@ -307,7 +330,8 @@ def compute(models_dir, out_dir, cfg=CFG):
     X = np.zeros((len(rows), len(F)))
     for i, r in enumerate(rows):
         for a, v in r["atoms"].items():
-            X[i, fi[a]] = v
+            if not (cfg.get("drop") and re.search(cfg["drop"], a)):
+                X[i, fi[a]] = v
     W = cosine_rows(X)
     S_atom = W @ W.T
     NUM = np.array([r["nums"] for r in rows])
@@ -351,16 +375,18 @@ def compute(models_dir, out_dir, cfg=CFG):
 
     n = len(champs)
     K, KK, MATCH = np.eye(n), np.eye(n), {}
+    PARTS = np.zeros((4, n, n))  # matched abilities, whole-kit bag, capability profile, traits
     for i in range(n):
         for j in range(i + 1, n):
             hung, pairs = match(champs[i], champs[j])
             kit = (1 - cfg["w_bag"] - cfg["w_prof"]) * hung + cfg["w_bag"] * S_bag[i, j] + cfg["w_prof"] * S_prof[i, j]
+            PARTS[:, i, j] = PARTS[:, j, i] = hung, S_bag[i, j], S_prof[i, j], traits(champs[i], champs[j])
             KK[i, j] = KK[j, i] = kit
             K[i, j] = K[j, i] = (1 - cfg["w_champ"]) * kit + cfg["w_champ"] * traits(champs[i], champs[j])
             MATCH[(i, j)] = pairs
             MATCH[(j, i)] = [(b, a, v) for a, b, v in pairs]
     return {"rows": rows, "features": F, "W": W, "idx": idx, "ability": SIM, "ability_keys": [f'{r["champion"]}/{r["key"]}' for r in rows],
-            "champs": champs, "champ": K, "champ_kit": KK, "match": MATCH, "DD": DD, "AB": AB}
+            "champs": champs, "champ": K, "champ_kit": KK, "parts": PARTS, "match": MATCH, "DD": DD, "AB": AB}
 
 
 ZH_WORDS = {
@@ -385,7 +411,7 @@ ZH_WORDS = {
               "move:swap@self": "换位", "move:to_unit": "冲向目标", "move:far": "远距离位移", "move@ally": "移动队友",
               "displace@enemy": "强制移动敌人", "displace:pull": "拉拽", "displace:knockback": "击退", "heal@self": "回复自己",
               "heal@ally": "治疗队友", "shield@self": "给自己护盾", "shield@ally": "给队友护盾", "helps_ally": "帮助队友",
-              "cooldown:refund": "返还冷却", "spawn": "召唤 / 放置物", "attack_reset": "重置普攻", "form_switch": "切换形态",
+              "use:engage": "冲进去控人", "use:catch": "远程抓单", "cooldown:refund": "返还冷却", "spawn": "召唤 / 放置物", "attack_reset": "重置普攻", "form_switch": "切换形态",
               "self_cc": "施放时自己受限", "slot:ultimate": "大招"},
 }
 
