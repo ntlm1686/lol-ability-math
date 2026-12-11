@@ -52,6 +52,17 @@ DOTA_FRESH2 = [("bristleback", "centaur"), ("pugna", "obsidian_destroyer"), ("gy
                ("slark", "weaver"), ("zuus", "skywrath_mage"), ("marci", "tusk"), ("pangolier", "earth_spirit"),
                ("primal_beast", "spirit_breaker"), ("hoodwink", "windrunner"), ("warlock", "undying"), ("abaddon", "oracle"),
                ("rubick", "morphling"), ("snapfire", "jakiro"), ("disruptor", "dark_seer"), ("night_stalker", "bloodseeker")]
+# A fourth held-out set, written 2026-12-11 before the "summon that deals damage" capability was added and before any
+# score for these pairs was seen. Venomancer / Zyra, the pair that prompted the change, is left out on purpose.
+DOTA_FRESH3 = [("invoker", "rubick"), ("faceless_void", "enigma"), ("muerta", "drow_ranger"), ("kez", "phantom_assassin"),
+               ("medusa", "luna"), ("shadow_shaman", "lion"), ("visage", "beastmaster"), ("furion", "broodmother"),
+               ("winter_wyvern", "ancient_apparition"), ("doom_bringer", "silencer"), ("alchemist", "troll_warlord"),
+               ("sven", "dawnbreaker"), ("tiny", "earthshaker"), ("ogre_magi", "lion"), ("death_prophet", "leshrac"),
+               ("necrolyte", "abaddon"), ("bounty_hunter", "clinkz"), ("batrider", "phoenix")]
+CROSS_FRESH3 = [("legion_commander", "Darius"), ("viper", "Cassiopeia"), ("death_prophet", "Karthus"), ("storm_spirit", "Kassadin"),
+                ("weaver", "Ekko"), ("chaos_knight", "Shaco"), ("dazzle", "Soraka"), ("sven", "Garen"), ("night_stalker", "Nocturne"),
+                ("lich", "Lissandra"), ("bristleback", "Rammus"), ("luna", "Diana"), ("treant", "Ivern"), ("bounty_hunter", "Evelynn"),
+                ("invoker", "Ryze")]
 CROSS_FRESH2 = [("bane", "Malzahar"), ("faceless_void", "Bard"), ("centaur", "Hecarim"), ("marci", "LeeSin"), ("pangolier", "Rammus"),
                 ("zuus", "Xerath"), ("lina", "Annie"), ("winter_wyvern", "Anivia"), ("tinker", "Heimerdinger"), ("mars", "Pantheon"),
                 ("doom_bringer", "Malzahar"), ("templar_assassin", "Akali"), ("huskar", "DrMundo"), ("windrunner", "Ashe"), ("sniper", "Jhin")]
