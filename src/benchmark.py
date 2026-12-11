@@ -51,6 +51,17 @@ PAIRS = [("Yasuo", "Yone"), ("Zed", "Talon"), ("Garen", "Darius"), ("Blitzcrank"
          ("Jhin", "Caitlyn")]  # the last two were pointed out by the user after seeing the results
 
 
+# Thirty more pairs players commonly call alike, written down on 2026-12-11 from game knowledge before their ranks were
+# looked at. Nothing has been tuned on them: weights, combo measures and matching rules were all chosen on PAIRS above,
+# so these are the honest test. If something is later tuned on them, they stop being one.
+PAIRS_FRESH = [("Thresh", "Nautilus"), ("Jinx", "Tristana"), ("Syndra", "Orianna"), ("Fiora", "Camille"), ("Olaf", "Trundle"),
+               ("Khazix", "Rengar"), ("Fizz", "Ekko"), ("Brand", "Zyra"), ("Rakan", "Alistar"), ("JarvanIV", "XinZhao"),
+               ("Rammus", "Malphite"), ("Corki", "Ezreal"), ("Seraphine", "Sona"), ("Karma", "Lulu"), ("Belveth", "MasterYi"),
+               ("Briar", "Warwick"), ("Naafiri", "Talon"), ("Aurora", "Ahri"), ("Milio", "Janna"), ("Heimerdinger", "Zyra"),
+               ("Sejuani", "Maokai"), ("Vex", "Annie"), ("KogMaw", "Twitch"), ("Leona", "Alistar"), ("Lucian", "Graves"),
+               ("Ahri", "Leblanc"), ("Renekton", "Darius"), ("Riven", "Aatrox"), ("Taric", "Braum"), ("Samira", "Nilah")]
+
+
 def score(S, keys, groups, own=None):
     """-> {group: (mean average precision, mean recall@10)}"""
     pos = {k: i for i, k in enumerate(keys)}
@@ -92,7 +103,15 @@ def report(D, verbose=True):
                 i, j = champs.index(x), champs.index(y)
                 s_ = S[i].copy(); s_[i] = -9
                 pr.append(int((s_ > s_[j]).sum()) + 1)
-        by[name] = {"groups": {g: round(v[0], 2) for g, v in g_.items()}, "map": round(float(np.mean([v[0] for v in g_.values()])), 3),
+        fr = []
+        for x, y in PAIRS_FRESH:
+            if x in champs and y in champs:
+                i, j = champs.index(x), champs.index(y)
+                s_ = S[i].copy(); s_[i] = -9
+                fr.append(int((s_ > s_[j]).sum()) + 1)
+        fresh = {"n": len(fr), "pairs": fr, "top5": round(float(np.mean([r <= 5 for r in fr])), 3), "top10": round(float(np.mean([r <= 10 for r in fr])), 3),
+                 "median": float(np.median(fr)), "mean": round(float(np.mean(fr)), 1)}
+        by[name] = {"fresh": fresh, "groups": {g: round(v[0], 2) for g, v in g_.items()}, "map": round(float(np.mean([v[0] for v in g_.values()])), 3),
                     "pairs": pr, "top5": round(float(np.mean([r <= 5 for r in pr])), 3),
                     "top10": round(float(np.mean([r <= 10 for r in pr])), 3), "median": float(np.median(pr))}
     if "all" in by:
@@ -132,7 +151,7 @@ def report(D, verbose=True):
     print("汇总", {k_: round(float(v), 3) for k_, v in res.items()})
     if verbose:
         for name, v in by.items():
-            print(name, "英雄组", v["map"], "前5", v["top5"], "前10", v["top10"], "中位", v["median"], "均值", v.get("mean"), "留出", v.get("held"), v["groups"], v["pairs"])
+            print(name, "英雄组", v["map"], "前5", v["top5"], "前10", v["top10"], "中位", v["median"], "均值", v.get("mean"), "留出", v.get("held"), "| 新 30 对", {k_: v["fresh"][k_] for k_ in ("top5", "top10", "median", "mean")}, v["groups"], v["pairs"])
     res["detail"] = {"three": by, "abilities": {g: [round(v[0], 2), v[2]] for g, v in a.items()},
                      "champions": {g: [round(c[g][0], 2), round(k[g][0], 2), c[g][2]] for g in c}, "pairs": ranks}
     return res
