@@ -256,6 +256,43 @@ def realism(pool, by_c, Y, DD, plain, norms):
     return {"auc": round(float(roc_auc_score(y, p)), 3), "tell": tell, "distinct": len(used), "slots": 5 * len(full), "most_used": max(used.values())}
 
 
+def reads_as(pool, by_c, Y, DD, plain, year, norms_of):
+    """What class does a kit read as? A classifier on what the page knows about a draft (how many abilities carry each
+    capability, melee or ranged, estimated damage, hard control, sustain). Tested on 2016+ and 2019+ kits: real kits,
+    and drafts built for them from earlier abilities only. The page uses the model fitted on all kits as a live hint."""
+    from sklearn.linear_model import LogisticRegression
+    n = len(CAPS)
+    full = sorted(Y)
+    classes = sorted({DD[c]["tags"][0] for c in full})
+    mel = lambda c: int(DD[c]["stats"]["attackrange"] < 300)
+
+    def f(kit, melee):
+        return [sum(j in kit[s]["caps"] for s in SLOTS) for j in range(n)] + [float(melee), float(np.log1p(max(0.0, plain + sum(kit[s]["dmg"] for s in SLOTS)))),
+                                                                              sum(kit[s]["cc"] for s in SLOTS), float(np.log1p(sum(kit[s]["sus"] for s in SLOTS)))]
+
+    def fit(cs):
+        X = np.array([f(by_c[c], mel(c)) for c in cs])
+        mu, sd = X.mean(0), X.std(0) + 1e-9
+        return LogisticRegression(C=0.3, max_iter=3000).fit((X - mu) / sd, [classes.index(DD[c]["tags"][0]) for c in cs]), mu, sd
+    tests = {}
+    for split in (2016, 2019):
+        trc, tec = [c for c in full if year[c] < split], [c for c in full if year[c] >= split]
+        old = [a for a in pool if a["year"] < split]
+        m, mu, sd = fit(trc)
+        nm = norms_of(trc)
+        pr = lambda kit, c: m.predict_proba((np.array([f(kit, mel(c))]) - mu) / sd)[0]
+        real = [classes[int(np.argmax(pr(by_c[c], c)))] == DD[c]["tags"][0] for c in tec]
+        dr = []
+        for c in tec:
+            t_ = DD[c]["tags"][0]
+            k = assemble(old, Y[c], t_, mel(c), band=(nm[t_]["dmg"][0], nm[t_]["dmg"][2]), plain=plain)
+            dr.append(classes[int(np.argmax(pr(k, c)))] == t_)
+        tests[str(split)] = {"n": len(tec), "real": round(float(np.mean(real)), 3), "draft": round(float(np.mean(dr)), 3)}
+    m, mu, sd = fit(full)
+    return {"classes": [classes[i] for i in m.classes_], "coef": np.round(m.coef_, 4).tolist(), "intercept": np.round(m.intercept_, 4).tolist(),
+            "mu": np.round(mu, 4).tolist(), "sd": np.round(sd, 4).tolist(), "tests": tests}
+
+
 def check(model):
     """-> (validator errors, simulator error or None, damage of a Q W E R combo with attacks)"""
     errors, _ = ml.validate(model)
@@ -452,9 +489,11 @@ def main():
     real_ = realism(pool, by_c, Yfull, DD, plain, norms)
     real_["before"] = before["auc"]
     print("真假分辨：不管各键轻重时 AUC", before["auc"], before["tell"][:4], "| 现在", real_)
+    ra = reads_as(pool, by_c, Yfull, DD, plain, year, norms_of)
+    print("草稿读起来像什么定位", ra["tests"])
     mined = mine_links()
     print("现有技能组的跨技能联动", mined, "草稿加联动", res["2019"].get("link"))
-    out = {"realism": real_, "shape": SHAPE, "links": {**mined, "bonus": LINK_BONUS, "seconds": LINK_SECONDS, "setter": LINK_SETTER, "reader": LINK_READER}, "plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE, "shape": W_SHAPE}, "tests": res, "examples": rows,
+    out = {"reads_as": ra, "realism": real_, "shape": SHAPE, "links": {**mined, "bonus": LINK_BONUS, "seconds": LINK_SECONDS, "setter": LINK_SETTER, "reader": LINK_READER}, "plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE, "shape": W_SHAPE}, "tests": res, "examples": rows,
            "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"], "dmg": a["dmg"], "cc": a["cc"], "sus": a["sus"], "cd": a["cd"], "hit": a["hit"],
                      "name": (AB.get((a["c"], a["s"])) or {}).get("name_zh") or a["s"]} for a in pool]}
     json.dump(out, open(OUT / "designkit.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
