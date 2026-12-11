@@ -238,6 +238,7 @@ D(r, 属性) = base[r] + Σₖ ratioₖ[r] × 属性ₖ          属性ₖ ∈ {
     <p class="sub">按上面的定位和“要 / 不要”，从现有技能里挑五个（每个键一个，来自五个不同的英雄），让它们合起来正好具备你要的能力、不带你不要的，并尽量选同定位、同为近战或远程、不依赖原英雄其他技能的。这是一份由先例拼成的初稿，不是发明：每个形状和数值都是已经上线过的。<span id="dsKitTest"></span></p>
     <div class="controls"><button type="button" id="dsAgain">换一套</button><span class="sub" id="dsKitNote"></span></div>
     <div class="scroll"><table id="dsKit"></table></div>
+    <p class="note" id="dsLink"></p>
     <div class="note" id="dsBal"></div>
     <div class="grid2">
       <div><h3>各键位的数值区间</h3><p class="sub">中间是中位数，括号里是十分之一到十分之九的范围。伤害是满级技能打在固定面板上的参考值。<span id="dsNumNote"></span></p><div class="scroll"><table id="dsNums"></table></div></div>
@@ -771,6 +772,9 @@ async function main(){
           $("dsBal").innerHTML=`<b>平衡性粗查</b>（和现有${CLZ[ds.p]}的十分之一到十分之九范围比）<div class="scroll"><table><tr><th>项目</th><th class="num">这套草稿</th><th class="num">常见范围</th><th>判断</th></tr>`+
             row("一套技能加两次普攻的伤害",ed,"",NM.dmg,"偏低","偏高")+row("硬控合计",ec," 秒",NM.cc,"偏少","偏多",v=>v.toFixed(1))+row("小技能平均冷却（一级）",cdm," 秒",NM.cd,"偏短","偏长",v=>v.toFixed(1))+row("大招冷却（一级）",ult," 秒",NM.ult_cd,"偏短","偏长")+row("自我回复 + 护盾",sus,"",NM.sus,"偏少","偏多")+row("带位移的技能数",mv," 个",NM.moves,"偏少","偏多")+
             `</table></div>${tune?`<b>调整建议</b>：${tune}`:""}<span class="sub">伤害、硬控、回复是把各技能单独打出的数相加；回测中伤害估算和模拟器实跑相差中位 ${Math.round(DK.tests["2019"].est_err*100)}%，个别组合会差得多。</span>`;}
+        {const L=DK.links, bySlot=Object.fromEntries([..."PQWER"].map(sl=>[sl,pool[pick[sl]]])), st=[...L.setter].find(k=>bySlot[k]&&bySlot[k].hit), rd=st&&[...L.reader].find(k=>k!==st&&bySlot[k]&&bySlot[k].hit), lt=DK.tests["2019"].link;
+          $("dsLink").innerHTML=(rd?`<b>加一条联动</b>：${st}（${esc(bySlot[st].name)}）命中后给目标挂一个 ${L.seconds} 秒的标记；${rd}（${esc(bySlot[rd].name)}）命中带标记的目标时多造成 ${Math.round(L.bonus*100)}% 伤害，并消耗标记。`:`<b>加一条联动</b>：这套草稿里没有两个“命中即造成伤害”的主动技能，套不上标记联动。`)+
+          ` <span class="sub">现有 ${L.kits} 套技能组里有 ${L.linked} 套靠标记或层数把两个技能连起来，读到标记后最常见的结果是额外伤害。${lt?`回测：${lt.n} 份草稿里 ${lt.linked} 份能套上这条联动，写进模型后 ${lt.valid} 份通过校验、${lt.runs} 份能跑，${lt.fires} 份在连招里真的触发，伤害中位增加 ${Math.round(lt.gain*100)}%。`:""}这是套用最常见的一种联动模板，不是新机制。</span>`;}
         const tk=DK.tests["2019"];
         $("dsKitTest").textContent=` 回测：给 2019 年以后的 ${tk.n} 个英雄各自的定位和真实能力清单，只用更早的技能来拼。${tk.valid} 套全部通过校验，${tk.runs} 套能在模拟器里跑完连招；在搜索没用到的细节特征上，草稿和本尊的相似度平均 ${tk.draft.toFixed(2)}，最接近的老英雄是 ${tk.nearest.toFixed(2)}，随机一个同定位老英雄是 ${tk.random.toFixed(2)}，事后才知道的最佳老英雄是 ${tk.oracle.toFixed(2)}。${Math.round(tk.in_band*100)}% 的草稿在模拟器里打出的伤害落在同定位的常见范围内。如果只给定位、能力清单也让工具自己猜，相似度降到 ${tk.brief_only.toFixed(2)}，只比“定位最接近的老英雄”（${tk.brief_nearest.toFixed(2)}）好一点：能力清单还是得由设计者来定。${tk.partial?`不必全定：只定工具最拿不准的 3 项，相似度 ${tk.partial["3"].toFixed(2)}；定 6 项 ${tk.partial["6"].toFixed(2)}；定 10 项 ${tk.partial["10"].toFixed(2)}；22 项全定 ${tk.draft.toFixed(2)}。上面能力表里概率接近一半的那几行就是最该由你来定的。`:""}`;
       }

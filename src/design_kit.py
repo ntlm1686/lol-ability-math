@@ -55,7 +55,7 @@ def build_pool(D, year):
             coupled = sum(any(re.search(rf"\b{re.escape(n)}\b", t) for k, t in text.items() if k != r["key"]) for n in refs)
             pool.append({"c": c, "s": r["key"], "caps": [j for j, pat in enumerate(CAPS.values()) if any(re.search(pat, a) for a in r["atoms"])],
                          "cls": DD[c]["tags"][0], "melee": int(DD[c]["stats"]["attackrange"] < 300), "coupled": coupled,
-                         "refs": refs, "year": year[c], "atoms": r["atoms"]})
+                         "refs": refs, "year": year[c], "atoms": r["atoms"], "hit": int(direct_damage(m["abilities"][r["key"]]) is not None)})
     return pool
 
 
@@ -128,6 +128,83 @@ def to_model(kit, name="Draft"):
         for n_ in a["refs"]:
             model["state"].setdefault(n_, src["state"][n_])
     return model
+
+
+LINK_SETTER, LINK_READER, LINK_BONUS, LINK_SECONDS = "QEW", "EQWR", 0.25, 4
+
+
+def direct_damage(ab):
+    """the first damage effect an ability deals when it is cast or lands -> (event, effect) or None"""
+    for ev in ab.get("events", []):
+        if ev.get("when") in ("cast", "hit", "after") and "state" not in ev:
+            for ef in ev.get("do", []):
+                if ef["type"] == "damage" and ml.hits_primary(ef.get("to")):
+                    return ev, ef
+    return None
+
+
+def link_slots(kit):
+    """which two keys get tied together: the mark goes on the first of Q E W that deals damage on hit, and is
+    cashed in by the first of E Q W R (another key) that does. Same rule on the page."""
+    setter = next((k for k in LINK_SETTER if kit[k].get("hit")), None)
+    reader = next((k for k in LINK_READER if k != setter and kit[k].get("hit")), None) if setter else None
+    return (setter, reader) if reader else None
+
+
+def add_link(model, kit):
+    """Write one new interaction into a draft, of the kind existing kits use most between two abilities: the first
+    ability marks whoever it hits, the second deals extra damage to a marked target and uses the mark up.
+    -> (setter key, reader key) or None when the draft has no two abilities that deal damage on hit."""
+    pair = link_slots(kit)
+    if not pair:
+        return None
+    setter, reader = pair
+    ev_s, _ = direct_damage(model["abilities"][setter])
+    ev_r, ef_r = direct_damage(model["abilities"][reader])
+    model["state"]["draft_mark"] = {"kind": "mark", "on": "target", "duration": LINK_SECONDS, "desc": f"{setter} 命中后留下的标记，{reader} 命中时消耗"}
+    bonus = {"when": ev_r["when"], "if": "draft_mark", "desc": f"目标带有 {setter} 的标记时",
+             "do": [{"type": "damage", "dtype": ef_r["dtype"], "to": "target", "amount": f"{LINK_BONUS} * ({ef_r['amount']})"},
+                    {"type": "state", "op": "clear", "name": "draft_mark"}]}
+    if "t" in ev_r:
+        bonus["t"] = ev_r["t"]
+    model["abilities"][reader]["events"].append(bonus)  # before the setter's own mark is added, in case both are one event
+    ev_s["do"].append({"type": "state", "op": "set", "name": "draft_mark"})
+    return pair
+
+
+def mine_links():
+    """how existing kits tie abilities together through a mark or a stack: one ability puts it on, another reads it"""
+    import collections
+    kinds, pairs, uses, linked, kits = collections.Counter(), collections.Counter(), collections.Counter(), [], 0
+    for f in sorted(MODELS.glob("*.json")):
+        m = json.load(open(f, encoding="utf-8"))
+        kits += 1
+        found = False
+        for n_, st in m.get("state", {}).items():
+            if st.get("kind") not in ("mark", "stack"):
+                continue
+            S, R = set(), set()
+            for k, ab in m["abilities"].items():
+                if len(k) != 1:
+                    continue
+                for ev in ab.get("events", []):
+                    if any(ef["type"] == "state" and ef.get("name") == n_ and ef.get("op") in ("set", "add") for ef in ev.get("do", [])):
+                        S.add(k)
+                    rest = [ef for ef in ev.get("do", []) if ef["type"] != "state"]
+                    txt = json.dumps({"if": ev.get("if"), "do": rest}, ensure_ascii=False)
+                    if re.search(rf"\b{re.escape(n_)}\b", txt):
+                        R.add(k)
+                        if rest and (k not in S or len(S) > 1):
+                            uses[rest[0]["type"]] += 1
+            cross = [(a, b) for a in S for b in R if a != b]
+            if cross:
+                found = True
+                kinds[st["kind"]] += 1
+                pairs.update(cross)
+        if found:
+            linked.append(m["champion"])
+    return {"kits": kits, "linked": len(linked), "kinds": dict(kinds), "pairs": [[a, b, n_] for (a, b), n_ in pairs.most_common(8)],
+            "uses": dict(uses.most_common(5))}
 
 
 def check(model):
@@ -236,6 +313,7 @@ def main():
              "brief_only": [], "brief_nearest": [], "in_band": [], "est": [], "act": []}
         trc = [c for c in D["champs"] if year[c] < split]
         partial = {}
+        lk = {"n": 0, "linked": 0, "valid": 0, "runs": 0, "fires": 0, "gain": []}
         nold = norms_of(trc)  # the band a draft is steered into comes from earlier kits only
         Xtr, Ytr = np.array([BX[c] for c in trc]), np.array([Y[c] for c in trc])
         clf = [LogisticRegression(C=0.5, max_iter=500).fit(Xtr, Ytr[:, j]) if 3 < Ytr[:, j].sum() < len(trc) - 3 else None for j in range(len(names))]
@@ -268,6 +346,16 @@ def main():
             t["brief_only"].append(sim(kit_atoms(to_model(kit2)), real[c]))
             near2 = max(oldc, key=lambda d: -float(np.abs(np.array(BX[d]) - np.array(BX[c])).sum()))
             t["brief_nearest"].append(sim(real[near2], real[c]))
+            # one new interaction written into the draft: does the model still hold together, and does the link do anything
+            if split == 2019:
+                m2 = to_model(kit)
+                pair = add_link(m2, kit)
+                lk["n"] += 1
+                if pair:
+                    e2, c2 = check(m2)
+                    d0_, d1_ = outcome(model)[0], (outcome(m2)[0] if c2 is None else 0)
+                    lk["linked"] += 1; lk["valid"] += not e2; lk["runs"] += c2 is None; lk["fires"] += d1_ > d0_ + 1
+                    lk["gain"].append(d1_ / max(d0_, 1) - 1)
             # in between: the designer settles only the k capabilities the brief says least about, the tool guesses the rest
             if split == 2019:
                 pr_ = np.array([m.predict_proba([BX[c]])[0, 1] if m else Ytr[:, j].mean() for j, m in enumerate(clf)])
@@ -288,6 +376,9 @@ def main():
                              "draft": round(t["draft"][-1], 2), "nearest": [near, round(t["nearest"][-1], 2)], "errors": errors[:2], "crash": crash})
         est, act = np.array(t.pop("est")), np.array(t.pop("act"))
         res[str(split)] = {k: (round(float(np.mean(v)), 3) if isinstance(v, list) else v) for k, v in t.items()}
+        if lk["n"]:
+            lk["gain"] = round(float(np.median(lk["gain"])), 3) if lk["gain"] else 0
+            res[str(split)]["link"] = lk
         if partial:
             res[str(split)]["partial"] = {str(k_): round(float(np.mean(v)), 3) for k_, v in partial.items()}
         res[str(split)]["est_corr"] = round(float(np.corrcoef(est, act)[0, 1]), 2)
@@ -302,8 +393,10 @@ def main():
     e_, a_ = np.array([est_real[c][0] for c in est_real]), np.array([ra[c][0] for c in est_real])
     res["estimate_real"] = {"corr": round(float(np.corrcoef(e_, a_)[0, 1]), 2), "err": round(float(np.median(np.abs(e_ / np.maximum(a_, 1) - 1))), 3)}
     print("估算对模拟（真实技能组）", res["estimate_real"], "各定位常见范围", norms)
-    out = {"plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE}, "tests": res, "examples": rows,
-           "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"], "dmg": a["dmg"], "cc": a["cc"], "sus": a["sus"], "cd": a["cd"],
+    mined = mine_links()
+    print("现有技能组的跨技能联动", mined, "草稿加联动", res["2019"].get("link"))
+    out = {"links": {**mined, "bonus": LINK_BONUS, "seconds": LINK_SECONDS, "setter": LINK_SETTER, "reader": LINK_READER}, "plain": plain, "norms": norms, "caps": names, "weights": {"unwanted": W_UNWANTED, "cls": W_CLASS, "reach": W_REACH, "coupled": W_COUPLED, "balance": W_BALANCE}, "tests": res, "examples": rows,
+           "pool": [{"c": a["c"], "s": a["s"], "caps": a["caps"], "cls": a["cls"], "melee": a["melee"], "coupled": a["coupled"], "dmg": a["dmg"], "cc": a["cc"], "sus": a["sus"], "cd": a["cd"], "hit": a["hit"],
                      "name": (AB.get((a["c"], a["s"])) or {}).get("name_zh") or a["s"]} for a in pool]}
     json.dump(out, open(OUT / "designkit.json", "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
 
