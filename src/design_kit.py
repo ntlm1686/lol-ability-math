@@ -36,7 +36,7 @@ STATS = dict(AD=200, bAD=120, AP=100, HP=2500, bHP=800, level=13, armor=80, MR=5
              max_mana=1000, cur_hp=2500, missing_hp=0, hp_pct=1)
 CAPS = nc.CAPS
 SLOTS = "PQWER"
-W_UNWANTED, W_CLASS, W_REACH, W_COUPLED, W_BALANCE, W_SHAPE = 1.5, 0.4, 0.4, 0.7, 2.0, 0.0
+W_UNWANTED, W_CLASS, W_REACH, W_COUPLED, W_BALANCE, W_SHAPE = 1.5, 0.4, 0.4, 0.7, 2.0, 0.3
 SHAPE = {}  # per key, how many capabilities an ability on it usually carries; filled in main()
 
 
@@ -69,9 +69,11 @@ def assemble(pool, want, cls, melee, ban=(), band=None, plain=0.0):
     n = len(want)
     fits = {s: [i for i, a in enumerate(pool) if a["c"] not in ban and (a["s"] == s if s in "PR" else a["s"] in "QWE")] for s in SLOTS}
     own = [W_CLASS * (a["cls"] == cls) + W_REACH * (a["melee"] == melee) - W_COUPLED * a["coupled"] for a in pool]
-    # an ability far richer or barer than its key usually is counts against the kit (the realism test in main() showed
-    # drafts piling everything onto Q and R and leaving the passive and E bare)
-    shape = lambda s_, i: -W_SHAPE * abs(len(pool[i]["caps"]) - SHAPE.get(s_, len(pool[i]["caps"])))
+    # The realism test in main() could tell drafts from real kits mostly by a thin passive and an overloaded ultimate.
+    # So: a passive with fewer capabilities than passives usually have, or an ultimate with more than ultimates usually
+    # have, counts against the kit. (Pulling every key towards its usual size made drafts easier to tell, not harder.)
+    shape = lambda s_, i: (-W_SHAPE * max(0.0, SHAPE.get("P", 0) - len(pool[i]["caps"])) if s_ == "P" else
+                           -W_SHAPE * max(0.0, len(pool[i]["caps"]) - SHAPE.get("R", 99)) if s_ == "R" else 0.0)
 
     def score(pick):
         got = [0] * n
@@ -482,7 +484,7 @@ def main():
     res["estimate_real"] = {"corr": round(float(np.corrcoef(e_, a_)[0, 1]), 2), "err": round(float(np.median(np.abs(e_ / np.maximum(a_, 1) - 1))), 3)}
     print("估算对模拟（真实技能组）", res["estimate_real"], "各定位常见范围", norms)
     Yfull = {c: Y[c] for c in est_real}
-    W0 = W_SHAPE
+    W0 = W_SHAPE  # the realism test with and without the passive / ultimate rule
     globals()["W_SHAPE"] = 0.0
     before = realism(pool, by_c, Yfull, DD, plain, norms)
     globals()["W_SHAPE"] = W0
