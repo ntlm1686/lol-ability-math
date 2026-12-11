@@ -223,7 +223,7 @@ def mine_links():
             "uses": dict(uses.most_common(5))}
 
 
-def realism(pool, by_c, Y, DD, plain, norms):
+def realism(pool, by_c, Y, DD, plain, norms, raw=False):
     """Can a classifier tell drafts from real kits? One draft per real champion (its own class, reach and capability
     list, its own abilities off limits), described by what a reader of the kit would see: how many abilities carry
     each capability, how much sits on each key, damage, control, cooldowns. 0.5 = cannot tell, 1 = always can.
@@ -255,6 +255,8 @@ def realism(pool, by_c, Y, DD, plain, norms):
     for k in drafts.values():
         for s in SLOTS:
             used[(k[s]["c"], k[s]["s"])] = used.get((k[s]["c"], k[s]["s"]), 0) + 1
+    if raw:
+        return full, p
     return {"auc": round(float(roc_auc_score(y, p)), 3), "tell": tell, "distinct": len(used), "slots": 5 * len(full), "most_used": max(used.values())}
 
 
@@ -490,6 +492,23 @@ def main():
     globals()["W_SHAPE"] = W0
     real_ = realism(pool, by_c, Yfull, DD, plain, norms)
     real_["before"] = before["auc"]
+    # The rule's strength was picked by this same test. Honest figure: split the champions in two, pick the strength
+    # that best fools the classifier on one half, read the score on the other half, and the other way round.
+    from sklearn.metrics import roc_auc_score
+    runs = {}
+    for w_ in (0.0, 0.3, 0.6, 1.0):
+        globals()["W_SHAPE"] = w_
+        runs[w_] = realism(pool, by_c, Yfull, DD, plain, norms, raw=True)
+    globals()["W_SHAPE"] = W0
+    fl = runs[0.0][0]
+    half = [np.array([i % 2 == h for i in range(len(fl))]) for h in (0, 1)]
+    auc_on = lambda w_, m_: roc_auc_score(np.r_[np.zeros(m_.sum()), np.ones(m_.sum())], np.r_[runs[w_][1][:len(fl)][m_], runs[w_][1][len(fl):][m_]])
+    held = []
+    for a_, b_ in ((0, 1), (1, 0)):
+        pick = min(runs, key=lambda w_: abs(auc_on(w_, half[a_]) - 0.5))
+        held.append((pick, auc_on(pick, half[b_]), auc_on(0.0, half[b_])))
+    real_["held"] = {"auc": round(float(np.mean([h[1] for h in held])), 3), "before": round(float(np.mean([h[2] for h in held])), 3), "picked": [h[0] for h in held]}
+    print("真假分辨（一半选、另一半测）", real_["held"])
     print("真假分辨：不管各键轻重时 AUC", before["auc"], before["tell"][:4], "| 现在", real_)
     ra = reads_as(pool, by_c, Yfull, DD, plain, year, norms_of)
     print("草稿读起来像什么定位", ra["tests"])
