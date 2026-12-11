@@ -76,6 +76,38 @@ CROSS_FRESH3 = [("legion_commander", "Darius"), ("viper", "Cassiopeia"), ("death
 # engage tank), Alchemist / Singed (only the self-buff ultimate), Grimstroke / Hwei (painters, nothing alike in play).
 CROSS_CONSENSUS = [("dragon_knight", "Shyvana"), ("tidehunter", "Amumu"), ("riki", "Shaco"),  # clearly alike
                    ("medusa", "Cassiopeia"), ("gyrocopter", "Corki"), ("ursa", "Warwick")]   # partly alike
+# A fifth held-out set, written 2026-12-11 before the Dota combos existed and before any score for these pairs was seen.
+# Each pair checked by the rule above (two abilities alike in mechanics, or the same ultimate mechanic and the same role).
+DOTA_FRESH4 = [("queenofpain", "antimage"),        # blink + area nuke; blink + mana-based area ult
+               ("vengefulspirit", "skywrath_mage"),
+               ("slardar", "sven"),                # stun around self + armor shred / bash; melee strength carry-initiator
+               ("faceless_void", "dark_seer"),     # area ult that holds a team in place + speed self-buff
+               ("tusk", "spirit_breaker"),         # run-in initiator that knocks the target, then a big punch
+               ("death_prophet", "pugna"),         # sustained area magic pusher, drains in a channel
+               ("weaver", "riki"),                 # invisibility, blink-like movement, attack-based damage
+               ("nyx_assassin", "lion"),           # line stun, mana burn, single-target nuke
+               ("bloodseeker", "slark"),           # healing on hit/kill, chase speed, silence
+               ("witch_doctor", "warlock"),        # bouncing / area disable, healing, damage ult over time
+               ("tidehunter", "magnataur"),        # area stun ult that starts the fight; tanky melee initiator
+               ("sand_king", "slardar"),           # area stun around self, blink-in initiator
+               ("shadow_shaman", "rattletrap"),    # shackle / hold a target, pushing with units, ranged disabler
+               ("ancient_apparition", "jakiro"),   # ice area damage, slows, long-range ult
+               ]
+CROSS_FRESH4 = [
+                ("enigma", "Malphite"),            # big area hard-control ult that starts the fight
+                ("lion", "Lissandra"),             # single-target hard disable, area root line
+                ("crystal_maiden", "Lissandra"),   # channel / freeze area ult, slow and root
+                ("bane", "Warwick"),               # channelled single-target suppress ult
+                ("storm_spirit", "Ahri"),          # mobile mage, ult that moves the hero, pulls
+                ("puck", "Ekko"),                  # phase / rewind-style escape, area silence / stun
+                ("sven", "Olaf"),                  # self-buff ult that makes a melee carry hit hard, a thrown projectile
+                ("troll_warlord", "Jax"),          # attack speed stacking melee/ranged switch duelists
+                ("templar_assassin", "Kassadin"),  # blink, damage block, burst
+                ("leshrac", "Cassiopeia"),         # sustained area magic damage, toggled / spammed
+                ("doom_bringer", "Mordekaiser"),   # single-target ult that takes the enemy out of the fight
+                ("faceless_void", "Zilean"),       # time-themed: area time stop / time reset
+                ("ursa", "Udyr"),                  # melee jungler, attack speed stance, close-range slow
+                ("necrolyte", "Vladimir")]         # area heal-damage pulse, self-sustain, ghost form
 CROSS_FRESH2 = [("bane", "Malzahar"), ("faceless_void", "Bard"), ("centaur", "Hecarim"), ("marci", "LeeSin"), ("pangolier", "Rammus"),
                 ("zuus", "Xerath"), ("lina", "Annie"), ("winter_wyvern", "Anivia"), ("tinker", "Heimerdinger"), ("mars", "Pantheon"),
                 ("doom_bringer", "Malzahar"), ("templar_assassin", "Akali"), ("huskar", "DrMundo"), ("windrunner", "Ashe"), ("sniper", "Jhin")]
