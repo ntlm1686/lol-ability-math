@@ -150,9 +150,15 @@ a.acc i{font-style:normal;display:inline-block;width:7px;height:7px;border-radiu
     </div>
     <div class="controls" id="hGo"></div>
   </div>
+  <div class="card" id="hMatch">
+    <h3>技能逐个对上</h3>
+    <p class="sub">选一个最像的英雄，把两边的技能按最像的方式一一配对：大招对大招，其余技能各找对面最像的那个。图是技能的俯视形状，按同一比例画：圆点是英雄，虚线圈是普攻距离，色块是技能覆盖的范围，虚线箭头是英雄自己冲过去。中间是这一对技能的相似度、共同点和各自独有的特点。</p>
+    <div class="chips" id="hMatchPick"></div>
+    <div class="scroll"><div id="hMatchView" class="cmp"></div></div>
+  </div>
   <div class="card" id="hCombo" hidden>
     <h3>招牌小连招</h3>
-    <p class="sub">只收代表性的小连招：前一个技能给后一个创造条件。数字来自模拟器，打在固定面板的目标上。</p>
+    <p class="sub">只收代表性的小连招：前一个技能给后一个创造条件。数字来自模拟器，打在固定面板的目标上，假定全部命中。Dota 2 英雄另列一行整套连招；Dota 2 的连招结果只展示，不进相似度（理由见“方法和可信度”）。</p>
     <div class="scroll"><table id="hComboT"></table></div>
   </div>
   <div class="card" id="hDota" hidden>
@@ -345,6 +351,7 @@ a.acc i{font-style:normal;display:inline-block;width:7px;height:7px;border-radiu
   <p class="note">倒查记录（2026-12-11）：修掉了几类数据错误。30 个没有英文说明的技能原先被整个丢掉，包括马格纳斯的大招两极反转、琼英碧灵和 Bex 的全部技能，现在改按数值项名称读。食人魔魔法师的被动大招“多重施法”原先没被认成大招。规则也有误判：“生命值”（health）被当成回复，“dragon”被当成拉拽，“减速抗性”被当成减速，顺带提到“幻象”就算会造幻象。修完以后，调参用的那套题成绩没有提高。另外两套写好后才评分、没调过的新题，成绩明显低于调参题，见下面的检验。</p>
   <p class="note">换成手写模型（2026-12-11）：128 个 Dota 2 英雄写完模型后，相似度改用“模型特征 + 说明规则”，并加入每分钟控制时长（权重是在调参题上定的，新题只在定好后评一次）。没调过的 40 对 Dota 2 题：前 10 从 36% 升到 46%，名次中位数从 14 到 12.5。跨游戏的 30 对基本没变：Dota 2 找英雄联盟前 10 仍是 30%，反过来从 23% 到 30%，名次中位数 36.5→35.5、25→28.5。</p>
   <p class="note">再加一项“召唤物会自己打人”（婕拉的植物、安妮的提伯斯、剧毒术士的瘟疫守卫、德鲁伊的熊……两边共 31 个英雄），并在加之前另写了两套没评过的题，加完只评一次。调参题略有提高；新题几乎没变。新的 18 对 Dota 2 题前 10 只有 31%（名次中位数 41），明显低于之前那两套的 46%——之前的成绩偏乐观，Dota 2 内部的真实水平大概在三到四成之间。跨游戏新题 15 对，前 10 只有 13% 和 20%。</p>
+  <p class="note">Dota 2 也整理了连招：128 个英雄每人一套常用的整套连招，其中 46 个另有招牌小连招（莱恩 晕 → 妖术 → 死亡一指、祈求者 吹风 → 陨石 → 推波等），用和英雄联盟同一个模拟器打假人（目标换成 Dota 的血量和双抗）。跑连招时查出 15 个英雄的模型有毛病（水晶室女的冰封领域每发都算打中、风暴之灵的残影从不爆炸、余烬之灵的无影拳一直打），先修了模型。加连招之前另写了第五套没评过的题（Dota 内部 14 对、跨游戏 14 对）。在调参题上，连招权重 0.1 到 0.3 都没帮上忙（Dota 内部名次中位数 4 → 5.5 到 6.5），所以定为 0，也就是连招只在查英雄页面展示，不进相似度；定好以后在新题上评了一次：权重 0 时 Dota 内部前 10 占 36%、中位数 16.5，跨游戏两个方向前 10 占 21% / 14%；换成 0.2 是 39% / 15.5，跨游戏 14% / 14%，有升有降，剧毒术士和婕拉反而更远。结论：只比连招打出的伤害、控制秒数、位移这些结果，分不出“像不像”，技能本身的构造更有用。</p>
   <p class="note">网上公开的对照（cyberpowerpc、sportskeeda、dotafire 论坛的技能对比帖、“Dota 2 but League Heroes” 模组）里挑出 11 对讲玩法、且之前没用过的，作为第三方的标准。大招机制相同的几对排得很靠前：龙骑士↔希瓦娜（第 3 / 第 2）、潮汐猎人↔阿木木（7 / 5）、树精卫士↔阿木木（8 / 10）、力丸↔萨科（5 / 1）。外形或题材像、技能差得多的几对排得很后：齐天大圣↔孙悟空（60 / 52）、娜迦海妖↔娜美（64 / 67）、炼金术士↔辛吉德（42）。合计前 10：Dota 2 找英雄联盟 36%，反过来 27%。复查后，齐天大圣↔孙悟空和娜迦海妖↔娜美这两对只是题材相同，技能机制几乎没有共同点（齐天大圣是跳树、定身棍、猴子猴孙阵；孙悟空是分身诱饵、冲刺、旋风击飞），不该当成玩法上的标准，已从这套题里拿掉（这是看过成绩以后的决定）。之后把剩下几对都按同一条标准对着两边的模型核了一遍：至少两个技能机制相近，或者大招机制相同而且定位相同。又拿掉三对：树精卫士↔阿木木（只有大招像，一个是奶妈辅助，一个是开团坦克）、炼金术士↔辛吉德（只有自我强化的大招像）、天涯墨客↔彗（都是画家，玩法不像）。留下 6 对：明显相似的龙骑士↔希瓦娜、潮汐猎人↔阿木木、力丸↔萨科；部分相似的美杜莎↔卡西奥佩娅、矮人直升机↔库奇、熊战士↔沃里克。这 6 对前 10 都是 50%，名次中位数 15.5 和 10。题太少，只能看个大概。</p>
 </section>
 
@@ -900,9 +907,56 @@ async function main(){
    const link=(g,k,label)=>`<button type="button" class="simbtn" data-g="${g}" data-k="${esc(k)}">${esc(label)}</button>`;
    const tbl=(g,list,sub)=>`<tr><th class="num">#</th><th>英雄</th><th class="num">相似度</th><th>${sub?"共同特征":""}</th></tr>`+list.map(([k,v],i)=>`<tr><td class="num">${i+1}</td><td>${link(g,k,g==="lol"?LZ(k):dz(k))}</td><td class="num">${v.toFixed(2)}</td><td class="sub">${sub?esc(sub(k)):""}</td></tr>`).join("");
    const UZ={dmg6:"伤害",hard_cc:"硬控秒",dashes:"冲进去",reach:"起手距离"};
+   // ---- abilities matched one to one, for any two heroes of either game ----
+   // An ability is the set of features its model gives; two abilities are alike by the rarer features they share
+   // (each feature weighted by how few abilities across both games have it). Two League champions use the page's own
+   // ability similarity (abSim), the one the League scores are built from.
+   const ABS={}; // "g:hero" -> [{key,name,atoms,ult,passive,ab}]
+   if(DO) DO.abilities.forEach(r=>{(ABS["dota:"+r.hero]=ABS["dota:"+r.hero]||[]).push({key:r.key,name:r.name,atoms:r.atoms.filter(a=>!skipAtom(a)),ult:r.ult||/^R/.test(r.key),passive:r.passive||/^P/.test(r.key),
+     ab:{cast:r.cast||{},events:r.dash?[{do:[{type:"move",who:"self",kind:"dash"}]}]:[]}});});
+   if(DO) DO.keys.forEach(h=>{if(AA[h]==null) AA[h]=DO.heroes[h].range;});
+   const lolAtoms=XC?XC.lol_atoms:{};
+   Object.entries(lolAtoms).forEach(([id,at])=>{const [c,k]=id.split("/"); if(!MODELS[c]||!MODELS[c].abilities[k]) return;
+     (ABS["lol:"+c]=ABS["lol:"+c]||[]).push({key:k,name:(A.find(r=>r.champion===c&&r.slot===k)||{}).name_zh||MODELS[c].abilities[k].name||k,atoms:at.filter(a=>!skipAtom(a)),ult:k[0]==="R",passive:k[0]==="P",ab:MODELS[c].abilities[k]});});
+   const DF={}; let NAB=0; Object.values(ABS).forEach(l=>l.forEach(x=>{NAB++; new Set(x.atoms).forEach(a=>DF[a]=(DF[a]||0)+1);}));
+   const idf=a=>Math.log((NAB+1)/((DF[a]||0)+1)), FZh=(DO&&DO.features_zh)||{}, fzh=a=>FZh[a]||FE[a]||"";
+   function atomSim(x,y){
+     const X=new Set(x.atoms), Y=new Set(y.atoms); let dot=0,nx=0,ny=0; const sh=[];
+     X.forEach(a=>{const w=idf(a)**2; nx+=w; if(Y.has(a)){dot+=w; if(fzh(a)) sh.push([w,fzh(a)]);}}); Y.forEach(a=>ny+=idf(a)**2);
+     const top=(S,O)=>uniq([...S].filter(a=>!O.has(a)&&fzh(a)).sort((p,q)=>idf(q)-idf(p)).map(fzh)).slice(0,3);
+     return {s:dot/Math.sqrt(nx*ny||1),shared:uniq(sh.sort((p,q)=>q[0]-p[0]).map(e=>e[1])).slice(0,4),onlyA:top(X,Y),onlyB:top(Y,X)};
+   }
+   function pairKits(ga,a,gb2,b){
+     const xs=ABS[ga+":"+a]||[], ys=ABS[gb2+":"+b]||[];
+     const sim=(x,y)=>(ga==="lol"&&gb2==="lol"?abSim(a+"/"+x.key,b+"/"+y.key):null)||atomSim(x,y);
+     // ultimates with ultimates, innate passives with passives, the rest by best pair first
+     const out=[], used=new Set(), usedB=new Set();
+     for(const grp of [z=>z.ult,z=>z.passive&&!z.ult,z=>!z.ult&&!z.passive]){
+       const cand=[]; xs.forEach((x,i)=>{if(!grp(x))return; ys.forEach((y,j)=>{if(grp(y)) cand.push([sim(x,y),i,j]);});});
+       cand.sort((p,q)=>q[0].s-p[0].s).forEach(([r,i,j])=>{if(used.has(i)||usedB.has(j))return; used.add(i); usedB.add(j); out.push([xs[i],ys[j],r]);});
+     }
+     xs.forEach((x,i)=>{if(!used.has(i)) out.push([x,null,null]);}); ys.forEach((y,j)=>{if(!usedB.has(j)) out.push([null,y,null]);});
+     return out.sort((p,q)=>(q[2]?q[2].s:-1)-(p[2]?p[2].s:-1));
+   }
+   function renderMatch(ga,a,gb2,b){
+     const nm=(g,k)=>g==="lol"?LZ(k):dz(k), cell=(g,h,x,color,cls)=>x?`<div><span><span class="slot">${esc(x.key)}</span> <span class="${cls}">${esc(x.name)}</span>${x.ult?' <span class="sub">大招</span>':""}</span>${shape(h,x.key,x.ab,color)}</div>`:`<div><span class="only">${esc(nm(g,h))} 没有对应的技能</span></div>`;
+     $("hMatchView").innerHTML=`<div><b class="sideA">${esc(nm(ga,a))}</b></div><div class="mid"><span class="sub">相似度和共同点</span></div><div><b class="sideB">${esc(nm(gb2,b))}</b></div>`+pairKits(ga,a,gb2,b).map(([x,y,r])=>cell(ga,a,x,"var(--accent)","sideA")+(r?`<div class="mid"><span class="big">${r.s.toFixed(2)}</span><div class="track" style="width:100%"><i style="left:0;width:${Math.max(0,r.s)*100}%;background:var(--ink2)"></i></div>
+       <div>${r.shared.length?r.shared.map(t=>`<span class="tag">${esc(t)}</span>`).join(""):'<span class="only">没有共同特点</span>'}</div>
+       ${r.onlyA.length?`<span class="only"><span class="sideA">只有 ${esc(x.key)}</span>：${r.onlyA.map(esc).join("、")}</span>`:""}${r.onlyB.length?`<span class="only"><span class="sideB">只有 ${esc(y.key)}</span>：${r.onlyB.map(esc).join("、")}</span>`:""}</div>`:`<div class="mid"><span class="only">—</span></div>`)+cell(gb2,b,y,"var(--s2)","sideB")).join("");
+   }
+   let matchFor=null;
+   function setMatchPicks(g,k,same,other){
+     const og=g==="lol"?"dota":"lol", picks=[...same.slice(0,3).map(([o])=>[g,o]),...other.slice(0,3).map(([o])=>[og,o])].filter(([pg,o])=>ABS[pg+":"+o]);
+     $("hMatch").hidden=!ABS[g+":"+k]||!picks.length; if($("hMatch").hidden) return;
+     matchFor=[g,k];
+     $("hMatchPick").innerHTML=picks.map(([pg,o],i)=>`<button type="button" data-mg="${pg}" data-mk="${esc(o)}" aria-pressed="${i===0}">${pg===g?"":"跨游戏 · "}${esc(pg==="lol"?LZ(o):dz(o))}</button>`).join("");
+     renderMatch(g,k,...picks[0]);
+   }
+   $("hMatchPick").addEventListener("click",e=>{const b=e.target.closest("button[data-mg]"); if(!b||!matchFor) return;
+     [...$("hMatchPick").children].forEach(x=>x.setAttribute("aria-pressed",x===b)); renderMatch(...matchFor,b.dataset.mg,b.dataset.mk);});
    function showHero(g,k){
      $("hq").value=""; history.replaceState(null,"","#hero="+g+":"+k);
-     $("hCombo").hidden=g!=="lol"; $("hDota").hidden=g!=="dota"; $("modelView").hidden=g!=="lol";
+     $("hCombo").hidden=false; $("hDota").hidden=g!=="dota"; $("modelView").hidden=g!=="lol";
      if(g==="lol"){
        const i=CIX[k], same=i===undefined?[]:CMP.champs.map((c,j)=>[c,CMP.all[i][j]/100]).filter(([c])=>c!==k&&C[c]).sort((p,q)=>q[1]-p[1]).slice(0,8);
        $("hName").innerHTML=`${gb("lol")} ${esc(C[k].zh)} <span class="sub">${esc(C[k].title)} · ${esc(k)}</span>`;
@@ -915,6 +969,7 @@ async function main(){
        const us=((CB.champions[k]||{}).units||[]).filter(u=>u.mini), lab=u=>u.seq.map(x=>x==="A"?"普攻":x).join(" → ");
        $("hComboT").innerHTML=us.length?`<tr><th>连招</th><th class="num">伤害</th><th class="num">硬控（秒）</th><th class="num">其中范围</th><th class="num">自己冲进去</th><th class="num">起手距离</th></tr>`+us.map(u=>`<tr><td><b>${lab(u)}</b></td><td class="num">${Math.round(u.v.dmg6)}</td><td class="num">${u.v.hard_cc.toFixed(1)}</td><td class="num">${u.v.hard_cc_area.toFixed(1)}</td><td class="num">${u.v.dashes>0?"是":"否"}</td><td class="num">${Math.round(u.v.reach)}</td></tr>`).join(""):'<tr><td class="sub">没有整理出有代表性的小连招。</td></tr>';
        if(MODELS[k]){ modelCur=k; renderModel(); } else $("modelView").hidden=true;
+       setMatchPicks("lol",k,same,XC&&XC.near_dota[k]?XC.near_dota[k]:[]);
        $("hGo").innerHTML=(same.length?`<button type="button" class="plain" data-go="cmp" data-a="${k}" data-b="${same[0][0]}">和 ${esc(LZ(same[0][0]))} 放进两两对比</button>`:"")+(XC&&XC.near_dota[k]?`<button type="button" class="plain" data-go="x" data-d="${XC.near_dota[k][0][0]}" data-l="${k}">和 ${esc(dz(XC.near_dota[k][0][0]))} 做跨游戏对比</button>`:"");
      } else {
        const h=DO.heroes[k], same=DO.near[k].slice(0,8);
@@ -926,6 +981,10 @@ async function main(){
        $("hOther").innerHTML=XC?tbl("lol",XC.near_lol[k],DH&&DH.share?(c=>DH.share(DH.dset(k),DH.lset(c))):null):'<tr><td class="sub">没有数据</td></tr>';
        $("hOtherAcc").innerHTML=XC?accMark(XC.test.fresh.dota_to_lol.top10,"#m-cross","没调过的题：Dota 2 英雄在英雄联盟里找对方")+" 两款游戏的设计不同，比左边粗":"";
        $("dtAb").innerHTML=DH?DH.dotaAb(k):"";
+       setMatchPicks("dota",k,same,XC?XC.near_lol[k]:[]);
+       {const cb=h.combo, lab=q=>q.map(x=>x==="A"?"普攻":x).join(" → "), nm=x=>((DO.abilities.find(r=>r.hero===k&&r.key===x)||{}).name)||x;
+        const rowc=(t,v)=>`<tr><td><b>${t}</b></td><td class="num">${Math.round(v.dmg6)}</td><td class="num">${v.hard_cc.toFixed(1)}</td><td class="num">${v.hard_cc_area.toFixed(1)}</td><td class="num">${v.dashes}</td><td class="num">${Math.round(v.reach)||"—"}</td></tr>`;
+        $("hComboT").innerHTML=cb?`<tr><th>连招</th><th class="num">伤害</th><th class="num">硬控（秒）</th><th class="num">其中范围</th><th class="num">自己冲进去</th><th class="num">起手距离</th></tr>`+cb.mini.map(u=>rowc(lab(u.seq)+`<div class="sub">${u.seq.filter(x=>x!=="A").map(x=>esc(nm(x))).join(" → ")}</div>`,u.v)).join("")+rowc("整套："+lab(cb.full),cb.v)+(cb.mini.length?"":`<tr><td colspan="6" class="sub">这个英雄没有整理出招牌小连招，只列整套连招。</td></tr>`):'<tr><td class="sub">没有连招数据</td></tr>';}
        $("hGo").innerHTML=XC?`<button type="button" class="plain" data-go="x" data-d="${k}" data-l="${XC.near_lol[k][0][0]}">和 ${esc(LZ(XC.near_lol[k][0][0]))} 做跨游戏对比</button>`:"";
      }
    }
