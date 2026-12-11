@@ -71,9 +71,11 @@ CROSS_FRESH3 = [("legion_commander", "Darius"), ("viper", "Cassiopeia"), ("death
 # and before any score for them was seen; scored once, together with the fourth set.
 # Monkey King / Wukong and Naga Siren / Nami were in this list at first; they were taken out after scoring, because the
 # two kits share a theme and not mechanics (the user's review) - the totals with them are on the page.
-CROSS_CONSENSUS = [("gyrocopter", "Corki"), ("medusa", "Cassiopeia"),
-                   ("dragon_knight", "Shyvana"), ("tidehunter", "Amumu"), ("treant", "Amumu"), ("riki", "Shaco"),
-                   ("alchemist", "Singed"), ("ursa", "Warwick"), ("grimstroke", "Hwei")]
+# Then every remaining pair was checked against both models with one rule: at least two abilities alike in mechanics,
+# or the same ultimate mechanic and the same role. Out: Treant / Amumu (only the ultimate; a healer support against an
+# engage tank), Alchemist / Singed (only the self-buff ultimate), Grimstroke / Hwei (painters, nothing alike in play).
+CROSS_CONSENSUS = [("dragon_knight", "Shyvana"), ("tidehunter", "Amumu"), ("riki", "Shaco"),  # clearly alike
+                   ("medusa", "Cassiopeia"), ("gyrocopter", "Corki"), ("ursa", "Warwick")]   # partly alike
 CROSS_FRESH2 = [("bane", "Malzahar"), ("faceless_void", "Bard"), ("centaur", "Hecarim"), ("marci", "LeeSin"), ("pangolier", "Rammus"),
                 ("zuus", "Xerath"), ("lina", "Annie"), ("winter_wyvern", "Anivia"), ("tinker", "Heimerdinger"), ("mars", "Pantheon"),
                 ("doom_bringer", "Malzahar"), ("templar_assassin", "Akali"), ("huskar", "DrMundo"), ("windrunner", "Ashe"), ("sniper", "Jhin")]
